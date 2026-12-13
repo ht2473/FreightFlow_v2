@@ -133,3 +133,26 @@
     padding: 10px 14px max(10px, env(safe-area-inset-bottom));
   }
 }
+
+.popoverTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+}
+.popoverTitle > :first-child {
+  font-size: 14px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.popoverTitle > button {
+  flex: none;
+}

@@ -358,23 +358,9 @@
 
 .notificationPanel {
   width: min(360px, 100vw - 40px);
-  max-height: 480px;
+  max-height: min(480px, 100dvh - 100px);
   overflow: auto;
   outline: none;
-}
-
-.notificationHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px 6px;
-}
-
-.notificationTitle {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .notificationList {
@@ -457,9 +443,6 @@
 }
 
 @media (max-width: 420px) {
-  .notificationHead {
-    flex-wrap: wrap;
-  }
   .crumb {
     font-size: 14px;
     overflow-wrap: anywhere;

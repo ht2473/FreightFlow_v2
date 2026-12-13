@@ -38,7 +38,7 @@ import {
 } from "@/shared/ui";
 import { NumberField } from "@/shared/ui/fields";
 import { Pagination, SegmentedControl } from "@/shared/ui/navigation";
-import { Drawer } from "@/shared/ui/overlays";
+import { Drawer, PopoverTitle } from "@/shared/ui/overlays";
 import { useCompact } from "@/shared/useCompact";
 import { ViewsMenu } from "@/shared/ViewsMenu";
 import { maxCompare, useCompare } from "./compare";
@@ -574,11 +574,16 @@ function ColumnsMenu({
       </Button>
       <Popover className={popoverClass} placement="bottom end">
         <Dialog className={s.columnsDialog} aria-label="Колонки таблицы">
-          {Object.entries(columnTitles).map(([id, title]) => (
-            <Checkbox key={id} isSelected={visibility[id] !== false} onChange={(on) => onToggle(id, on)}>
-              {title}
-            </Checkbox>
-          ))}
+          {({ close }) => (
+            <>
+              <PopoverTitle title="Колонки таблицы" close={close} />
+              {Object.entries(columnTitles).map(([id, title]) => (
+                <Checkbox key={id} isSelected={visibility[id] !== false} onChange={(on) => onToggle(id, on)}>
+                  {title}
+                </Checkbox>
+              ))}
+            </>
+          )}
         </Dialog>
       </Popover>
     </DialogTrigger>

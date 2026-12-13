@@ -2,11 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell, BellOff } from "lucide-react";
 import { useState } from "react";
-import { Button as AriaButton, Dialog, DialogTrigger, Heading, Popover } from "react-aria-components";
+import { Button as AriaButton, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { $api } from "@/shared/api/client";
 import { useServerEvent } from "@/shared/api/events";
 import { ago } from "@/shared/format";
 import { Button, iconButtonClass, popoverClass } from "@/shared/ui";
+import { PopoverTitle } from "@/shared/ui/overlays";
 import { toast } from "@/shared/ui/toast";
 import s from "./shell.module.css";
 
@@ -46,16 +47,12 @@ export function NotificationBell() {
       </AriaButton>
       <Popover className={popoverClass} placement="bottom end">
         <Dialog className={s.notificationPanel} aria-label="Уведомления">
-          <div className={s.notificationHead}>
-            <Heading slot="title" className={s.notificationTitle}>
-              Уведомления
-            </Heading>
-            {unread > 0 && (
-              <Button size="sm" variant="ghost" onPress={() => read.mutate({ body: { all: true } })}>
-                Прочитать все
-              </Button>
-            )}
-          </div>
+          <PopoverTitle title="Уведомления" close={() => setOpen(false)} />
+          {unread > 0 && (
+            <Button size="sm" variant="ghost" onPress={() => read.mutate({ body: { all: true } })}>
+              Прочитать все
+            </Button>
+          )}
           {items.length === 0 ? (
             <div className={s.notifications}>
               <BellOff size={18} strokeWidth={1.7} aria-hidden />
@@ -77,6 +74,9 @@ export function NotificationBell() {
                       setOpen(false);
                       if (n.alertId) {
                         void navigate({ to: "/alerts", search: { alert: n.alertId } });
+                      } else if (n.link?.startsWith("/reports?")) {
+                        const report = new URLSearchParams(n.link.slice("/reports?".length)).get("report");
+                        void navigate({ to: "/reports", search: { report: report ?? undefined } });
                       }
                     }}
                   >

@@ -70,3 +70,15 @@ export function Tooltip({ content, children }: { content: ReactNode; children: R
     </TooltipTrigger>
   );
 }
+
+/** Явный выход из всплывающей панели на сенсорном экране и с клавиатуры. */
+export function PopoverTitle({ title, close }: { title: string; close: () => void }) {
+  return (
+    <header className={s.popoverTitle}>
+      <Heading slot="title">{title}</Heading>
+      <IconButton label="Закрыть панель" onPress={close}>
+        <X size={18} />
+      </IconButton>
+    </header>
+  );
+}

@@ -129,6 +129,11 @@ function ReportList({ highlight }: { highlight?: string }) {
   useServerEvent("notification.created", refresh);
   const remove = $api.useMutation("delete", "/reports/{reportId}", { onSuccess: refresh });
   const templates = $api.useQuery("get", "/report-templates", {}, { staleTime: 300_000 });
+  const found = !!highlight && list.data?.some((r) => r.id === highlight);
+  useEffect(() => {
+    if (highlight && found)
+      document.querySelector('main tr[data-highlight="true"]')?.scrollIntoView({ block: "center" });
+  }, [highlight, found]);
   const titles = new Map((templates.data ?? []).map((t) => [t.code, t.title]));
   if (list.isPending) {
     return <Skeleton height={80} />;
@@ -148,6 +153,11 @@ function ReportList({ highlight }: { highlight?: string }) {
   }
   return (
     <Section flush>
+      {highlight && !found && (
+        <p className="notice" role="status">
+          Отчёт больше не в списке. Проверьте срок хранения или сформируйте его заново.
+        </p>
+      )}
       {remove.error && (
         <div role="alert" className="notice notice-error">
           {problemMessage(remove.error)}

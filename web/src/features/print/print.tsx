@@ -103,6 +103,14 @@ export function PrintDoc({
 
   return (
     <Pending.Provider value={api}>
+      <div className={s.previewTools}>
+        <a href="/reports" className="btn btn-sm">
+          ← К отчётам
+        </a>
+        <button type="button" className="btn btn-sm" disabled={!ready} onClick={() => window.print()}>
+          Печать
+        </button>
+      </div>
       <article className={s.doc}>
         <header className={s.head}>
           <div className={s.brand}>FreightFlow</div>

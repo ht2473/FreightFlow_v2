@@ -3,6 +3,7 @@ import { CircleHelp } from "lucide-react";
 import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { dateTime } from "@/shared/format";
 import { IconButton, popoverClass } from "@/shared/ui";
+import { PopoverTitle } from "@/shared/ui/overlays";
 import s from "./analytics.module.css";
 import type { MetricDef } from "./metrics";
 
@@ -34,17 +35,21 @@ export function MetricHelp({ def }: { def: MetricDef | undefined }) {
       </IconButton>
       <Popover className={popoverClass} placement="bottom start">
         <Dialog className={s.help} aria-label={`Методика: ${def.title}`}>
-          <h3>{def.title}</h3>
-          <p className={s.formula}>{def.formula}</p>
-          <p>
-            <MethodText text={def.method} />
-          </p>
-          <p className={s.note}>
-            {def.computedAt ? `Рассчитано ${dateTime(def.computedAt)}` : "Ещё не рассчитано"} · версия {def.version}
-          </p>
-          <Link to="/analytics/methods" hash={def.code}>
-            Все методики
-          </Link>
+          {({ close }) => (
+            <>
+              <PopoverTitle title={def.title} close={close} />
+              <p className={s.formula}>{def.formula}</p>
+              <p>
+                <MethodText text={def.method} />
+              </p>
+              <p className={s.note}>
+                {def.computedAt ? `Рассчитано ${dateTime(def.computedAt)}` : "Ещё не рассчитано"} · версия {def.version}
+              </p>
+              <Link to="/analytics/methods" hash={def.code}>
+                Все методики
+              </Link>
+            </>
+          )}
         </Dialog>
       </Popover>
     </DialogTrigger>

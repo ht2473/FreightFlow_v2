@@ -5,6 +5,7 @@ import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { Button, Checkbox, IconButton, Modal, popoverClass, Select, TextField } from "@/shared/ui";
+import { PopoverTitle } from "@/shared/ui/overlays";
 import { toast } from "@/shared/ui/toast";
 import s from "./views.module.css";
 
@@ -54,6 +55,7 @@ export function ViewsMenu({
           <Dialog className={s.menu} aria-label="Сохранённые виды">
             {({ close }) => (
               <>
+                <PopoverTitle title="Сохранённые виды" close={close} />
                 {list.length === 0 ? (
                   <p className={s.empty}>Сохранённых видов нет</p>
                 ) : (
@@ -102,10 +104,14 @@ export function ViewsMenu({
                   <Button
                     size="sm"
                     variant="ghost"
-                    onPress={() => {
-                      void navigator.clipboard?.writeText(window.location.href);
-                      toast.success("Ссылка на вид скопирована");
-                      close();
+                    onPress={async () => {
+                      try {
+                        await navigator.clipboard.writeText(window.location.href);
+                        toast.success("Ссылка на вид скопирована");
+                        close();
+                      } catch {
+                        toast.error("Не удалось скопировать ссылку. Скопируйте адрес из строки браузера.");
+                      }
                     }}
                   >
                     <Link2 size={14} aria-hidden /> Ссылка

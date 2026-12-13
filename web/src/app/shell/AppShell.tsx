@@ -71,7 +71,19 @@ function Workspace({ pathname }: { pathname: string }) {
     return <div className={s.loading}>Загрузка…</div>;
   }
   if (me.isError || !me.data) {
-    return <div className={s.loading}>Не удалось загрузить профиль. Обновите страницу.</div>;
+    return (
+      <div className={s.loading}>
+        <div role="alert">
+          <p>Не удалось загрузить профиль.</p>
+          <button className="btn" type="button" onClick={() => void me.refetch()}>
+            Повторить
+          </button>{" "}
+          <a className="btn" href="/login">
+            Ко входу
+          </a>
+        </div>
+      </div>
+    );
   }
   const user = me.data;
   const role = user.roles[0] ? roleTitle(user.roles[0]) : "";

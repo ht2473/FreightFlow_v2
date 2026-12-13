@@ -65,3 +65,61 @@ test("Аудит на 320 px: детали, поиск без результат
   await page.getByRole("button", { name: "Скачать CSV" }).tap();
   expect((await file).suggestedFilename()).toMatch(/\.csv$/);
 });
+
+for (const width of [320, 1366]) {
+  test(`Видимый выход из панелей на экране ${width} px`, async ({ page }) => {
+    test.skip(!analyst.email);
+    await page.setViewportSize({ width, height: 740 });
+    const btn = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
+    const exit = async () => {
+      const d = page.getByRole("dialog");
+      await expect(d).toBeVisible();
+      await d.getByRole("button", { name: "Закрыть панель" }).tap({ timeout: 10000 });
+      await expect(d).toHaveCount(0);
+    };
+    await login(page, analyst, "/facilities");
+    await btn(/^Уведомления/).tap();
+    await exit();
+    await btn("Виды").tap();
+    await exit();
+    if (width < 900) await page.getByText("Таблица", { exact: true }).tap({ timeout: 10000 });
+    await btn("Колонки").tap({ timeout: 10000 });
+    await exit();
+    await page.goto("/analytics");
+    await btn(/^Методика:/)
+      .first()
+      .tap({ timeout: 15000 });
+    await exit();
+    await page.goto("/map");
+    await expect(page.locator("main canvas.maplibregl-canvas").first()).toBeVisible({ timeout: 30000 });
+    for (const [start, stop] of [
+      ["Измерить расстояние", "Отменить измерение"],
+      ["Выделить область", "Отменить выделение области"],
+    ] as const) {
+      await btn(start).tap({ timeout: 10000 });
+      await btn(stop).tap({ timeout: 10000 });
+      await expect(btn(start)).toBeVisible();
+    }
+    await page.goto("/print/quality");
+    await page.getByRole("link", { name: /К отчётам/ }).tap({ timeout: 20000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Отчёты" })).toBeVisible();
+  });
+}
+test("Выход из администрирования и карточек без изменений", async ({ page }) => {
+  test.skip(!admin.email);
+  await login(page, admin);
+  await page.goto("/admin/users");
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  for (const name of ["Создать", "Пригласить"]) {
+    await btn(name).tap({ timeout: 12000 });
+    await btn("Закрыть окно").tap({ timeout: 10000 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await page.goto("/data");
+  await page.locator("main tbody tr td").first().tap({ timeout: 12000 });
+  await btn("Закрыть").tap({ timeout: 10000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await btn("Открыть меню разделов").tap();
+  await btn("Закрыть меню").tap({ timeout: 10000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
