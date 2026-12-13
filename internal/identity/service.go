@@ -168,7 +168,7 @@ func (s *Service) Authenticate(ctx context.Context, email, password string, meta
 	if u.TotpEnabled {
 		return LoginResult{UserID: u.ID, NeedsSecondFactor: true}, nil
 	}
-	// Два одновременных входа не должны оба открывать знакомство.
+	// При одновременном входе с двух устройств приветствие получит только тот, кто первым записал last_login_at.
 	if u.LastLoginAt == nil {
 		tag, err := s.pool.Exec(ctx, "UPDATE core.app_user SET last_login_at=now(), failed_logins=0, locked_until=NULL WHERE id=$1 AND last_login_at IS NULL", u.ID)
 		if err != nil {
@@ -224,6 +224,7 @@ func (s *Service) recordSuccess(ctx context.Context, u sqlc.CoreAppUser, method 
 	}
 	return s.auditLogin(ctx, u, method, meta)
 }
+
 func (s *Service) auditLogin(ctx context.Context, u sqlc.CoreAppUser, method string, meta RequestMeta) error {
 	actor := &Principal{UserID: u.ID, Email: u.Email, Name: u.Name}
 	return s.audit(ctx, s.q, actor, AuditEntry{

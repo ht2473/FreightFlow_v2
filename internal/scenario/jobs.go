@@ -25,10 +25,10 @@ func (w *RunWorker) Timeout(*river.Job[RunArgs]) time.Duration { return 30 * tim
 func (w *RunWorker) Work(ctx context.Context, job *river.Job[RunArgs]) error {
 	start := time.Now()
 	if err := w.Service.runJob(ctx, job.Args.ID, job.ID); err != nil {
-		var cancelled *river.JobCancelError
-		if errors.As(context.Cause(ctx), &cancelled) {
-			w.Log.InfoContext(ctx, "scenario cancelled", "id", job.Args.ID, "duration", time.Since(start))
-			return cancelled
+		var canceled *river.JobCancelError
+		if errors.As(context.Cause(ctx), &canceled) {
+			w.Log.InfoContext(ctx, "scenario canceled", "id", job.Args.ID, "duration", time.Since(start))
+			return canceled
 		}
 		w.Log.WarnContext(ctx, "scenario failed", "id", job.Args.ID, "err", err)
 		return river.JobCancel(err)

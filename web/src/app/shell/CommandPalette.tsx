@@ -67,7 +67,7 @@ export function CommandPalette({
       staleTime: 30_000,
     },
   );
-  // Отложенный запрос отстаёт от поля: при пустом поле — недавнее, а не прежние подсказки.
+  // После очистки поля сразу показываем историю, даже если предыдущий запрос ещё выполняется.
   const hits = searching && q === text.trim() ? (suggest.data ?? []) : [];
 
   const synonyms: Record<string, string> = {

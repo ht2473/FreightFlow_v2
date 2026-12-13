@@ -204,7 +204,7 @@ const (
 	StatusRunning   = "running"
 	StatusDone      = "done"
 	StatusFailed    = "failed"
-	StatusCancelled = "cancelled"
+	StatusCancelled = "cancelled" //nolint:misspell // Значение закреплено в OpenAPI и ограничении CHECK в БД.
 )
 
 // Progress — ход расчёта.

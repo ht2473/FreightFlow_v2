@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river/rivertype"
 
 	"freightflow/internal/ingest/sources/osm/osmtest"
 	"freightflow/internal/platform/dbtest"
@@ -314,12 +315,12 @@ func TestScenarioRun(t *testing.T) {
 	if _, err = svc.Cancel(ctx, uuid.New(), sc.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("foreign cancel %v", err)
 	}
-	cancelled, err := svc.Cancel(ctx, user, sc.ID)
-	if err != nil || cancelled.Status != StatusCancelled || cancelled.FinishedAt == nil {
+	canceled, err := svc.Cancel(ctx, user, sc.ID)
+	if err != nil || canceled.Status != StatusCancelled || canceled.FinishedAt == nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	var state string
-	if err = pool.QueryRow(ctx, `SELECT state::text FROM queue.river_job WHERE id=$1`, queued.jobID).Scan(&state); err != nil || state != "cancelled" {
+	if err = pool.QueryRow(ctx, `SELECT state::text FROM queue.river_job WHERE id=$1`, queued.jobID).Scan(&state); err != nil || state != string(rivertype.JobStateCancelled) {
 		t.Fatalf("river: %s %v", state, err)
 	}
 	if _, err = svc.Rerun(ctx, user, sc.ID); err != nil {
@@ -448,7 +449,7 @@ func TestRunningCancel(t *testing.T) {
 	if err != nil || got.Status != StatusCancelled || got.Summary != nil {
 		t.Fatalf("late result: %v %v", got, err)
 	}
-	if !bytes.Contains(workerLog.Bytes(), []byte("scenario cancelled")) || bytes.Contains(workerLog.Bytes(), []byte("scenario failed")) {
+	if !bytes.Contains(workerLog.Bytes(), []byte("scenario canceled")) || bytes.Contains(workerLog.Bytes(), []byte("scenario failed")) {
 		t.Fatalf("unexpected worker log: %s", workerLog.String())
 	}
 }

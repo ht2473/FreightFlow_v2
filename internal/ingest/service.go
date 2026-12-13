@@ -40,7 +40,7 @@ const (
 
 // Deps — зависимости сервиса загрузок.
 type Deps struct {
-	// ServerSources ограничивает ручные и плановые запуски на этом сервере. CLI и каталог данных сохраняются.
+	// ServerSources ограничивает запуски из интерфейса и по расписанию. На CLI и состав каталога не влияет.
 	ServerSources []string
 	Pool          *pgxpool.Pool
 	Blobs         *blob.Store
@@ -121,7 +121,7 @@ func (s *Service) Sync(ctx context.Context) error {
 	})
 }
 
-// ServerLoad проверяет настройки до создания задания. Доступность сети выясняется при загрузке.
+// ServerLoad проверяет наличие загрузчика, обязательных ключей и разрешение на запуск.
 func (s *Service) ServerLoad(code string) string {
 	src, ok := s.sources[code]
 	if !ok {

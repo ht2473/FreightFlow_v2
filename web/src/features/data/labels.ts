@@ -208,7 +208,7 @@ export function loadNote(src: Source) {
   return "";
 }
 
-/** Последняя ошибка описывает конкретную попытку, а не текущую доступность поставщика. */
+/** Ошибка относится к последнему запуску. Текущую доступность источника проверит следующая загрузка. */
 export function failureHint(error?: string) {
   if (!error) return "";
   if (/required setting is not configured/i.test(error)) return "Не хватало обязательной настройки сервера.";

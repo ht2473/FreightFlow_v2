@@ -44,10 +44,10 @@ type Service struct {
 	workers int
 }
 
-// На небольшом сервере оставляем второй поток маршрутизации интерактивным запросам.
+// Без явной настройки отправляем в Valhalla по одному запросу.
 const matrixWorkers = 1
 
-// WithMatrixWorkers задаёт число запросов к Valhalla для одного расчёта до запуска обработчиков.
+// WithMatrixWorkers ограничивает число одновременных запросов к Valhalla в одном сценарии.
 func (s *Service) WithMatrixWorkers(n int) *Service {
 	clone := *s
 	clone.workers = min(4, max(matrixWorkers, n))

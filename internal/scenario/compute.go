@@ -220,7 +220,7 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 	type kindResult struct{ base, scen []float64 }
 	results := make(map[string]kindResult, len(p.Targets))
 
-	// Сначала определяем объём запросов. Готовая база не занимает половину шкалы.
+	// В прогресс включаем только те матрицы, которые нужно рассчитать.
 	for _, k := range p.Targets {
 		n := batchCount(len(ents), len(targets[k]))
 		if reuse {
@@ -265,7 +265,6 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 		if sameNetwork(p) {
 			// Оба варианта неизменяемы при сохранении и расчёте статистики.
 			r.scen = r.base
-
 		} else {
 			tr.stage(ctx, "Доступность "+targetTitle(kind)+": сценарий")
 			if r.scen, err = s.nearest(ctx, tr, ents, ts, prof, scen, true); err != nil {
@@ -605,7 +604,7 @@ func isoOrigins(p Params) []string {
 	return out
 }
 
-// Устаревший worker не может перезаписать результаты другого запуска.
+// Блокировка и проверка job_id защищают результат от записи после отмены или перезапуска.
 func guardRun(ctx context.Context, tx pgx.Tx, sc *Scenario) error {
 	var one int
 	err := tx.QueryRow(ctx, `SELECT 1 FROM scenario.scenario WHERE id=$1 AND status='running' AND coalesce(job_id,0)=$2 FOR UPDATE`, sc.ID, sc.jobID).Scan(&one)

@@ -44,7 +44,7 @@ var queueWorkers = map[string]int{
 	QueueOSM:           1,
 	QueueGIS:           1,
 	QueueRouting:       1,
-	// Один полный сценарий на процесс. Следующий ждёт в River, а не в очереди Valhalla.
+	// Один сценарий уже занимает несколько потоков Valhalla. Остальные ждут в River.
 	QueueScenario:    1,
 	QueueAnalytics:   2,
 	QueueSearch:      1,

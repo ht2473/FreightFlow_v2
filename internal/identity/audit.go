@@ -90,8 +90,10 @@ func (s *Service) ListAudit(ctx context.Context, f AuditFilter) ([]AuditRecord, 
 	if f.Action != "" {
 		action = &f.Action
 	}
-	rows, err := s.q.ListAudit(ctx, sqlc.ListAuditParams{ActorID: f.ActorID, Action: action, BeforeID: f.Before, Lim: int32(limit),
-		SinceAt: f.Since, UntilAt: f.Until, Needle: f.Query, ActionGroup: f.Group, FailuresOnly: f.FailuresOnly})
+	rows, err := s.q.ListAudit(ctx, sqlc.ListAuditParams{
+		ActorID: f.ActorID, Action: action, BeforeID: f.Before, Lim: int32(limit),
+		SinceAt: f.Since, UntilAt: f.Until, Needle: f.Query, ActionGroup: f.Group, FailuresOnly: f.FailuresOnly,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list audit: %w", err)
 	}
