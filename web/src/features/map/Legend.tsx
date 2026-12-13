@@ -1,9 +1,8 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
 import { color, type MapLayer, type Palette } from "@/shared/map/dataLayers";
-import { useCompact } from "@/shared/useCompact";
 import s from "./map.module.css";
 import { m } from "./messages";
+import { useMapOverlay } from "./useMapOverlay";
 
 /** Легенда включённых слоёв: значок по геометрии, категории, правила размера и пунктира. */
 export function Legend({ catalog, visible, palette }: { catalog: MapLayer[]; visible: Set<string>; palette: Palette }) {
@@ -20,11 +19,10 @@ export function Legend({ catalog, visible, palette }: { catalog: MapLayer[]; vis
 
 /** Содержимое легенды; сворачивается, чтобы не закрывать карту. */
 function LegendBody({ layers, palette }: { layers: MapLayer[]; palette: Palette }) {
-  const compact = useCompact();
-  const [open, setOpen] = useState(!compact);
+  const [open, toggle] = useMapOverlay();
   return (
     <>
-      <button type="button" className={s.legendToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className={s.legendToggle} aria-expanded={open} onClick={toggle}>
         {m.legend}
         <ChevronDown size={14} className={open ? s.chevronOpen : undefined} aria-hidden />
       </button>

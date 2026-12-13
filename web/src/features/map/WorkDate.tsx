@@ -1,10 +1,10 @@
 import { CalendarDays, ChevronDown, ChevronUp } from "lucide-react";
-import { useState } from "react";
 import { Slider, SliderThumb, SliderTrack } from "react-aria-components";
 import { date } from "@/shared/format";
 import { Button } from "@/shared/ui";
 import s from "./map.module.css";
 import { m } from "./messages";
+import { useMapOverlay } from "./useMapOverlay";
 
 /** Диапазон шкалы: два года назад и полгода вперёд от сегодняшнего дня. */
 const back = 730;
@@ -12,7 +12,8 @@ const ahead = 183;
 
 /** Шкала времени слоя работ: день от сегодняшнего (0 — сегодня). */
 export function WorkDate({ offset, onChange }: { offset: number; onChange: (days: number) => void }) {
-  const [folded, setFolded] = useState(false);
+  const [open, toggle] = useMapOverlay();
+  const folded = !open;
   const day = new Date();
   day.setDate(day.getDate() + offset);
   return (
@@ -22,7 +23,7 @@ export function WorkDate({ offset, onChange }: { offset: number; onChange: (days
         className={s.dateToggle}
         aria-expanded={!folded}
         aria-label={folded ? `Развернуть шкалу работ, ${date(day.toISOString())}` : "Свернуть шкалу работ"}
-        onClick={() => setFolded(!folded)}
+        onClick={toggle}
       >
         {folded ? (
           <>

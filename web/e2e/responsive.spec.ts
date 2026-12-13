@@ -13,8 +13,13 @@ test("Панели карты сохраняют вкладку и освобо�
   const canvas = page.locator("main .maplibregl-canvas").first();
   await expect(canvas).toBeVisible({ timeout: 30000 });
   await expect.poll(() => canvas.evaluate((e) => e.clientWidth)).toBe(390);
+  const expandDate = page.getByRole("button", { name: /Развернуть шкалу работ/ });
+  await expect(expandDate).toHaveAttribute("aria-expanded", "false");
+  await expect(button("Легенда")).toHaveAttribute("aria-expanded", "false");
+  await expandDate.tap();
+  await expect(page.getByText("Работы на дату", { exact: true })).toBeVisible();
   await button("Свернуть шкалу работ").tap();
-  await page.getByRole("button", { name: /Развернуть шкалу работ/ }).tap();
+  await expect(expandDate).toBeVisible();
   await button("Объекты и слои").tap();
   const layers = page.getByRole("tab", { name: "Слои" });
   await layers.tap();
@@ -23,6 +28,7 @@ test("Панели карты сохраняют вкладку и освобо�
   await button("Объекты и слои").tap();
   await expect(layers).toHaveAttribute("aria-selected", "true");
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(button("Свернуть шкалу работ")).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: /Свернуть панель/ }).click();
   await button("Свернуть меню разделов").click();
   await expect.poll(() => canvas.evaluate((e) => e.clientWidth)).toBe(1440);
