@@ -231,3 +231,22 @@
   flex-direction: column;
   gap: 12px;
 }
+
+/* У плиток в одном ряду общие линии заголовка, значения и источника. */
+@supports (grid-template-rows: subgrid) {
+  .cell {
+    grid-row: span 3;
+  }
+  .cell.editing {
+    grid-row: span 4;
+  }
+  .cell[data-kpi-grid] {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .cell[data-kpi-grid] > .tools {
+    align-self: start;
+  }
+}

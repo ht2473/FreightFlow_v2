@@ -94,7 +94,7 @@ function Operations() {
         </div>
       ) : (
         <div className={s.page}>
-          <div className={s.kpis}>
+          <div className={s.kpis} data-kpi-grid="">
             <KpiTile label="Идут сейчас" value={d.active} source="Портал открытых данных Москвы" />
             <KpiTile label={`Начнутся за ${days} дней`} value={d.planned} source="Портал открытых данных Москвы" />
             <KpiTile label="С перекрытием проезжей части" value={d.closures} source="Портал открытых данных Москвы" />

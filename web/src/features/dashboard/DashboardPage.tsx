@@ -163,6 +163,7 @@ function Dashboard() {
             <div
               key={widgetKey(w)}
               id={`widget-${widgetKey(w)}`}
+              data-kpi-grid={w.kind === "kpi" ? "" : undefined}
               className={[
                 s.cell,
                 w.kind === "series" ? s.wide : "",

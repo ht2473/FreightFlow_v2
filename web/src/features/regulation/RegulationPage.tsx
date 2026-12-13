@@ -219,7 +219,7 @@ function CargoFrame({ frame }: { frame: Schemas["CargoFrame"] }) {
         </EmptyState>
       ) : (
         <>
-          <div className={s.kpis}>
+          <div className={s.kpis} data-kpi-grid="">
             <KpiTile label="Строк в перечне" value={frame.streets} source={source} />
             <KpiTile
               label="Найдено в дорожной сети"
@@ -284,7 +284,7 @@ function Signs() {
         <EmptyState title="Знаки ещё не загружены" />
       ) : (
         <>
-          <div className={s.kpis}>
+          <div className={s.kpis} data-kpi-grid="">
             <KpiTile label="Знаков ограничений" value={d.restrictionSigns} source={source} />
             <KpiTile
               label="Привязано к участкам"

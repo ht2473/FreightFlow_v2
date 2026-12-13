@@ -79,7 +79,7 @@ function Overview({ a }: { a: Analysis }) {
       title="Граф анализа"
       description={`Профиль «${a.profile}», построен ${dateTime(a.builtAt)} за ${num(a.durationSeconds)} с`}
     >
-      <div className={s.kpis}>
+      <div className={s.kpis} data-kpi-grid="">
         <KpiTile label="Узлов" value={a.nodes} source={source} method="Перекрёстки и концы линий дорожной сети." />
         <KpiTile label="Участков" value={a.edges} source={source} />
         <KpiTile

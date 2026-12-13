@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { Guard } from "@/app/Guard";
 import { $api } from "@/shared/api/client";
+import { plural } from "@/shared/format";
 import { cellClass, PageHeader, Section, Skeleton, tableClass } from "@/shared/ui";
 import s from "./admin.module.css";
 
@@ -25,7 +26,7 @@ function RoleMatrix() {
           <div key={r.code} className={`card ${s.roleCard}`}>
             <div className={s.strong}>{r.name}</div>
             <div className={s.muted}>{r.description}</div>
-            <div className={s.roleCount}>{r.permissions.length} прав</div>
+            <div className={s.roleCount}>{plural(r.permissions.length, "право", "права", "прав")}</div>
           </div>
         ))}
       </div>
