@@ -29,6 +29,8 @@
 }
 
 .note {
+  margin: 0 0 12px;
+  line-height: 1.5;
   color: var(--tx2);
   font-size: 12px;
 }

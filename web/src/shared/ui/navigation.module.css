@@ -200,3 +200,10 @@
     flex-wrap: wrap;
   }
 }
+
+@media (max-width: 359px) {
+  .tabList:has(> :nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}

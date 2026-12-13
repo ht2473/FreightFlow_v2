@@ -89,9 +89,7 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	mux.Handle("GET /api/v1/openapi.json", specJSON)
 	mux.Handle("GET /api/v1/events", api.Events(rt.bus, events.Journal{Pool: pool}, auth, env.Log.With("component", "events")))
 	mux.Handle("/api/v1/", apiHandler)
-	mux.Handle("/map/", mapHandler)
-	mux.Handle("/tiles/", mapHandler)
-	mux.Handle("/", webHandler)
+	mountWebRoutes(mux, webHandler, mapHandler)
 
 	proxies, err := httpx.ParsePrefixes(cfg.TrustedProxies)
 	if err != nil {
@@ -206,4 +204,14 @@ func readyz(pool *pgxpool.Pool, rc *routing.Client) http.Handler {
 		w.WriteHeader(code)
 		_ = json.NewEncoder(w).Encode(res)
 	})
+}
+
+// /map — страница SPA. Без точного маршрута ServeMux добавляет слеш и передаёт
+// закладку пользователя обработчику тайлов, где страница получает 404.
+func mountWebRoutes(mux *http.ServeMux, webHandler, mapHandler http.Handler) {
+	mux.Handle("GET /map", webHandler)
+	mux.Handle("GET /map/{$}", webHandler)
+	mux.Handle("/map/", mapHandler)
+	mux.Handle("/tiles/", mapHandler)
+	mux.Handle("/", webHandler)
 }

@@ -197,7 +197,8 @@ function AuditLog() {
               className="input"
               type="search"
               maxLength={160}
-              placeholder="Имя, почта, IP, код или ID"
+              placeholder="Имя, IP или ID"
+              title="Поиск по имени, почте, IP, коду или ID"
               aria-label="Поиск в журнале"
               value={search}
               onChange={(e) => {
