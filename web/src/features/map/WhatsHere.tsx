@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Route, X } from "lucide-react";
+import { Copy, Link2, Route, X } from "lucide-react";
 import { $api } from "@/shared/api/client";
 import { Button, IconButton, Skeleton } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
@@ -28,7 +28,7 @@ export function WhatsHere({ point, onClose }: { point: [number, number]; onClose
           <dt>Адрес</dt>
           <dd>
             {rev.isError ? (
-              <Button size="sm" onPress={() => void rev.refetch()}>
+              <Button size="sm" aria-label="Копировать координаты" onPress={() => void rev.refetch()}>
                 Повторить поиск
               </Button>
             ) : address ? (
@@ -63,7 +63,7 @@ export function WhatsHere({ point, onClose }: { point: [number, number]; onClose
             }
           }}
         >
-          Копировать координаты
+          <Copy aria-hidden size={14} /> Координаты
         </Button>
         <Button
           size="sm"
@@ -80,7 +80,7 @@ export function WhatsHere({ point, onClose }: { point: [number, number]; onClose
             }
           }}
         >
-          Ссылка на точку
+          <Link2 aria-hidden size={14} /> Ссылка на точку
         </Button>
         <Link to="/network" search={{ from, name: address?.title }} className="btn btn-sm">
           <Route size={14} aria-hidden /> Маршрут отсюда

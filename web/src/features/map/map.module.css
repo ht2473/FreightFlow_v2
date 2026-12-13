@@ -831,7 +831,7 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.mapArea[data-busy="true"] :is(.workDate, .legend),
+.mapArea[data-busy="true"] :is(.workDate, .legend, .progress),
 .mapArea:has(.notice) .workDate {
   display: none;
 }
@@ -860,8 +860,17 @@
   max-height: 88px;
   overflow: hidden;
 }
+.here .drawActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+.here .drawActions a {
+  grid-column: 1 / -1;
+}
 .here .drawActions > :global(.btn) {
-  flex: 1 1 auto;
+  padding-inline: 4px;
+  white-space: normal;
+  font-size: 12px;
 }
 .here .areaHead {
   position: sticky;
@@ -869,6 +878,15 @@
   background: var(--panel);
   z-index: 1;
   padding-block: 4px;
+}
+@media (max-width: 360px), (max-height: 700px) {
+  .here .areaFacts {
+    margin: 5px 0 8px;
+    gap: 6px 10px;
+  }
+  .here .areaHead {
+    padding: 0;
+  }
 }
 @media (max-width: 900px) {
   .rail :is(.drawButtons, .zoom, .exportTool) > button {
@@ -879,7 +897,7 @@
     right: 8px;
     left: 8px;
     width: auto;
-    max-height: min(53%, 360px);
+    max-height: min(max(53%, 274px), 360px);
     padding: 10px 12px;
   }
   .mapArea:has(.here, .areaPanel) :is(.exportTool, .drawButtons) {
