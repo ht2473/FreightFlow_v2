@@ -328,6 +328,10 @@
 }
 
 .exportBox {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 8px;

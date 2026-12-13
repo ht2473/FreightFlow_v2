@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { $api, type Schemas } from "@/shared/api/client";
+import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num } from "@/shared/format";
 import { Badge, EmptyState, Skeleton } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
@@ -9,9 +9,11 @@ import s from "./data.module.css";
 import {
   domainLabel,
   duration,
+  failureHint,
   isActive,
+  loadMode,
+  loadNote,
   runStatus,
-  scheduleLabel,
   severityLabel,
   statLabel,
   triggerLabel,
@@ -23,10 +25,11 @@ type Source = Schemas["SourceInfo"];
 export function SourceDrawer({ source, onClose }: { source: Source; onClose: () => void }) {
   return (
     <Drawer isOpen onOpenChange={(o) => !o && onClose()} title={source.title} subtitle={source.publisher}>
+      {loadNote(source) && <p className={s.loadNote}>{loadNote(source)}</p>}
       <Tabs
         label="Разделы источника"
         items={[
-          { id: "runs", title: "Запуски", content: <Runs code={source.code} /> },
+          { id: "runs", title: "Запуски", content: <Runs source={source} /> },
           { id: "about", title: "Описание", content: <About source={source} /> },
         ]}
       />
@@ -34,7 +37,8 @@ export function SourceDrawer({ source, onClose }: { source: Source; onClose: () 
   );
 }
 
-function Runs({ code }: { code: string }) {
+function Runs({ source }: { source: Source }) {
+  const code = source.code;
   const runs = $api.useQuery(
     "get",
     "/data/sources/{code}/runs",
@@ -46,9 +50,21 @@ function Runs({ code }: { code: string }) {
   if (runs.isPending) {
     return <Skeleton height={60} />;
   }
+  if (runs.error)
+    return (
+      <div role="alert" className="notice notice-error">
+        {problemMessage(runs.error)}
+      </div>
+    );
   const list = runs.data ?? [];
   if (list.length === 0) {
-    return <EmptyState title="Запусков ещё не было">Запустите загрузку из списка источников.</EmptyState>;
+    return (
+      <EmptyState title="Запусков ещё не было">
+        {source.serverLoad === "allowed"
+          ? "Запустите загрузку из списка источников."
+          : "История появится после первого запуска."}
+      </EmptyState>
+    );
   }
   return (
     <ul className={s.runs}>
@@ -90,12 +106,17 @@ function RunDetail({ id }: { id: string }) {
     return <Skeleton height={40} />;
   }
   if (!d.data) {
-    return null;
+    return (
+      <div role="alert" className="notice notice-error">
+        {d.error ? problemMessage(d.error) : "Не удалось получить журнал."}
+      </div>
+    );
   }
   const { run, log, checks } = d.data;
   const stats = Object.entries(run.stats);
   return (
     <div className={s.runBody}>
+      {failureHint(run.error) && <p>{failureHint(run.error)}</p>}
       {run.error && <div className="notice notice-error">{run.error}</div>}
       {stats.length > 0 && (
         <dl className={s.stats}>
@@ -153,11 +174,8 @@ function About({ source }: { source: Source }) {
       <dd>{source.license}</dd>
       <dt>Атрибуция</dt>
       <dd>{source.attribution}</dd>
-      <dt>Расписание</dt>
-      <dd>
-        {scheduleLabel(source.intervalSeconds)}
-        {source.intervalSeconds && !source.enabled ? " (выключено)" : ""}
-      </dd>
+      <dt>Обновление</dt>
+      <dd>{loadMode(source)}</dd>
       <dt>Данные</dt>
       <dd>{source.domains.map((d) => domainLabel[d] ?? d).join(", ")}</dd>
       <dt>Сеть</dt>

@@ -50,13 +50,15 @@ export function MetricsPanel({
           value={level}
           onChange={(l) => onChange(l as Level, undefined)}
         />
-        <Select
-          label="Показатель"
-          options={options.map((m) => ({ id: m.code, label: m.title }))}
-          value={code ?? null}
-          onChange={(m) => onChange(level, m)}
-        />
-        <MetricHelp def={def} />
+        <div className={s.metricField}>
+          <Select
+            label="Показатель"
+            options={options.map((m) => ({ id: m.code, label: m.title }))}
+            value={code ?? null}
+            onChange={(m) => onChange(level, m)}
+          />
+          <MetricHelp def={def} />
+        </div>
       </div>
       {def && <p className={s.note}>{def.formula}</p>}
       {values.error ? (

@@ -140,6 +140,12 @@ const xlsxSheet = "Объекты"
 
 func newXLSXWriter(w io.Writer, attr string) (*xlsxWriter, error) {
 	f := excelize.NewFile()
+	ready := false
+	defer func() {
+		if !ready {
+			_ = f.Close()
+		}
+	}()
 	if err := f.SetSheetName("Sheet1", xlsxSheet); err != nil {
 		return nil, err
 	}
@@ -147,13 +153,16 @@ func newXLSXWriter(w io.Writer, attr string) (*xlsxWriter, error) {
 	if err != nil {
 		return nil, err
 	}
-	widths := []float64{38, 40, 20, 50, 12, 24, 22, 14, 14, 14, 8, 12, 14, 12, 11, 11, 12, 30}
+	widths := []float64{40, 44, 26, 58, 18, 30, 26, 19, 20, 20, 12, 19, 20, 18, 16, 16, 16, 42}
 	for i, wd := range widths {
 		if err := sw.SetColWidth(i+1, i+1, wd); err != nil {
 			return nil, err
 		}
 	}
-	bold, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+	if err := sw.SetPanes(&excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}); err != nil {
+		return nil, err
+	}
+	bold, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}, Alignment: &excelize.Alignment{WrapText: true, Vertical: "center"}})
 	if err != nil {
 		return nil, err
 	}
@@ -161,9 +170,10 @@ func newXLSXWriter(w io.Writer, attr string) (*xlsxWriter, error) {
 	for i, h := range facilityHeader {
 		head[i] = excelize.Cell{Value: h, StyleID: bold}
 	}
-	if err := sw.SetRow("A1", head, excelize.RowOpts{Height: 30}); err != nil {
+	if err := sw.SetRow("A1", head, excelize.RowOpts{Height: 52}); err != nil {
 		return nil, err
 	}
+	ready = true
 	return &xlsxWriter{attr: attr, out: w, f: f, sw: sw, row: 1}, nil
 }
 
@@ -176,7 +186,12 @@ func (x *xlsxWriter) Write(it facility.Item) error {
 	return x.sw.SetRow(cell, cells(it, x.attr))
 }
 
-func (x *xlsxWriter) Close() error {
+func (x *xlsxWriter) Close() (result error) {
+	defer func() {
+		if err := x.f.Close(); result == nil {
+			result = err
+		}
+	}()
 	if err := x.sw.Flush(); err != nil {
 		return err
 	}
@@ -186,10 +201,23 @@ func (x *xlsxWriter) Close() error {
 	if err := x.f.SetCellValue("Источники", "A1", x.attr); err != nil {
 		return err
 	}
+	if err := x.f.SetColWidth("Источники", "A", "A", 85); err != nil {
+		return err
+	}
+	style, err := x.f.NewStyle(&excelize.Style{Alignment: &excelize.Alignment{WrapText: true, Vertical: "top"}})
+	if err != nil {
+		return err
+	}
+	if err = x.f.SetCellStyle("Источники", "A1", "A1", style); err != nil {
+		return err
+	}
+	if err = x.f.SetRowHeight("Источники", 1, 95); err != nil {
+		return err
+	}
 	if _, err := x.f.WriteTo(x.out); err != nil {
 		return err
 	}
-	return x.f.Close()
+	return nil
 }
 
 // geoJSONWriter — FeatureCollection точек объектов; атрибуция — в поле attribution.

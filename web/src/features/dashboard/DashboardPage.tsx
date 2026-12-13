@@ -297,7 +297,7 @@ function RatingWidget({ code, level }: { code: string; level: Level }) {
     <Section
       title={def?.title ?? "Рейтинг"}
       description={`${levelTitles[level]}${def?.unit ? `, ${def.unit}` : ""}`}
-      actions={<MetricHelp def={def} />}
+      actions={def && <MetricHelp def={def} />}
     >
       {q.isPending ? (
         <Skeleton height={160} />

@@ -174,7 +174,7 @@ func (s *Service) run(ctx context.Context, id uuid.UUID) error {
 	}
 	if err := s.pool.QueryRow(ctx, `SELECT kind, format, params FROM report.export WHERE id = $1`, id).
 		Scan(&kind, &format, &params); err != nil {
-		return err
+		return s.fail(ctx, id, err)
 	}
 	var p FacilityParams
 	if err := json.Unmarshal(params, &p); err != nil {
@@ -200,6 +200,8 @@ func (s *Service) run(ctx context.Context, id uuid.UUID) error {
 		}
 		if err == nil {
 			err = w.Close()
+		} else if book, ok := w.(*xlsxWriter); ok && book != nil {
+			_ = book.f.Close()
 		}
 		_ = pw.CloseWithError(err)
 	}()
@@ -210,7 +212,10 @@ func (s *Service) run(ctx context.Context, id uuid.UUID) error {
 	}
 	_, err = s.pool.Exec(ctx, `UPDATE report.export SET status = 'done', rows = $2, file_path = $3, file_size = $4,
 		finished_at = now() WHERE id = $1`, id, rows, obj.Path, obj.Size)
-	return err
+	if err != nil {
+		return s.fail(ctx, id, err)
+	}
+	return nil
 }
 
 // runGPKG формирует GeoPackage во временном каталоге и кладёт его в хранилище.
@@ -235,11 +240,17 @@ func (s *Service) runGPKG(ctx context.Context, id uuid.UUID, p FacilityParams, a
 	}
 	_, err = s.pool.Exec(ctx, `UPDATE report.export SET status = 'done', rows = $2, file_path = $3, file_size = $4,
 		finished_at = now() WHERE id = $1`, id, rows, obj.Path, obj.Size)
-	return err
+	if err != nil {
+		return s.fail(ctx, id, err)
+	}
+	return nil
 }
 
 func (s *Service) fail(ctx context.Context, id uuid.UUID, cause error) error {
-	_, err := s.pool.Exec(ctx, `UPDATE report.export SET status = 'failed', error = $2, finished_at = now() WHERE id = $1`,
+	// Исходный контекст мог истечь при записи файла.
+	final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	_, err := s.pool.Exec(final, `UPDATE report.export SET status = 'failed', error = $2, finished_at = now() WHERE id = $1 AND status IN ('queued','running')`,
 		id, cause.Error())
 	return errors.Join(cause, err)
 }

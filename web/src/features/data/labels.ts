@@ -190,3 +190,35 @@ export function duration(from?: string, to?: string): string {
 export function isActive(status?: RunStatus): boolean {
   return status === "queued" || status === "running";
 }
+
+type Source = Schemas["SourceInfo"];
+
+export function loadMode(src: Source) {
+  if (src.serverLoad === "missingKey") return "Нет ключа API";
+  if (src.serverLoad !== "allowed") return "Внешняя сборка";
+  if (!src.enabled) return "Вручную";
+  return scheduleLabel(src.intervalSeconds);
+}
+
+export function loadNote(src: Source) {
+  if (src.serverLoad === "missingKey")
+    return "На сервере нет обязательного ключа API. Для запуска нужны ключ и разрешение в настройках сервера. Можно подготовить данные отдельно.";
+  if (src.serverLoad !== "allowed")
+    return "Загрузка на этом сервере отключена. Набор готовят отдельно и переносят после проверки.";
+  return "";
+}
+
+/** Последняя ошибка описывает конкретную попытку, а не текущую доступность поставщика. */
+export function failureHint(error?: string) {
+  if (!error) return "";
+  if (/required setting is not configured/i.test(error)) return "Не хватало обязательной настройки сервера.";
+  if (/signal: killed/i.test(error)) return "Процесс был остановлен. Проверьте лимиты памяти и журнал сервера.";
+  if (/critical quality check failed/i.test(error)) return "Данные не прошли проверку качества.";
+  if (/unexpected status 429\b/i.test(error)) return "Поставщик ограничил частоту запросов.";
+  if (/unexpected status (401|403)\b/i.test(error)) return "Поставщик отклонил запрос. Проверьте права доступа.";
+  if (/unexpected status [45]\d\d\b/i.test(error)) return "Внешний сервис вернул ошибку HTTP.";
+  if (/tls:|x509:/i.test(error)) return "Не удалось установить защищённое соединение с источником.";
+  if (/timeout|deadline exceeded|dial tcp|no such host/i.test(error))
+    return "Проверьте связь с источником и время ожидания.";
+  return "";
+}

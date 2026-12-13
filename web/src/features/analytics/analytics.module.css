@@ -1,21 +1,3 @@
-.help {
-  max-width: 380px;
-  padding: 12px 14px;
-  font-size: 13px;
-  line-height: 1.5;
-  outline: none;
-}
-
-.help h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-
-.help p {
-  margin: 0 0 8px;
-}
-
-.help code,
 .method code {
   padding: 0 3px;
   border-radius: 3px;
@@ -104,8 +86,53 @@
   min-width: 200px;
 }
 
-.toolbar > button {
-  margin-bottom: 1px;
+.metricTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.metricTitle > button {
+  flex: none;
+}
+.metricField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 5px 6px;
+  max-width: 100%;
+}
+.metricField > button {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: center;
+}
+.metricField > div {
+  min-width: 0;
+  grid-row: 1 / 3;
+  grid-column: 1;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.metricField > div > button {
+  grid-row: 2;
+  min-height: 34px;
+  height: auto;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.metricField :where(div > button) > svg {
+  flex: none;
+}
+@media (max-width: 900px) {
+  .toolbar > .metricField {
+    flex-basis: 260px;
+  }
+  .metricField > div > button {
+    min-height: 44px;
+  }
 }
 
 .layout {
@@ -156,13 +183,94 @@
   line-height: 1.55;
 }
 
-.methods dt {
-  margin-top: 18px;
-  font-weight: 600;
+.methodSearch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 0 0 18px;
+  scroll-margin-top: 16px;
 }
-
-.methods dd {
-  margin: 4px 0 0;
+.methodSearch > div {
+  flex: 1 1 190px;
+  max-width: min(100%, 260px);
+  min-width: 0;
+}
+.methodSearch > div:first-child {
+  flex-basis: 310px;
+  max-width: min(100%, 510px);
+}
+.methodSearch > span {
+  line-height: 34px;
+}
+.entry {
+  scroll-margin-top: 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.summary {
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 6px;
+  background: none;
+  color: var(--tx);
+  text-align: left;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.summary:focus-visible {
+  outline: 2px solid var(--acc-ring);
+  outline-offset: -2px;
+}
+.summary svg {
+  flex: none;
+  color: var(--tx2);
+}
+.summary:hover {
+  background: var(--hover);
+}
+.summary[aria-expanded="true"] {
+  color: var(--acc-tx);
+}
+.summary[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+:where(.summary) .code {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.detail {
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 84ch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 6px 16px;
+}
+.detail ul {
+  padding-left: 20px;
+}
+.detail .note,
+.detail .actions {
+  margin: 0;
+}
+@media (max-width: 620px) {
+  .methodSearch > div,
+  .methodSearch > div:first-child {
+    max-width: 100%;
+    flex-basis: 100%;
+  }
+  .methodSearch > span {
+    line-height: 44px;
+  }
 }
 
 .code {
@@ -211,12 +319,6 @@
   font-size: 12px;
 }
 
-.methods dt a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 /* Карточки в одном ряду сетки — без отступа сверху, чтобы верхние края совпадали. */
 .layout > * {
   margin-top: 0;
@@ -241,9 +343,6 @@
   }
   .toolbar {
     gap: 10px;
-  }
-  .help {
-    max-width: 100%;
   }
   .map {
     height: clamp(280px, 55dvh, 480px);
@@ -277,5 +376,35 @@
   .weights {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+}
+
+.scores {
+  margin-bottom: 14px;
+  container-type: inline-size;
+}
+.scores table tbody tr {
+  cursor: auto;
+}
+.scores table td:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.scores abbr {
+  display: none;
+}
+@container (max-width: 470px) {
+  .scores table :is(th, td) {
+    padding: 10px 6px;
+  }
+  .scores th:last-child span {
+    display: none;
+  }
+  .scores abbr {
+    display: inline;
+    text-decoration: none;
+  }
+  .scores th:first-child {
+    width: 100%;
   }
 }

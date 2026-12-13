@@ -139,6 +139,8 @@ func (s *Server) toProblem(ctx context.Context, err error) *problem.Problem {
 		return problem.New(http.StatusBadGateway, "routing_error", "Служба маршрутизации отклонила запрос").WithDetail(err.Error())
 	case errors.Is(err, ingest.ErrUnknownSource), errors.Is(err, ingest.ErrRunNotFound):
 		return problem.NotFound
+	case errors.Is(err, ingest.ErrSourceExternal):
+		return problem.New(http.StatusConflict, "source_external", "Загрузка этого источника на сервере недоступна. Откройте карточку источника для подробностей.")
 	case errors.Is(err, ingest.ErrRunActive):
 		return problem.New(http.StatusConflict, "run_active", "Загрузка этого источника уже выполняется")
 	case errors.Is(err, identity.ErrTOTPEnabled):

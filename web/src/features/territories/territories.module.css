@@ -108,3 +108,22 @@
 .top li:last-child {
   border-bottom: 0;
 }
+
+@media (max-width: 480px) {
+  .grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  .grid dd {
+    text-align: right;
+  }
+  .top li,
+  .actions,
+  .actions a {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

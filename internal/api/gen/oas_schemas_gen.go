@@ -19331,11 +19331,15 @@ type SourceInfo struct {
 	// Период загрузки по расписанию; нет — только вручную.
 	IntervalSeconds OptInt `json:"intervalSeconds"`
 	// Российский государственный ресурс (прямое соединение).
-	RuNetwork     bool        `json:"ruNetwork"`
-	Enabled       bool        `json:"enabled"`
-	LastRun       OptRun      `json:"lastRun"`
-	LastSuccessAt OptDateTime `json:"lastSuccessAt"`
-	RecordCount   OptInt64    `json:"recordCount"`
+	RuNetwork bool `json:"ruNetwork"`
+	Enabled   bool `json:"enabled"`
+	// Возможность запуска здесь с учётом настроек и
+	// обязательных ключей. Доступность поставщика
+	// проверяется при загрузке.
+	ServerLoad    SourceInfoServerLoad `json:"serverLoad"`
+	LastRun       OptRun               `json:"lastRun"`
+	LastSuccessAt OptDateTime          `json:"lastSuccessAt"`
+	RecordCount   OptInt64             `json:"recordCount"`
 	// Fresh — загружено в срок; stale — пропущено больше двух
 	// периодов; never — ни одной успешной загрузки.
 	Freshness SourceInfoFreshness `json:"freshness"`
@@ -19389,6 +19393,11 @@ func (s *SourceInfo) GetRuNetwork() bool {
 // GetEnabled returns the value of Enabled.
 func (s *SourceInfo) GetEnabled() bool {
 	return s.Enabled
+}
+
+// GetServerLoad returns the value of ServerLoad.
+func (s *SourceInfo) GetServerLoad() SourceInfoServerLoad {
+	return s.ServerLoad
 }
 
 // GetLastRun returns the value of LastRun.
@@ -19461,6 +19470,11 @@ func (s *SourceInfo) SetEnabled(val bool) {
 	s.Enabled = val
 }
 
+// SetServerLoad sets the value of ServerLoad.
+func (s *SourceInfo) SetServerLoad(val SourceInfoServerLoad) {
+	s.ServerLoad = val
+}
+
 // SetLastRun sets the value of LastRun.
 func (s *SourceInfo) SetLastRun(val OptRun) {
 	s.LastRun = val
@@ -19525,6 +19539,57 @@ func (s *SourceInfoFreshness) UnmarshalText(data []byte) error {
 		return nil
 	case SourceInfoFreshnessNever:
 		*s = SourceInfoFreshnessNever
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Возможность запуска здесь с учётом настроек и
+// обязательных ключей. Доступность поставщика
+// проверяется при загрузке.
+type SourceInfoServerLoad string
+
+const (
+	SourceInfoServerLoadAllowed    SourceInfoServerLoad = "allowed"
+	SourceInfoServerLoadExternal   SourceInfoServerLoad = "external"
+	SourceInfoServerLoadMissingKey SourceInfoServerLoad = "missingKey"
+)
+
+// AllValues returns all SourceInfoServerLoad values.
+func (SourceInfoServerLoad) AllValues() []SourceInfoServerLoad {
+	return []SourceInfoServerLoad{
+		SourceInfoServerLoadAllowed,
+		SourceInfoServerLoadExternal,
+		SourceInfoServerLoadMissingKey,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SourceInfoServerLoad) MarshalText() ([]byte, error) {
+	switch s {
+	case SourceInfoServerLoadAllowed:
+		return []byte(s), nil
+	case SourceInfoServerLoadExternal:
+		return []byte(s), nil
+	case SourceInfoServerLoadMissingKey:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SourceInfoServerLoad) UnmarshalText(data []byte) error {
+	switch SourceInfoServerLoad(data) {
+	case SourceInfoServerLoadAllowed:
+		*s = SourceInfoServerLoadAllowed
+		return nil
+	case SourceInfoServerLoadExternal:
+		*s = SourceInfoServerLoadExternal
+		return nil
+	case SourceInfoServerLoadMissingKey:
+		*s = SourceInfoServerLoadMissingKey
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

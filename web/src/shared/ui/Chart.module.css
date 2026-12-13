@@ -1,12 +1,83 @@
 .wrap {
-  position: relative;
+  min-width: 0;
+  max-width: 100%;
 }
-
+.legend,
 .tools {
-  position: absolute;
-  top: -4px;
-  right: 0;
-  z-index: 1;
   display: flex;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tools {
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.legend {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
+.legend button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  background: none;
+  border: 0;
+  border-radius: var(--r1);
+  padding: 4px 3px;
+  min-height: 32px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--tx2);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.legend span {
+  flex: none;
+  width: 16px;
+}
+.legend button[aria-disabled="true"] {
+  cursor: default;
+}
+.legend button[aria-pressed="false"] {
+  text-decoration: line-through;
+}
+.legend button[aria-pressed="false"] span {
+  opacity: 0.35;
+}
+.legend button:focus-visible {
+  outline: 2px solid var(--acc-ring);
+}
+.legend button:not([aria-disabled="true"]):hover {
+  background: var(--hover);
+  color: var(--tx);
+}
+.line {
+  border-top: 3px solid;
+}
+.dashed {
+  border-top: 3px dashed;
+}
+.band,
+.bar {
+  background: currentColor;
+  height: 10px;
+  border-radius: 2px;
+}
+.band {
+  opacity: 0.32;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .legend {
+    gap: 2px 4px;
+  }
+  .legend button,
+  .tools button {
+    min-height: 44px;
+  }
 }

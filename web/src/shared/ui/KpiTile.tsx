@@ -3,7 +3,7 @@ import { Button as AriaButton } from "react-aria-components";
 import { num } from "@/shared/format";
 import { Badge } from "./index";
 import s from "./KpiTile.module.css";
-import { Tooltip } from "./overlays";
+import { MethodPopover } from "./overlays";
 
 export interface KpiDelta {
   /** Изменение в единицах показателя за период. */
@@ -51,11 +51,16 @@ export function KpiTile({
           </Badge>
         )}
         {method && (
-          <Tooltip content={method}>
-            <AriaButton className={s.info} aria-label={`Методика: ${label}`}>
-              <Info size={14} />
-            </AriaButton>
-          </Tooltip>
+          <MethodPopover
+            title={label}
+            trigger={
+              <AriaButton className={s.info} aria-label={`Методика: ${label}`}>
+                <Info size={16} aria-hidden />
+              </AriaButton>
+            }
+          >
+            {method}
+          </MethodPopover>
         )}
       </div>
       <div className={s.value}>

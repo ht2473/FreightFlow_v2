@@ -121,16 +121,37 @@ func (s *Service) Sync(ctx context.Context) error {
 	})
 }
 
-// CanSchedule оставляет внешние источники в справке и отчётах о качестве.
-func (s *Service) CanSchedule(code string) bool {
-	return len(s.d.ServerSources) == 0 || slices.Contains(s.d.ServerSources, code)
+// ServerLoad проверяет настройки до создания задания. Доступность сети выясняется при загрузке.
+func (s *Service) ServerLoad(code string) string {
+	src, ok := s.sources[code]
+	if !ok {
+		return "external"
+	}
+	for _, name := range src.Descriptor().Secrets {
+		if strings.TrimSpace(s.d.Secrets[name]) == "" {
+			return "missingKey"
+		}
+	}
+	if len(s.d.ServerSources) > 0 && !slices.Contains(s.d.ServerSources, code) {
+		return "external"
+	}
+	return "allowed"
 }
+
+func (s *Service) CanSchedule(code string) bool {
+	return s.ServerLoad(code) == "allowed"
+}
+
+var ErrSourceExternal = errors.New("source cannot be loaded on this server")
 
 // Enqueue создаёт запуск и ставит его в очередь в одной транзакции.
 func (s *Service) Enqueue(ctx context.Context, code string, trigger Trigger, force bool, by *uuid.UUID) (Run, error) {
 	src, ok := s.sources[code]
-	if !ok || !s.CanSchedule(code) {
+	if !ok {
 		return Run{}, ErrUnknownSource
+	}
+	if !s.CanSchedule(code) {
+		return Run{}, ErrSourceExternal
 	}
 	if s.d.Jobs == nil {
 		return Run{}, errors.New("ingest: job queue is not configured")

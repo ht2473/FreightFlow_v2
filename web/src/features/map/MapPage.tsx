@@ -1,6 +1,6 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection, Point } from "geojson";
-import { ImageDown, Minus, Plus, X } from "lucide-react";
+import { Hourglass, ImageDown, Minus, Plus, X } from "lucide-react";
 import type {
   ExpressionSpecification,
   GeoJSONSource,
@@ -337,21 +337,30 @@ function MapWorkspace() {
     setSaving(true);
     try {
       const day = new Date();
-      const layers = [...catalog].reverse().filter((l) => visible.has(l.code));
+      const dayOfWorks = new Date(day);
+      dayOfWorks.setDate(day.getDate() + workOffset);
+      const layers = [...catalog]
+        .reverse()
+        .filter((l) => visible.has(l.code) && (opacity[l.code] ?? 1) > 0 && map.getZoom() >= l.minzoom);
       const blob = await mapImage(map, {
         title: `FreightFlow · Карта Москвы · ${day.toLocaleDateString("ru-RU")}`,
         layers,
+        workDate: layers.some((l) => l.code === "road_works") ? dayOfWorks.toLocaleDateString("ru-RU") : undefined,
         palette,
         basemap: Boolean(basemap.data),
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `map-${day.toISOString().slice(0, 10)}.png`;
+      a.download = `map-${day.toLocaleDateString("sv-SE")}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      toast.error("Не удалось сохранить изображение карты");
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message === "map-not-ready"
+          ? "Карта ещё загружается. Дождитесь отрисовки и повторите выгрузку."
+          : "Не удалось сохранить изображение карты",
+      );
     } finally {
       setSaving(false);
     }
@@ -464,8 +473,12 @@ function MapWorkspace() {
           </IconButton>
         </div>
         <div className={`${s.float} ${s.exportTool}`}>
-          <IconButton label="Сохранить изображение карты" onPress={() => void saveImage()} isDisabled={saving || !map}>
-            <ImageDown size={17} />
+          <IconButton
+            label="Сохранить изображение карты"
+            onPress={() => void saveImage()}
+            isDisabled={saving || !map || !catalogQuery.data || pointsQuery.isPending}
+          >
+            {saving ? <Hourglass size={17} /> : <ImageDown size={17} />}
           </IconButton>
         </div>
         <AreaTool

@@ -44,124 +44,143 @@ export function attributionText(layers: MapLayer[], basemap: boolean): string {
   return [...parts].join(" · ");
 }
 
-/** Кадр карты: буфер WebGL читается в том же кадре, что и отрисовка. */
+/** WebGL читается в кадре render, когда завершены перемещения и загрузка тайлов. */
 function captureCanvas(map: MapLibreMap): Promise<HTMLCanvasElement> {
-  return new Promise((resolve) => {
-    map.once("render", () => {
-      const src = map.getCanvas();
-      const copy = document.createElement("canvas");
-      copy.width = src.width;
-      copy.height = src.height;
-      copy.getContext("2d")?.drawImage(src, 0, 0);
-      resolve(copy);
-    });
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(cancel, 15000);
+    function cleanup() {
+      window.clearTimeout(timer);
+      map.off("render", capture);
+      map.off("remove", cancel);
+    }
+    function cancel() {
+      cleanup();
+      reject(new Error("map-not-ready"));
+    }
+    function capture() {
+      if (map.isMoving() || !map.loaded() || !map.areTilesLoaded()) return;
+      cleanup();
+      try {
+        const src = map.getCanvas();
+        if (!src.width || !src.height || !src.clientWidth) throw new Error("empty");
+        const copy = document.createElement("canvas");
+        const scale = Math.min(1, Math.sqrt(10000000 / (src.width * src.height)));
+        copy.width = Math.round(src.width * scale);
+        copy.height = Math.round(src.height * scale);
+        const ctx = copy.getContext("2d");
+        if (!ctx) throw new Error("canvas");
+        ctx.drawImage(src, 0, 0, copy.width, copy.height);
+        resolve(copy);
+      } catch (err) {
+        reject(err);
+      }
+    }
+    map.on("render", capture);
+    map.on("remove", cancel);
     map.triggerRepaint();
   });
 }
 
-/** Переносит текст по словам в пределах ширины. */
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+/** Переносит длинные слова и адреса, сохраняя все символы. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
   const lines: string[] = [];
   let line = "";
-  for (const word of text.split(" ")) {
+  for (const word of text.trim().split(/\s+/)) {
     const next = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(next).width > width) {
-      lines.push(line);
-      line = word;
-    } else {
+    if (ctx.measureText(next).width <= width) {
       line = next;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = "";
+    for (const char of word) {
+      if (line && ctx.measureText(line + char).width > width) {
+        lines.push(line);
+        line = "";
+      }
+      line += char;
     }
   }
-  if (line) {
-    lines.push(line);
-  }
+  if (line) lines.push(line);
   return lines;
 }
 
-/**
- * Изображение карты PNG: кадр карты, легенда включённых слоёв поверх в левом верхнем углу,
- * снизу — подпись с датой и источниками данных.
- */
+/** Карта целиком, затем подпись, легенда по слоям и источники. Все размеры до отрисовки — в CSS-пикселях. */
 export async function mapImage(
   map: MapLibreMap,
-  opts: { title: string; layers: MapLayer[]; palette: Palette; basemap: boolean },
+  opts: { title: string; layers: MapLayer[]; palette: Palette; basemap: boolean; workDate?: string },
 ): Promise<Blob> {
   const frame = await captureCanvas(map);
-  const k = frame.width / map.getCanvas().clientWidth || 1;
-  const font = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const width = map.getCanvas().clientWidth;
+  const height = (frame.height * width) / frame.width;
+  const family = getComputedStyle(document.body).fontFamily || "sans-serif";
   const p = opts.palette;
-  const pad = 12 * k;
-
   const out = document.createElement("canvas");
   const ctx = out.getContext("2d");
-  if (!ctx) {
-    throw new Error("canvas");
-  }
-  ctx.font = `${11 * k}px ${font}`;
-  const footer = wrap(ctx, attributionText(opts.layers, opts.basemap), frame.width - 2 * pad);
-  const footerH = (30 + footer.length * 15) * k;
-  out.width = frame.width;
-  out.height = frame.height + footerH;
-
+  if (!ctx) throw new Error("canvas");
+  const pad = 16;
+  const inner = width - 2 * pad;
+  const draw: (() => void)[] = [];
+  const block = (text: string, x: number, y: number, w: number, size: number, bold = false, muted = false) => {
+    const font = `${bold ? "600 " : ""}${size}px ${family}`;
+    ctx.font = font;
+    const lines = wrap(ctx, text, w);
+    const step = size + 6;
+    draw.push(() => {
+      ctx.font = font;
+      ctx.fillStyle = color(p, muted ? "tx2" : "tx");
+      lines.forEach((value, i) => {
+        ctx.fillText(value, x, y + step * (i + 0.5));
+      });
+    });
+    return y + lines.length * step;
+  };
+  let y = block(opts.title, pad, height + pad, inner, width < 350 ? 13 : 15, true);
+  if (opts.workDate) y = block(`Дорожные работы на ${opts.workDate}`, pad, y + 3, inner, 12, false, true);
+  if (opts.layers.length) {
+    y = block("Легенда", pad, y + 14, inner, 13, true) + 8;
+    const count = Math.max(1, Math.min(3, opts.layers.length, Math.floor((inner + 24) / 320)));
+    const colWidth = (inner - 24 * (count - 1)) / count;
+    const bottoms = Array.from({ length: count }, () => y);
+    for (const layer of opts.layers) {
+      const col = bottoms.indexOf(Math.min(...bottoms));
+      const x = pad + col * (colWidth + 24);
+      let pos = bottoms[col] ?? y;
+      for (const row of legendRows([layer])) {
+        if (row.kind === "item") {
+          const cy = pos + 9.5;
+          draw.push(() => swatch(ctx, row.geometry, color(p, row.color), x, cy, 1));
+          pos = block(row.text, x + 23, pos, colWidth - 23, 13) + 3;
+        } else if (row.kind === "note") {
+          pos = block(row.text, x, pos, colWidth, 12, false, true);
+        } else pos = block(row.text, x, pos, colWidth, 13, true) + 4;
+      }
+      bottoms[col] = pos + 11;
+    }
+    y = Math.max(...bottoms);
+  } else y += 12;
+  const ruleY = y;
+  y = block(attributionText(opts.layers, opts.basemap), pad, y + 12, inner, 11, false, true) + pad;
+  // Ограничиваем расход памяти на экранах с высокой плотностью пикселей и длинных легендах.
+  const scale = Math.min(frame.width / width, 8192 / Math.max(width, y), Math.sqrt(14000000 / (width * y)));
+  out.width = Math.round(width * scale);
+  out.height = Math.ceil(y * scale);
   ctx.fillStyle = color(p, "panel");
   ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(frame, 0, 0);
-
-  // Легенда.
-  const rows = legendRows(opts.layers);
-  if (rows.length > 0) {
-    const w = 240 * k;
-    const lines = rows.map((r) => {
-      ctx.font = `${(r.kind === "note" ? 10.5 : 12) * k}px ${font}`;
-      return { row: r, text: wrap(ctx, r.text, w - 2 * pad - (r.kind === "item" ? 20 * k : 0)) };
-    });
-    const lineH = (r: LegendRow) => (r.kind === "note" ? 14 : 17) * k;
-    const h = pad * 2 + 20 * k + lines.reduce((sum, l) => sum + l.text.length * lineH(l.row), 0);
-    const x0 = pad;
-    const y0 = pad;
-    ctx.globalAlpha = 0.94;
-    ctx.fillStyle = color(p, "panel");
-    ctx.fillRect(x0, y0, w, h);
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = color(p, "n8");
-    ctx.lineWidth = k;
-    ctx.strokeRect(x0, y0, w, h);
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = color(p, "tx2");
-    ctx.font = `600 ${10.5 * k}px ${font}`;
-    ctx.fillText("ЛЕГЕНДА", x0 + pad, y0 + pad + 6 * k);
-    let y = y0 + pad + 20 * k;
-    for (const { row, text } of lines) {
-      const lh = lineH(row);
-      text.forEach((t, i) => {
-        const cy = y + lh / 2;
-        let tx = x0 + pad;
-        if (row.kind === "item") {
-          if (i === 0) {
-            swatch(ctx, row.geometry, color(p, row.color), tx, cy, k);
-          }
-          tx += 20 * k;
-        }
-        ctx.fillStyle = row.kind === "note" ? color(p, "tx2") : color(p, "tx");
-        ctx.font = `${row.kind === "title" ? "600 " : ""}${(row.kind === "note" ? 10.5 : 12) * k}px ${font}`;
-        ctx.fillText(t, tx, cy);
-        y += lh;
-      });
-    }
-  }
-
-  // Подпись: название, дата, источники.
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = color(p, "tx");
-  ctx.font = `600 ${12 * k}px ${font}`;
-  ctx.fillText(opts.title, pad, frame.height + 20 * k);
-  ctx.fillStyle = color(p, "tx2");
-  ctx.font = `${11 * k}px ${font}`;
-  footer.forEach((t, i) => {
-    ctx.fillText(t, pad, frame.height + (36 + i * 15) * k);
-  });
-
-  return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error("png"))), "image/png"));
+  ctx.drawImage(frame, 0, 0, out.width, Math.round(height * scale));
+  frame.width = 0;
+  ctx.scale(scale, scale);
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = color(p, "n8");
+  ctx.fillRect(pad, ruleY, inner, 1);
+  for (const paint of draw) paint();
+  return new Promise((resolve, reject) =>
+    out.toBlob((b) => {
+      out.width = 0;
+      if (b) resolve(b);
+      else reject(new Error("png"));
+    }, "image/png"),
+  );
 }
 
 function swatch(

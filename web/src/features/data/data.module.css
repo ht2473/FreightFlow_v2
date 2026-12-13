@@ -148,3 +148,93 @@
   min-width: 0;
   word-break: break-word;
 }
+
+.loadNote {
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 12px 14px;
+  border-radius: var(--r2);
+  background: var(--n2);
+  margin: 0 0 16px;
+}
+.filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.filters > div {
+  min-width: 0;
+  flex: 1 1 270px;
+  max-width: min(100%, 360px);
+}
+.filters > span {
+  align-self: center;
+  white-space: nowrap;
+  margin-top: 22px;
+}
+.failure {
+  max-width: 240px;
+  min-width: 140px;
+  font-size: 12px;
+  color: var(--tx2);
+  line-height: 1.5;
+}
+.runHead {
+  flex-wrap: wrap;
+}
+.runBody,
+.log,
+.checks {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 620px) {
+  .filters > span {
+    margin: 0;
+  }
+  .filters > div {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+  .runBody {
+    padding-left: 0;
+  }
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .about dd {
+    margin-bottom: 10px;
+  }
+  .failure {
+    max-width: 100%;
+  }
+}
+
+.clickable td:first-child {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 901px) and (max-width: 1220px) {
+  .sources .clickable td,
+  .sources thead th {
+    font-size: 12px;
+    padding: 10px 6px;
+    white-space: normal;
+  }
+  .sources .muted {
+    font-size: 12px;
+  }
+  .sources .actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .sources .failure {
+    min-width: 0;
+  }
+  .sources .clickable td:first-child {
+    width: 27%;
+  }
+}

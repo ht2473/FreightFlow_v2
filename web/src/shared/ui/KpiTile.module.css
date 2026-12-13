@@ -24,14 +24,16 @@
 .info {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 32px;
+  height: 32px;
+  margin: -5px;
+  flex: none;
   padding: 0;
   border: 0;
   border-radius: 4px;
   background: none;
   color: var(--tx2);
-  cursor: help;
+  cursor: pointer;
 }
 
 .info[data-focus-visible] {

@@ -5,6 +5,7 @@ package tiles
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -148,6 +149,10 @@ func (h *Handler) dataTile(w http.ResponseWriter, r *http.Request) {
 	}
 	data, version, err := h.d.Data.Tile(r.Context(), l, z, x, y)
 	if err != nil {
+		if errors.Is(r.Context().Err(), context.Canceled) && errors.Is(err, context.Canceled) {
+			w.WriteHeader(499)
+			return
+		}
 		h.d.Log.ErrorContext(r.Context(), "data tile", "layer", l.Code, "z", z, "x", x, "y", y, "error", err)
 		http.Error(w, "tile error", http.StatusInternalServerError)
 		return

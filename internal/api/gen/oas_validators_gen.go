@@ -11692,6 +11692,17 @@ func (s *SourceInfo) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.ServerLoad.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "serverLoad",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.LastRun.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -11733,6 +11744,19 @@ func (s SourceInfoFreshness) Validate() error {
 	case "stale":
 		return nil
 	case "never":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s SourceInfoServerLoad) Validate() error {
+	switch s {
+	case "allowed":
+		return nil
+	case "external":
+		return nil
+	case "missingKey":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

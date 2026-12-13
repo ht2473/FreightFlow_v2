@@ -2180,6 +2180,11 @@ export interface components {
             /** @description Российский государственный ресурс (прямое соединение) */
             ruNetwork: boolean;
             enabled: boolean;
+            /**
+             * @description Возможность запуска здесь с учётом настроек и обязательных ключей. Доступность поставщика проверяется при загрузке.
+             * @enum {string}
+             */
+            serverLoad: "allowed" | "external" | "missingKey";
             lastRun?: components["schemas"]["Run"];
             /** Format: date-time */
             lastSuccessAt?: string;

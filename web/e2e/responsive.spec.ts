@@ -123,3 +123,70 @@ test("Выход из администрирования и карточек б�
   await btn("Закрыть меню").tap({ timeout: 10000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("График, справка, выгрузка и поиск методик на узких и широких экранах", async ({ page }) => {
+  test.skip(!analyst.email);
+  await login(page, analyst, "/analytics?tab=series&sm=city.works_active");
+  const graph = page.getByRole("img", { name: /Идущие дорожные работы: ряд и прогноз/ });
+  const help = page.getByRole("button", { name: /^Методика:/ }).first();
+  const key = page.getByRole("group", { name: "Ряды графика" });
+  const scores = page.getByRole("table", { name: "Точность моделей на истории" });
+  await expect(graph).toBeVisible({ timeout: 30000 });
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 776 });
+    await expect
+      .poll(() => graph.evaluate((el) => el.clientWidth === el.querySelector("canvas")?.clientWidth))
+      .toBe(true);
+    expect(await scores.evaluate((el) => el.parentElement?.scrollWidth === el.parentElement?.clientWidth)).toBe(true);
+    const a = await key.boundingBox();
+    const b = await graph.boundingBox();
+    expect((a?.y ?? 0) + (a?.height ?? 0)).toBeLessThan(b?.y ?? 0);
+    expect(
+      await help.evaluate((el) => {
+        const btn = el.parentElement?.querySelector("button")?.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return btn && btn.right < r.left && Math.abs(btn.top + btn.height / 2 - r.top - r.height / 2) < 2;
+      }),
+    ).toBe(true);
+  }
+  const forecast = key.getByRole("button", { name: "Прогноз", exact: true });
+  await forecast.click();
+  await expect(forecast).toHaveAttribute("aria-pressed", "false");
+  await forecast.click();
+  await expect(forecast).toHaveAttribute("aria-pressed", "true");
+  for (const [name, ext] of [
+    ["изображение", "png"],
+    ["данные", "csv"],
+  ] as const) {
+    const down = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Скачать ${name} графика` }).click();
+    expect((await down).suggestedFilename()).toBe(`city.works_active.${ext}`);
+  }
+  await page.setViewportSize({ width: 320, height: 680 });
+  await help.tap();
+  await page.getByRole("link", { name: "Все методики" }).tap();
+  const target = page.locator('article[id="city.works_active"]');
+  await expect(target.getByRole("button", { name: "К поиску" })).toBeInViewport();
+  await target.getByRole("button", { name: "К поиску" }).tap();
+  const query = page.getByLabel("Поиск по методикам");
+  await query.fill("city.works_active");
+  await expect(page.locator("article")).toHaveCount(1);
+  await query.fill("not-a-method-776");
+  await expect(page.getByText("Методики не найдены")).toBeVisible();
+  await page.getByRole("button", { name: "Сбросить" }).tap();
+  await expect(page.getByText("territory.population_coverage")).toBeVisible();
+});
+test("Внешние источники доступны для просмотра без кнопок запуска", async ({ page }) => {
+  test.skip(!admin.email);
+  await login(page, admin);
+  await page.goto("/data");
+  await page.getByLabel("Поиск источника").fill("mos_bridges");
+  const row = page.locator("tbody tr");
+  await expect(row).toHaveCount(1);
+  test.skip((await row.getByRole("button", { name: "Загрузить" }).count()) > 0, "На стенде разрешена загрузка");
+  await row.getByRole("button", { name: /Подробнее/ }).tap();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Закрыть", exact: true }).tap();
+  await page.getByRole("button", { name: "Сбросить" }).tap();
+  await expect(page.locator("tbody tr").nth(1)).toBeVisible();
+});

@@ -3063,7 +3063,7 @@ components:
 
     SourceInfo:
       type: object
-      required: [code, title, publisher, url, license, attribution, domains, ruNetwork, enabled, freshness]
+      required: [code, title, publisher, url, license, attribution, domains, ruNetwork, enabled, serverLoad, freshness]
       properties:
         code: { type: string }
         title: { type: string }
@@ -3081,6 +3081,10 @@ components:
           type: boolean
           description: Российский государственный ресурс (прямое соединение)
         enabled: { type: boolean }
+        serverLoad:
+          type: string
+          enum: [allowed, external, missingKey]
+          description: Возможность запуска здесь с учётом настроек и обязательных ключей. Доступность поставщика проверяется при загрузке.
         lastRun: { $ref: "#/components/schemas/Run" }
         lastSuccessAt: { type: string, format: date-time }
         recordCount: { type: integer, format: int64 }

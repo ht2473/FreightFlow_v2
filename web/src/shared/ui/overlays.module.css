@@ -156,3 +156,23 @@
 .popoverTitle > button {
   flex: none;
 }
+
+.helpPopover {
+  width: min(390px, 100vw - 28px);
+}
+.help {
+  overflow-wrap: anywhere;
+  padding: 6px 10px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none;
+}
+.help p {
+  margin: 0 0 8px;
+}
+.help code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--n3);
+  font-size: 12px;
+}

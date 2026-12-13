@@ -66,13 +66,15 @@ function Hotspots() {
   return (
     <>
       <div className={s.toolbar}>
-        <Select
-          label="Показатель ячеек"
-          options={options.map((m) => ({ id: m.code, label: m.title }))}
-          value={metric}
-          onChange={setMetric}
-        />
-        <MetricHelp def={metrics.byCode.get(metric)} />
+        <div className={s.metricField}>
+          <Select
+            label="Показатель ячеек"
+            options={options.map((m) => ({ id: m.code, label: m.title }))}
+            value={metric}
+            onChange={setMetric}
+          />
+          <MetricHelp def={metrics.byCode.get(metric)} />
+        </div>
         <Select
           label="Ячейки"
           options={[

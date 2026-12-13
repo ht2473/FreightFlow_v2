@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Database, MoreHorizontal, Play } from "lucide-react";
+import { useState } from "react";
 import { Menu, MenuItem, MenuTrigger, Popover, Separator } from "react-aria-components";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
@@ -16,12 +17,14 @@ import {
   PageHeader,
   popoverClass,
   Section,
+  Select,
   Skeleton,
+  TextField,
   tableClass,
 } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
 import s from "./data.module.css";
-import { freshnessLabel, isActive, runStatus, scheduleLabel } from "./labels";
+import { failureHint, freshnessLabel, isActive, loadMode, runStatus } from "./labels";
 import { SourceDrawer } from "./SourceDrawer";
 
 type Source = Schemas["SourceInfo"];
@@ -72,29 +75,79 @@ function SourceList() {
   const run = (src: Source, force: boolean) => start.mutate({ params: { path: { code: src.code } }, body: { force } });
 
   const list = sources.data ?? [];
+  const [query, setQuery] = useState("");
+  const [mode, setMode] = useState("all");
+  const q = query.toLowerCase().trim();
+  const filtered = list.filter(
+    (src) =>
+      [src.title, src.publisher, src.code].some((v) => v.toLowerCase().includes(q)) &&
+      (mode === "all" ||
+        (mode === "server" && src.serverLoad === "allowed") ||
+        (mode === "external" && src.serverLoad !== "allowed") ||
+        (mode === "error" && src.lastRun?.status === "failed")),
+  );
   const selected = list.find((src) => src.code === open);
 
   return (
     <>
-      <PageHeader
-        title="Источники данных"
-        subtitle="Загрузки, доступные на этом сервере, свежесть данных и проверки качества"
-      />
+      <PageHeader title="Источники данных" subtitle="Свежесть данных, способы обновления и история проверок" />
+      <div className={s.filters}>
+        <TextField
+          type="search"
+          label="Поиск источника"
+          placeholder="Название, код или издатель"
+          value={query}
+          onChange={setQuery}
+        />
+        <Select
+          label="Показать"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { id: "all", label: "Все источники" },
+            { id: "server", label: "Загрузка на сервере" },
+            { id: "external", label: "Без запуска на сервере" },
+            { id: "error", label: "Последний запуск с ошибкой" },
+          ]}
+        />
+        {list.length > 0 && (
+          <span role="status" className={s.muted}>
+            {filtered.length} из {list.length}
+          </span>
+        )}
+        {(query || mode !== "all") && (
+          <Button
+            size="sm"
+            onPress={() => {
+              setMode("all");
+              setQuery("");
+            }}
+          >
+            Сбросить
+          </Button>
+        )}
+      </div>
       <Section flush>
         {sources.isPending ? (
           <div className={s.pad}>
             <Skeleton height={36} />
           </div>
+        ) : sources.error ? (
+          <div className="notice notice-error" role="alert">
+            {problemMessage(sources.error)}
+          </div>
         ) : list.length === 0 ? (
           <EmptyState icon={<Database size={20} strokeWidth={1.7} />} title="Источники не подключены">
             Загрузчики появляются в приложении вместе с поддержкой источника.
           </EmptyState>
+        ) : filtered.length === 0 ? (
+          <EmptyState title="Источники не найдены">Измените запрос или сбросьте фильтры.</EmptyState>
         ) : (
-          <table data-cards="" className={tableClass}>
+          <table data-cards="" className={`${tableClass} ${s.sources}`}>
             <thead>
               <tr>
                 <th>Источник</th>
-                <th>Расписание</th>
+                <th>Обновление</th>
                 <th>Данные</th>
                 <th>Последний запуск</th>
                 <th className={cellClass.right}>Записей</th>
@@ -102,7 +155,7 @@ function SourceList() {
               </tr>
             </thead>
             <tbody>
-              {list.map((src) => {
+              {filtered.map((src) => {
                 const fr = freshnessLabel[src.freshness];
                 const last = src.lastRun;
                 const busy = isActive(last?.status);
@@ -114,10 +167,7 @@ function SourceList() {
                         {src.publisher} · <code>{src.code}</code>
                       </div>
                     </td>
-                    <td data-label="Расписание">
-                      {scheduleLabel(src.intervalSeconds)}
-                      {src.intervalSeconds && !src.enabled && <div className={s.muted}>выключено</div>}
-                    </td>
+                    <td data-label="Обновление">{loadMode(src)}</td>
                     <td data-label="Данные">
                       <Badge tone={fr.tone}>{fr.label}</Badge>
                       {src.lastSuccessAt && <div className={s.muted}>{ago(src.lastSuccessAt)}</div>}
@@ -127,6 +177,9 @@ function SourceList() {
                         <>
                           <Badge tone={runStatus[last.status].tone}>{runStatus[last.status].label}</Badge>
                           <div className={s.muted}>{ago(last.finishedAt ?? last.queuedAt)}</div>
+                          {last.status === "failed" && failureHint(last.error) && (
+                            <div className={s.failure}>{failureHint(last.error)}</div>
+                          )}
                         </>
                       ) : (
                         <span className={s.muted}>—</span>
@@ -141,48 +194,54 @@ function SourceList() {
                       onClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => e.stopPropagation()}
                     >
-                      <div className={s.actions}>
-                        <Button size="sm" isDisabled={busy || start.isPending} onPress={() => run(src, false)}>
-                          <Play size={13} aria-hidden /> Загрузить
+                      {src.serverLoad !== "allowed" ? (
+                        <Button size="sm" aria-label={`Подробнее: ${src.title}`} onPress={() => setOpen(src.code)}>
+                          Подробнее
                         </Button>
-                        <MenuTrigger>
-                          <IconButton label={`Ещё: ${src.title}`}>
-                            <MoreHorizontal size={17} />
-                          </IconButton>
-                          <Popover className={popoverClass} placement="bottom end">
-                            <Menu
-                              aria-label="Действия с источником"
-                              onAction={(k) => {
-                                if (k === "force") {
-                                  run(src, true);
-                                } else if (k === "toggle") {
-                                  update.mutate({
-                                    params: { path: { code: src.code } },
-                                    body: { enabled: !src.enabled },
-                                  });
-                                } else if (k === "open") {
-                                  setOpen(src.code);
-                                }
-                              }}
-                            >
-                              <MenuItem id="open" className={menuItemClass}>
-                                Запуски и проверки
-                              </MenuItem>
-                              <MenuItem id="force" className={menuItemClass} isDisabled={busy}>
-                                Загрузить заново
-                              </MenuItem>
-                              {src.intervalSeconds && (
-                                <>
-                                  <Separator className={menuSeparatorClass} />
-                                  <MenuItem id="toggle" className={menuItemClass}>
-                                    {src.enabled ? "Выключить расписание" : "Включить расписание"}
-                                  </MenuItem>
-                                </>
-                              )}
-                            </Menu>
-                          </Popover>
-                        </MenuTrigger>
-                      </div>
+                      ) : (
+                        <div className={s.actions}>
+                          <Button size="sm" isDisabled={busy || start.isPending} onPress={() => run(src, false)}>
+                            <Play size={13} aria-hidden /> Загрузить
+                          </Button>
+                          <MenuTrigger>
+                            <IconButton label={`Ещё: ${src.title}`}>
+                              <MoreHorizontal size={17} />
+                            </IconButton>
+                            <Popover className={popoverClass} placement="bottom end">
+                              <Menu
+                                aria-label="Действия с источником"
+                                onAction={(k) => {
+                                  if (k === "force") {
+                                    run(src, true);
+                                  } else if (k === "toggle") {
+                                    update.mutate({
+                                      params: { path: { code: src.code } },
+                                      body: { enabled: !src.enabled },
+                                    });
+                                  } else if (k === "open") {
+                                    setOpen(src.code);
+                                  }
+                                }}
+                              >
+                                <MenuItem id="open" className={menuItemClass}>
+                                  Запуски и проверки
+                                </MenuItem>
+                                <MenuItem id="force" className={menuItemClass} isDisabled={busy}>
+                                  Загрузить заново
+                                </MenuItem>
+                                {src.intervalSeconds && (
+                                  <>
+                                    <Separator className={menuSeparatorClass} />
+                                    <MenuItem id="toggle" className={menuItemClass}>
+                                      {src.enabled ? "Выключить расписание" : "Включить расписание"}
+                                    </MenuItem>
+                                  </>
+                                )}
+                              </Menu>
+                            </Popover>
+                          </MenuTrigger>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );

@@ -109,8 +109,11 @@ func (s *Service) Source(ctx context.Context, code string) (SourceStatus, error)
 
 // SetEnabled включает или выключает автоматическую загрузку источника.
 func (s *Service) SetEnabled(ctx context.Context, code string, enabled bool) (SourceStatus, error) {
-	if _, ok := s.sources[code]; !ok || !s.CanSchedule(code) {
+	if _, ok := s.sources[code]; !ok {
 		return SourceStatus{}, ErrUnknownSource
+	}
+	if !s.CanSchedule(code) {
+		return SourceStatus{}, ErrSourceExternal
 	}
 	if _, err := s.q.SetSourceEnabled(ctx, sqlc.SetSourceEnabledParams{Code: code, Enabled: enabled}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

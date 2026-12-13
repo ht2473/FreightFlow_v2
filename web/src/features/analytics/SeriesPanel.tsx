@@ -38,6 +38,7 @@ export function SeriesView({ code, height = 300, compact }: { code: string; heig
   const series = [
     {
       name: d.metric.title,
+      caption: "Факт",
       kind: "line" as const,
       color: "acc",
       data: [...hist.map((p) => p.value), ...pad(fcPoints.length)],
@@ -46,6 +47,7 @@ export function SeriesView({ code, height = 300, compact }: { code: string; heig
       ? [
           {
             name: `Прогноз (${modelTitles[fc.model] ?? fc.model})`,
+            caption: "Прогноз",
             kind: "line" as const,
             color: "cat2",
             dashed: true,
@@ -65,10 +67,11 @@ export function SeriesView({ code, height = 300, compact }: { code: string; heig
   return (
     <>
       <Chart
+        key={d.metric.code}
         labels={labels}
         series={series}
         band={band}
-        label={`${d.metric.title}: ряд и прогноз`}
+        label={fc ? `${d.metric.title}: ряд и прогноз` : d.metric.title}
         unit={d.metric.unit === "в единицах набора" ? undefined : d.metric.unit}
         height={height}
         exportName={d.metric.code}
@@ -80,20 +83,24 @@ export function SeriesView({ code, height = 300, compact }: { code: string; heig
             модель
           </Badge>{" "}
           Прогноз на {fcPoints.length} {yearly ? "лет" : "мес."}: {modelTitles[fc.model] ?? fc.model}, выбрана по MASE
-          на скользящей проверке ({fc.holdout} начал). Следующий период — {metricValue(fcPoints[0]?.value, d.metric)}{" "}
-          (80 %: {metricValue(fcPoints[0]?.lo80, d.metric)} – {metricValue(fcPoints[0]?.hi80, d.metric)}).
+          на скользящей проверке (точек отсчёта — {fc.holdout}). Следующий период —{" "}
+          {metricValue(fcPoints[0]?.value, d.metric)} (80 %: {metricValue(fcPoints[0]?.lo80, d.metric)} –{" "}
+          {metricValue(fcPoints[0]?.hi80, d.metric)}).
         </p>
       ) : (
         <p className={s.note}>{d.forecastNote}</p>
       )}
       {!compact && fc && (
-        <div className={s.tableScroll}>
+        <div className={`${s.tableScroll} ${s.scores}`}>
           <table className={t.table} aria-label="Точность моделей на истории">
             <thead>
               <tr>
                 <th>Модель</th>
                 <th className={t.right}>MASE</th>
-                <th className={t.right}>Проверочных пар</th>
+                <th className={t.right} aria-label="Проверочных пар">
+                  <span>Проверочных пар</span>
+                  <abbr title="Проверочных пар">Пар</abbr>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -123,13 +130,15 @@ export function SeriesPanel({ metric, onChange }: { metric: string | undefined; 
   return (
     <>
       <div className={s.toolbar}>
-        <Select
-          label="Ряд"
-          options={options.map((m) => ({ id: m.code, label: m.title }))}
-          value={code ?? null}
-          onChange={onChange}
-        />
-        <MetricHelp def={code ? metrics.byCode.get(code) : undefined} />
+        <div className={s.metricField}>
+          <Select
+            label="Ряд"
+            options={options.map((m) => ({ id: m.code, label: m.title }))}
+            value={code ?? null}
+            onChange={onChange}
+          />
+          <MetricHelp def={code ? metrics.byCode.get(code) : undefined} />
+        </div>
       </div>
       {code ? <SeriesView code={code} /> : <Skeleton height={300} />}
       <p className={s.note}>

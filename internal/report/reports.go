@@ -359,6 +359,8 @@ func (s *Service) render(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s *Service) failReport(ctx context.Context, rep *Report, userID uuid.UUID, cause error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
 	s.engine.Log.WarnContext(ctx, "report failed", "report", rep.ID, "err", cause)
 	err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE report.report SET status = 'failed', error = $2, finished_at = now() WHERE id = $1`,
@@ -378,7 +380,29 @@ func (s *Service) failReport(ctx context.Context, rep *Report, userID uuid.UUID,
 func workbook(p Page) ([]byte, error) {
 	f := excelize.NewFile()
 	defer func() { _ = f.Close() }()
-	used := map[string]bool{}
+	used := map[string]bool{"Источники": true}
+	headerStyle, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}, Alignment: &excelize.Alignment{WrapText: true, Vertical: "center"}})
+	if err != nil {
+		return nil, err
+	}
+	textStyle, err := f.NewStyle(&excelize.Style{Alignment: &excelize.Alignment{Vertical: "top", WrapText: true}})
+	if err != nil {
+		return nil, err
+	}
+	styleSheet := func(name, last string, rows int) error {
+		if err := f.SetCellStyle(name, "A1", last+"1", headerStyle); err != nil {
+			return err
+		}
+		if err := f.SetRowHeight(name, 1, 48); err != nil {
+			return err
+		}
+		if rows > 0 {
+			if err := f.SetCellStyle(name, "A2", last+strconv.Itoa(rows+1), textStyle); err != nil {
+				return err
+			}
+		}
+		return f.SetPanes(name, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
+	}
 	for i, sh := range p.Sheets {
 		name := sheetName(sh.Name, i, used)
 		if i == 0 {
@@ -406,8 +430,15 @@ func workbook(p Page) ([]byte, error) {
 		}
 		if len(sh.Columns) > 0 {
 			last, _ := excelize.ColumnNumberToName(len(sh.Columns))
-			_ = f.SetColWidth(name, "A", last, 22)
-			_ = f.SetPanes(name, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
+			if err := f.SetColWidth(name, "A", last, 26); err != nil {
+				return nil, err
+			}
+			if err := f.SetColWidth(name, "A", "A", 40); err != nil {
+				return nil, err
+			}
+			if err := styleSheet(name, last, len(sh.Rows)); err != nil {
+				return nil, err
+			}
 		}
 	}
 	src := "Источники"
@@ -423,7 +454,12 @@ func workbook(p Page) ([]byte, error) {
 		cell, _ := excelize.CoordinatesToCellName(1, i+2)
 		_ = f.SetSheetRow(src, cell, &[]any{s.Title, s.Attribution, s.License})
 	}
-	_ = f.SetColWidth(src, "A", "C", 40)
+	if err := f.SetColWidth(src, "A", "C", 42); err != nil {
+		return nil, err
+	}
+	if err := styleSheet(src, "C", len(p.Sources)); err != nil {
+		return nil, err
+	}
 	var b bytes.Buffer
 	if err := f.Write(&b); err != nil {
 		return nil, err

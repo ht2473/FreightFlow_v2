@@ -586,3 +586,14 @@
     flex-basis: auto;
   }
 }
+
+/* Одиночная кнопка справки остаётся у заголовка даже в узкой карточке. */
+.sectionHead:has(> .pageActions > .iconButton:only-child) {
+  flex-flow: row nowrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.sectionHead:has(> .pageActions > .iconButton:only-child) .sectionHeadText {
+  flex-basis: 0;
+  overflow-wrap: anywhere;
+}

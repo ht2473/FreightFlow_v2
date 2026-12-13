@@ -36,14 +36,20 @@ export function ExportMenu({ filter, sort }: { filter: Schemas["FacilityFilter"]
     { params: { path: { exportId: id ?? "" } } },
     {
       enabled: !!id,
-      refetchInterval: (q) => (q.state.data?.status === "done" || q.state.data?.status === "failed" ? false : 1000),
+      refetchInterval: (q) =>
+        q.state.error || q.state.data?.status === "done" || q.state.data?.status === "failed" ? false : 2500,
     },
   );
   const e = job.data;
   return (
     <div className={s.exportBox}>
       <MenuTrigger>
-        <Button size="sm" isDisabled={create.isPending}>
+        <Button
+          size="sm"
+          isDisabled={
+            create.isPending || Boolean(id && !job.error && (!e || e.status === "queued" || e.status === "running"))
+          }
+        >
           <Download size={14} aria-hidden /> Выгрузить
         </Button>
         <Popover className={popoverClass} placement="bottom end">
@@ -61,7 +67,14 @@ export function ExportMenu({ filter, sort }: { filter: Schemas["FacilityFilter"]
       </MenuTrigger>
       {id && (
         <span className={s.exportStatus} role="status">
-          {!e || e.status === "queued" || e.status === "running" ? (
+          {job.error ? (
+            <>
+              <span className={s.exportError}>{problemMessage(job.error)}</span>{" "}
+              <Button size="sm" onPress={() => void job.refetch()}>
+                Проверить ещё раз
+              </Button>
+            </>
+          ) : !e || e.status === "queued" || e.status === "running" ? (
             "Выгрузка готовится…"
           ) : e.status === "failed" ? (
             <span className={s.exportError}>Выгрузка не удалась{e.error ? `: ${e.error}` : ""}</span>

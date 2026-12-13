@@ -3,13 +3,15 @@ import type { ReactElement, ReactNode } from "react";
 import {
   Tooltip as AriaTooltip,
   Dialog,
+  DialogTrigger,
   Heading,
   Modal,
   ModalOverlay,
   OverlayArrow,
+  Popover,
   TooltipTrigger,
 } from "react-aria-components";
-import { IconButton } from "./index";
+import { IconButton, popoverClass } from "./index";
 import s from "./overlays.module.css";
 
 /**
@@ -80,5 +82,32 @@ export function PopoverTitle({ title, close }: { title: string; close: () => voi
         <X size={18} />
       </IconButton>
     </header>
+  );
+}
+
+/** Справка открывается по нажатию, в том числе без мыши. */
+export function MethodPopover({
+  title,
+  trigger,
+  children,
+}: {
+  title: string;
+  trigger: ReactElement;
+  children: ReactNode;
+}) {
+  return (
+    <DialogTrigger>
+      {trigger}
+      <Popover className={`${popoverClass} ${s.helpPopover}`} placement="bottom end" containerPadding={12}>
+        <Dialog className={s.help} aria-label={`Методика: ${title}`}>
+          {({ close }) => (
+            <>
+              <PopoverTitle title={title} close={close} />
+              {children}
+            </>
+          )}
+        </Dialog>
+      </Popover>
+    </DialogTrigger>
   );
 }

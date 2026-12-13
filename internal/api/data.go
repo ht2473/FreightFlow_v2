@@ -22,9 +22,7 @@ func (s *Server) ListSources(ctx context.Context) ([]gen.SourceInfo, error) {
 	out := make([]gen.SourceInfo, 0, len(list))
 	now := time.Now()
 	for _, st := range list {
-		if s.ingest.CanSchedule(st.Code) {
-			out = append(out, toSourceInfo(st, now))
-		}
+		out = append(out, s.toSourceInfo(st, now))
 	}
 	return out, nil
 }
@@ -41,7 +39,7 @@ func (s *Server) UpdateSource(ctx context.Context, req *gen.UpdateSource, params
 	}, meta(ctx)); err != nil {
 		return nil, err
 	}
-	info := toSourceInfo(st, time.Now())
+	info := s.toSourceInfo(st, time.Now())
 	return &info, nil
 }
 
@@ -107,11 +105,12 @@ func (s *Server) GetRun(ctx context.Context, params gen.GetRunParams) (*gen.RunD
 	return d, nil
 }
 
-func toSourceInfo(st ingest.SourceStatus, now time.Time) gen.SourceInfo {
+func (s *Server) toSourceInfo(st ingest.SourceStatus, now time.Time) gen.SourceInfo {
 	info := gen.SourceInfo{
 		Code: st.Code, Title: st.Title, Publisher: st.Publisher, URL: st.URL, License: st.License,
 		Attribution: st.Attribution, Domains: st.Domains, RuNetwork: st.RuNetwork, Enabled: st.Enabled,
-		Freshness: gen.SourceInfoFreshness(freshness(st, now)),
+		ServerLoad: gen.SourceInfoServerLoad(s.ingest.ServerLoad(st.Code)),
+		Freshness:  gen.SourceInfoFreshness(freshness(st, now)),
 	}
 	if st.Interval > 0 {
 		info.IntervalSeconds = gen.NewOptInt(int(st.Interval / time.Second))

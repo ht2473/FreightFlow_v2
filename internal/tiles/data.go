@@ -205,6 +205,9 @@ func (s *Service) Tile(ctx context.Context, l Layer, z uint8, x, y uint32) ([]by
 	if err := s.pool.QueryRow(ctx, q, int(z), int(x), int(y)).Scan(&raw); err != nil {
 		return nil, "", fmt.Errorf("tile %s %d/%d/%d: %w", l.Code, z, x, y, err)
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
 	b, err := gzipBytes(raw)
 	if err != nil {
 		return nil, "", err
