@@ -32,6 +32,7 @@ const actionTitles: Record<string, string> = {
   "export.done": "Выгрузка готова",
   "export.failed": "Ошибка выгрузки",
   "scenario.created": "Создание сценария",
+  "scenario.cancelled": "Отмена расчёта сценария",
   "scenario.deleted": "Удаление сценария",
   "scenario.queued": "Сценарий в очереди",
   "scenario.running": "Расчёт сценария",

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { Feature, FeatureCollection } from "geojson";
 import { ArrowLeft, Copy, RefreshCw, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num, plural } from "@/shared/format";
@@ -176,6 +176,11 @@ function ScenarioResult() {
           </div>
         )}
         {isActive(sc.status) && <ProgressBlock sc={sc} />}
+        {sc.status === "cancelled" && (
+          <p role="status" className={s.muted}>
+            Расчёт отменён. Условия сохранены. Можно запустить расчёт заново или изменить копию.
+          </p>
+        )}
         {sc.status === "failed" && (
           <div className="notice notice-error" role="alert">
             {sc.error ?? "Расчёт не удался"}
@@ -303,12 +308,21 @@ function ParamsBlock({ sc }: { sc: Scenario }) {
 
 function ProgressBlock({ sc }: { sc: Scenario }) {
   const { done, total, stage } = sc.progress;
-  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - Date.parse(sc.startedAt ?? sc.createdAt)) / 1000));
+  const pct = total > 0 ? Math.min(99, Math.round((done / total) * 100)) : 0;
   return (
     <section className={s.block} aria-live="polite">
       <h2>Расчёт</h2>
       <p className={s.muted}>
-        Расчёт продолжается на сервере. Можно перейти в другой раздел и вернуться через «Сценарии».
+        {sc.status === "queued"
+          ? "Задание ждёт свободного обработчика."
+          : "Сравниваем время в пути для объектов города. Перекрытия могут потребовать нескольких минут."}{" "}
+        Можно уйти со страницы и вернуться через «Сценарии».
       </p>
       <div
         className={s.progress}
@@ -316,13 +330,18 @@ function ProgressBlock({ sc }: { sc: Scenario }) {
         aria-label="Ход расчёта"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={pct}
+        aria-valuenow={total ? pct : undefined}
       >
         <span style={{ width: `${pct}%` }} />
       </div>
       <p className={s.muted}>
         {sc.status === "queued" ? "В очереди" : (stage ?? "Считается")}
-        {total > 0 ? ` — ${pct} %` : ""}
+        {total > 0 ? ` — ${pct} % · ${done} из ${total} этапов` : ""}
+        {sc.startedAt && (
+          <span style={{ display: "block", marginTop: 6 }}>
+            Прошло {Math.floor(seconds / 60)} мин {seconds % 60} с
+          </span>
+        )}
       </p>
     </section>
   );
@@ -553,6 +572,8 @@ function Actions({ sc }: { sc: Scenario }) {
       predicate: (q) => typeof q.queryKey[1] === "string" && q.queryKey[1].startsWith("/scenarios"),
     });
   const rerun = $api.useMutation("post", "/scenarios/{scenarioId}/rerun");
+  const stop = $api.useMutation("post", "/scenarios/{scenarioId}/cancel", { onSettled: () => refresh() });
+  const [stopping, setStopping] = useState(false);
   const del = $api.useMutation("delete", "/scenarios/{scenarioId}");
   const [confirm, setConfirm] = useState(false);
   const path = { params: { path: { scenarioId: sc.id } } };
@@ -560,20 +581,56 @@ function Actions({ sc }: { sc: Scenario }) {
   return (
     <section className={s.block}>
       <div className={s.actions}>
-        <Button
-          size="sm"
-          onPress={() => rerun.mutate(path, { onSuccess: () => void refresh() })}
-          isDisabled={busy || rerun.isPending}
-        >
-          <RefreshCw size={14} aria-hidden /> Пересчитать
-        </Button>
+        {busy ? (
+          <Button size="sm" isDisabled={stop.isPending} onPress={() => setStopping(true)}>
+            {stop.isPending ? "Отмена…" : "Отменить расчёт"}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            onPress={() => rerun.mutate(path, { onSuccess: () => void refresh() })}
+            isDisabled={busy || rerun.isPending}
+          >
+            <RefreshCw size={14} aria-hidden /> Пересчитать
+          </Button>
+        )}
         <Button size="sm" onPress={() => void navigate({ to: "/scenarios/new", search: { from: sc.id } })}>
           <Copy size={14} aria-hidden /> Изменить копию
         </Button>
-        <Button size="sm" variant="danger" onPress={() => setConfirm(true)} isDisabled={busy}>
-          <Trash2 size={14} aria-hidden /> Удалить
-        </Button>
+        {!busy && (
+          <Button size="sm" variant="danger" onPress={() => setConfirm(true)}>
+            <Trash2 size={14} aria-hidden /> Удалить
+          </Button>
+        )}
       </div>
+      {stop.error && busy && (
+        <p className="notice notice-error" role="alert">
+          {problemMessage(stop.error)}
+        </p>
+      )}
+      {busy && (
+        <Modal
+          isOpen={stopping}
+          onOpenChange={setStopping}
+          title="Отменить расчёт?"
+          description="Условия сохранятся. Позже можно запустить расчёт заново."
+          actions={
+            <>
+              <Button onPress={() => setStopping(false)}>Продолжить расчёт</Button>
+              <Button
+                variant="danger"
+                isDisabled={stop.isPending}
+                onPress={() => {
+                  setStopping(false);
+                  stop.mutate(path);
+                }}
+              >
+                Да, отменить
+              </Button>
+            </>
+          }
+        />
+      )}
       {(rerun.error || del.error) && (
         <div className="notice notice-error" role="alert">
           {problemMessage(rerun.error ?? del.error)}

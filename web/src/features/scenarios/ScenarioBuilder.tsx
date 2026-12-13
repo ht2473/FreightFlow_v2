@@ -12,11 +12,12 @@ import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { useDebounced } from "@/shared/useDebounced";
+import { Sketch } from "../map/AreaTool";
 import { passZoneLabel, passZones, zoneName } from "../network/labels";
 import { PlaceSearch } from "../network/PlaceSearch";
 import { type Closure, closureKindTitle, type TargetKind, targetKinds, targetTitle } from "./labels";
 import { builderOverlay, geoFeature, pointFeature } from "./layers";
-import { coordsOf, extentOf, MainMap, useDrawPolygon, usePalette, useScenarioStyle } from "./ScenarioMap";
+import { coordsOf, extentOf, MainMap, usePalette, useScenarioStyle } from "./ScenarioMap";
 import s from "./scenario.module.css";
 
 type Zone = Schemas["VehiclePass"]["zone"];
@@ -100,7 +101,23 @@ function ScenarioBuilder() {
   const [targets, setTargets] = useState<Set<TargetKind>>(new Set(["mkad"]));
   const [isoMinutes, setIsoMinutes] = useState<Set<number>>(new Set([15, 30]));
   const [isoFacilities, setIsoFacilities] = useState<IsoFacility[]>([]);
-  const [tool, setTool] = useState<Tool>(null);
+  const [tool, selectTool] = useState<Tool>(null);
+  const [mobileOpen, setMobileOpen] = useState(true);
+  const setTool = (next: Tool) => {
+    selectTool(next);
+    setMobileOpen(!next);
+  };
+  useEffect(() => {
+    if (!tool || tool === "area") return;
+    const stop = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[role="dialog"],[role="menu"]')) {
+        selectTool(null);
+        setMobileOpen(true);
+      }
+    };
+    window.addEventListener("keydown", stop);
+    return () => window.removeEventListener("keydown", stop);
+  }, [tool]);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [fit, setFit] = useState<ReturnType<typeof extentOf>>(null);
 
@@ -223,7 +240,7 @@ function ScenarioBuilder() {
     });
   };
 
-  useDrawPolygon(map, tool === "area", (ring) => {
+  const addArea = (ring: [number, number][]) => {
     addClosure({
       closure: {
         kind: "area",
@@ -235,7 +252,7 @@ function ScenarioBuilder() {
       feature: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } },
     });
     setTool(null);
-  });
+  };
 
   const palette = usePalette();
   const overlay = useMemo(() => {
@@ -298,23 +315,38 @@ function ScenarioBuilder() {
   };
 
   const hint =
-    tool === "segment"
-      ? "Щёлкните по дороге — участок будет перекрыт"
-      : tool === "area"
-        ? "Щёлкайте вершины области; замкните щелчком в первую вершину"
-        : tool === "facility"
-          ? "Щёлкните на карте — место нового объекта"
-          : undefined;
-
+    tool === "area" || !tool ? undefined : (
+      <div className={s.toolHint}>
+        <span>
+          {tool === "segment"
+            ? "Нажмите на дорогу, чтобы добавить участок. Выбрано перекрытий — " + closures.length + "."
+            : "Нажмите в месте нового объекта."}
+        </span>
+        <Button size="sm" onPress={() => setTool(null)}>
+          {tool === "segment" ? "Завершить выбор" : "Отмена"}
+        </Button>
+      </div>
+    );
   return (
     <div className={s.workspace}>
-      <MapPanel className={s.panel} label="Конструктор сценария">
+      <MapPanel className={s.panel} label="Конструктор сценария" mobileOpen={mobileOpen} onMobileChange={setMobileOpen}>
         <div className={s.titleRow}>
           <h1 className={s.title}>Новый сценарий</h1>
           <Link to="/scenarios" className={s.back}>
             <ArrowLeft size={14} aria-hidden /> Все сценарии
           </Link>
         </div>
+        <details className={s.guide}>
+          <summary>Как проверить влияние перекрытия?</summary>
+          <p>
+            Выберите грузовик и добавьте перекрытие на карте или из списка. Оставьте одну цель, например МКАД, для
+            первого расчёта. Система сравнит время в пути до неё по обычной и изменённой сети.
+          </p>
+          <p>
+            Изохроны показывают, куда можно доехать за указанное время. Для них добавьте новый объект или выберите
+            существующий. Если нужна только оценка задержек, контуры можно пропустить.
+          </p>
+        </details>
         <TextField label="Название" value={name} onChange={setName} isRequired />
         <TextArea label="Описание" value={description} onChange={setDescription} />
 
@@ -472,6 +504,10 @@ function ScenarioBuilder() {
 
         <section className={s.block}>
           <h2>Что считать</h2>
+          <p className={s.muted}>
+            Каждая цель требует отдельного расчёта. Это может занять несколько минут. Задание можно отменить на странице
+            сценария.
+          </p>
           <div className={s.checks}>
             {targetKinds.map((t) => (
               <Checkbox
@@ -577,19 +613,34 @@ function ScenarioBuilder() {
           onMap={setMap}
           onClick={(p) => void onMapClick(p)}
           legend={
-            <>
-              <span>
-                <span className={s.lineSwatch} /> перекрытие
-              </span>
-              <span>
-                <span className={s.swatch} style={{ background: "var(--acc)" }} /> новый объект
-              </span>
-              <span>
-                <span className={s.swatch} style={{ background: "var(--cat2)" }} /> изохроны от объекта
-              </span>
-            </>
+            !tool && (
+              <>
+                <span>
+                  <span className={s.lineSwatch} /> перекрытие
+                </span>
+                <span>
+                  <span className={s.swatch} style={{ background: "var(--acc)" }} /> новый объект
+                </span>
+                <span>
+                  <span className={s.swatch} style={{ background: "var(--cat2)" }} /> изохроны от объекта
+                </span>
+              </>
+            )
           }
-        />
+        >
+          {tool === "area" && map && (
+            <Sketch
+              map={map}
+              mode="area"
+              closure
+              close={() => setTool(null)}
+              finish={(d) => {
+                if (d.geometry.type === "Polygon" && d.geometry.coordinates[0])
+                  addArea(d.geometry.coordinates[0] as [number, number][]);
+              }}
+            />
+          )}
+        </MainMap>
       </div>
     </div>
   );

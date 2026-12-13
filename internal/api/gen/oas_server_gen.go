@@ -64,6 +64,12 @@ type Handler interface {
 	//
 	// POST /routing/route
 	BuildRoute(ctx context.Context, req *RouteRequest) (*RouteResult, error)
+	// CancelScenario implements cancelScenario operation.
+	//
+	// Отменить свой расчёт, сохранив параметры.
+	//
+	// POST /scenarios/{scenarioId}/cancel
+	CancelScenario(ctx context.Context, params CancelScenarioParams) (*Scenario, error)
 	// ChangePassword implements changePassword operation.
 	//
 	// Сменить пароль.

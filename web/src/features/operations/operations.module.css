@@ -30,7 +30,8 @@
 }
 
 .filters > :global(.field) {
-  min-width: 260px;
+  min-width: 0;
+  flex: 1 1 232px;
 }
 
 .count {
@@ -69,4 +70,112 @@
 .mapLink {
   white-space: nowrap;
   font-size: 13px;
+}
+
+.tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--panel);
+}
+.tile > :global(.card) {
+  flex: 1;
+  border: 0;
+  box-shadow: none;
+}
+.tile > button {
+  margin: 0 14px 14px;
+  align-self: start;
+}
+.filters {
+  scroll-margin: 14px;
+}
+.filters > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px;
+}
+.scroll table :is(th, td) {
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 12px;
+}
+.scroll table td.nowrap {
+  min-width: 135px;
+}
+.scroll table th {
+  line-height: 1.45;
+}
+.scroll table td:first-child {
+  width: 26%;
+}
+@media (max-width: 600px) {
+  .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1100px) {
+  .filters {
+    padding: 0 14px 14px;
+  }
+  .filters > * {
+    flex: 1 1 230px;
+  }
+  .scroll table,
+  .scroll tbody {
+    display: block;
+    width: 100%;
+  }
+  .scroll table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .scroll table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .scroll table tr td,
+  .scroll table tr td:first-child {
+    display: block;
+    padding: 0;
+    width: 100%;
+    border: 0;
+    min-width: 0;
+  }
+  .scroll table tr td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+    gap: 4px 14px;
+    text-align: right;
+  }
+  .scroll table tr td[data-label]::before {
+    content: attr(data-label);
+    text-align: left;
+    color: var(--tx2);
+    grid-row: 1 / span 2;
+  }
+  .mapLink {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r2);
+  }
 }

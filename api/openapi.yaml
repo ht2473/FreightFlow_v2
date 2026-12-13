@@ -1763,6 +1763,22 @@ paths:
           description: Удалён
         default: { $ref: "#/components/responses/Problem" }
 
+  /scenarios/{scenarioId}/cancel:
+    post:
+      tags: [scenarios]
+      operationId: cancelScenario
+      summary: Отменить свой расчёт, сохранив параметры
+      x-permission: scenarios.manage
+      parameters:
+        - $ref: "#/components/parameters/ScenarioId"
+      responses:
+        "200":
+          description: Сценарий после отмены
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scenario" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /scenarios/{scenarioId}/rerun:
     post:
       tags: [scenarios]
@@ -4694,7 +4710,7 @@ components:
         name: { type: string }
         description: { type: string }
         params: { $ref: "#/components/schemas/ScenarioParams" }
-        status: { type: string, enum: [queued, running, done, failed] }
+        status: { type: string, enum: [queued, running, done, failed, cancelled] }
         progress: { $ref: "#/components/schemas/ScenarioProgress" }
         summary: { $ref: "#/components/schemas/ScenarioSummary" }
         error: { type: string }

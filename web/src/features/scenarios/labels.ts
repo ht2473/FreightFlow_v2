@@ -21,6 +21,7 @@ export const statusTitle: Record<Scenario["status"], string> = {
   running: "Считается",
   done: "Готов",
   failed: "Ошибка",
+  cancelled: "Отменён",
 };
 
 export const statusTone: Record<Scenario["status"], "neutral" | "info" | "ok" | "crit"> = {
@@ -28,6 +29,7 @@ export const statusTone: Record<Scenario["status"], "neutral" | "info" | "ok" | 
   running: "info",
   done: "ok",
   failed: "crit",
+  cancelled: "neutral",
 };
 
 export const closureKindTitle: Record<Closure["kind"], string> = {

@@ -305,6 +305,35 @@ func TestScenarioRun(t *testing.T) {
 	if fr.calls.Load()-before != 1 || fr.isoReqs.Load()-prevIso != 1 || gotNew.Summary.Targets[0].Affected != 0 || len(gotNew.Summary.Isochrones) != 1 || gotNew.Summary.Isochrones[0].BaseKm2 != gotNew.Summary.Isochrones[0].ScenarioKm2 {
 		t.Fatalf("unexpected new facility result: %+v", gotNew.Summary)
 	}
+	queued, err := svc.Rerun(ctx, user, sc.ID)
+	if err != nil || queued.Summary != nil {
+		t.Fatalf("rerun: %v", err)
+	}
+	queued, _ = svc.Get(ctx, user, sc.ID)
+	if _, err = svc.Cancel(ctx, uuid.New(), sc.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("foreign cancel %v", err)
+	}
+	cancelled, err := svc.Cancel(ctx, user, sc.ID)
+	if err != nil || cancelled.Status != StatusCancelled || cancelled.FinishedAt == nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	var state string
+	if err = pool.QueryRow(ctx, `SELECT state::text FROM queue.river_job WHERE id=$1`, queued.jobID).Scan(&state); err != nil || state != "cancelled" {
+		t.Fatalf("river: %s %v", state, err)
+	}
+	if _, err = svc.Rerun(ctx, user, sc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = svc.runJob(ctx, sc.ID, queued.jobID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("stale worker: %v", err)
+	}
+	if err = svc.run(ctx, sc.ID); err != nil {
+		t.Fatal(err)
+	}
+	late, err := svc.Cancel(ctx, user, sc.ID)
+	if err != nil || late.Status != StatusDone || late.Progress.Done != late.Progress.Total {
+		t.Fatalf("late cancel: %+v %v", late, err)
+	}
 	if err := svc.Delete(ctx, user, sc.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -344,4 +373,77 @@ type failingRouting struct{ fakeRouting }
 
 func (f *failingRouting) GraphBuiltAt(context.Context) (time.Time, error) {
 	return time.Time{}, routing.ErrUnavailable
+}
+
+type blockingRouting struct {
+	*fakeRouting
+	started, stopped chan struct{}
+}
+
+func (f *blockingRouting) Nearest(ctx context.Context, _ routing.NearestInput) ([]float64, []float64, error) {
+	close(f.started)
+	<-ctx.Done()
+	close(f.stopped)
+	return nil, nil, ctx.Err()
+}
+
+func TestRunningCancel(t *testing.T) {
+	pool := dbtest.New(t)
+	osmtest.LoadDistrict(t, pool)
+	ctx := t.Context()
+	uid := uuid.New()
+	if _, err := pool.Exec(ctx, `INSERT INTO core.app_user (id,email,name) VALUES($1,'stop@example.invalid','Отмена')`, uid); err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.DiscardHandler)
+	client, err := jobs.NewInserter(pool, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := &blockingRouting{fakeRouting: &fakeRouting{built: time.Now()}, started: make(chan struct{}), stopped: make(chan struct{})}
+	svc := New(pool, client, route, nil)
+	reg := jobs.NewRegistry()
+	jobs.Register(reg, &RunWorker{Service: svc, Log: log})
+	worker, err := jobs.NewWorker(pool, log, reg, jobs.Observability{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wctx, cancel := context.WithCancel(ctx)
+	if err := worker.Start(wctx); err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	defer func() {
+		cancel()
+		stop, done := context.WithTimeout(context.Background(), 4*time.Second)
+		defer done()
+		_ = worker.StopAndCancel(stop)
+	}()
+	sc, err := svc.Create(ctx, uid, "Остановка", "", Params{Profile: "truck_12", NewFacility: &NewFacility{Name: "Склад", Lon: 37.7, Lat: 55.74}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-route.started:
+	case <-time.After(8 * time.Second):
+		t.Fatal("worker did not start")
+	}
+	got, err := svc.Cancel(ctx, uid, sc.ID)
+	if err != nil || got.Status != StatusCancelled {
+		t.Fatalf("cancel: %v %v", got, err)
+	}
+	select {
+	case <-route.stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("routing request did not stop")
+	}
+	stop, done := context.WithTimeout(ctx, 5*time.Second)
+	defer done()
+	if err := worker.Stop(stop); err != nil {
+		t.Fatal(err)
+	}
+	got, err = svc.Get(ctx, uid, sc.ID)
+	if err != nil || got.Status != StatusCancelled || got.Summary != nil {
+		t.Fatalf("late result: %v %v", got, err)
+	}
 }

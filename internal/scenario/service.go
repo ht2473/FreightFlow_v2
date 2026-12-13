@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"freightflow/internal/platform/db"
+	"freightflow/internal/platform/events"
 	"freightflow/internal/platform/ids"
 	"freightflow/internal/platform/jobs"
 	"freightflow/internal/routing"
@@ -66,13 +67,13 @@ var ErrNotFound = errors.New("scenario: not found")
 var ErrBusy = errors.New("scenario: computing")
 
 const scenarioColumns = `id, user_id, name, description, params, status, progress, summary, error, graph_built_at,
-	created_at, started_at, finished_at`
+	created_at, started_at, finished_at, coalesce(job_id,0)`
 
 func scanScenario(r pgx.Row) (*Scenario, error) {
 	var s Scenario
 	var params, progress, summary []byte
 	err := r.Scan(&s.ID, &s.UserID, &s.Name, &s.Description, &params, &s.Status, &progress, &summary, &s.Error,
-		&s.GraphBuiltAt, &s.CreatedAt, &s.StartedAt, &s.FinishedAt)
+		&s.GraphBuiltAt, &s.CreatedAt, &s.StartedAt, &s.FinishedAt, &s.jobID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -150,8 +151,37 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name, descriptio
 }
 
 func (s *Service) enqueue(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	_, err := s.jobs.InsertTx(ctx, tx, RunArgs{ID: id}, &river.InsertOpts{Queue: jobs.QueueScenario, MaxAttempts: 1})
+	job, err := s.jobs.InsertTx(ctx, tx, RunArgs{ID: id}, &river.InsertOpts{Queue: jobs.QueueScenario, MaxAttempts: 1})
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE scenario.scenario SET job_id=$2 WHERE id=$1`, id, job.Job.ID)
 	return err
+}
+
+// Cancel сериализуется с завершением и пересчётом. River снимает задание
+// с очереди либо прерывает контекст текущего запроса маршрутизации.
+func (s *Service) Cancel(ctx context.Context, userID, id uuid.UUID) (*Scenario, error) {
+	var sc *Scenario
+	err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		sc, err = scanScenario(tx.QueryRow(ctx, `SELECT `+scenarioColumns+` FROM scenario.scenario WHERE id=$1 AND user_id=$2 FOR UPDATE`, id, userID))
+		if err != nil || (sc.Status != StatusQueued && sc.Status != StatusRunning) {
+			return err
+		}
+		if sc.jobID != 0 {
+			if _, err = s.jobs.JobCancelTx(ctx, tx, sc.jobID); err != nil && !errors.Is(err, river.ErrNotFound) {
+				return err
+			}
+		}
+		sc, err = scanScenario(tx.QueryRow(ctx, `UPDATE scenario.scenario SET status='cancelled',finished_at=now(),summary=NULL,error=NULL,
+ progress=jsonb_set(progress,'{stage}','"Отменено"') WHERE id=$1 RETURNING `+scenarioColumns, id))
+		if err != nil {
+			return err
+		}
+		return events.Publish(ctx, tx, events.ScenarioComputed, map[string]any{"userId": userID, "id": id, "status": StatusCancelled})
+	})
+	return sc, err
 }
 
 // Rerun пересчитывает готовый или неудавшийся сценарий (например, после обновления графа).
@@ -159,8 +189,8 @@ func (s *Service) Rerun(ctx context.Context, userID, id uuid.UUID) (*Scenario, e
 	var out *Scenario
 	err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		row := tx.QueryRow(ctx, `UPDATE scenario.scenario
-			SET status = 'queued', progress = '{}', error = NULL, started_at = NULL, finished_at = NULL
-			WHERE id = $1 AND user_id = $2 AND status IN ('done', 'failed') RETURNING `+scenarioColumns, id, userID)
+			SET status = 'queued', summary=NULL, graph_built_at=NULL, progress = '{}', error = NULL, started_at = NULL, finished_at = NULL
+			WHERE id = $1 AND user_id = $2 AND status IN ('done', 'failed','cancelled') RETURNING `+scenarioColumns, id, userID)
 		var err error
 		out, err = scanScenario(row)
 		if errors.Is(err, ErrNotFound) {

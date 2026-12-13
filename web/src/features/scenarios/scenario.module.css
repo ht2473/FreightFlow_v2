@@ -418,3 +418,38 @@
     top: 10px;
   }
 }
+
+.guide {
+  color: var(--tx2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.guide summary {
+  cursor: pointer;
+  color: var(--acc-tx);
+  font-weight: 500;
+  padding-block: 6px;
+}
+.guide p {
+  margin: 8px 0;
+}
+
+.toolHint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hint {
+  left: 40px;
+  width: min(380px, 100% - 110px);
+  max-width: none;
+  transform: none;
+  padding: 10px 12px;
+}
+@media (max-width: 900px) {
+  .hint {
+    left: 10px;
+    width: calc(100% - 76px);
+  }
+}

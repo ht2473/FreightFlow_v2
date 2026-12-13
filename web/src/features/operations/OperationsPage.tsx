@@ -1,13 +1,25 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { FileText, Map as MapIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
 import { date, num } from "@/shared/format";
-import { Badge, cellClass, EmptyState, PageHeader, Section, Skeleton, TextField, tableClass } from "@/shared/ui";
+import { dayNumber } from "@/shared/map/dataLayers";
+import {
+  Badge,
+  Button,
+  cellClass,
+  EmptyState,
+  PageHeader,
+  Section,
+  Select,
+  Skeleton,
+  TextField,
+  tableClass,
+} from "@/shared/ui";
 import { Chart } from "@/shared/ui/Chart";
 import { KpiTile } from "@/shared/ui/KpiTile";
-import { SegmentedControl } from "@/shared/ui/navigation";
+
 import { workKindLabel } from "../facilities/labels";
 import { formatCenter } from "../map/state";
 import s from "./operations.module.css";
@@ -38,13 +50,14 @@ interface Work {
   geometry?: { type: string; coordinates?: unknown; geometries?: Work["geometry"][] };
 }
 
-type StateFilter = "all" | "active" | "planned" | "closure";
+type StateFilter = "all" | "active" | "planned" | "closure" | "emergency";
 
 const stateFilters: { id: StateFilter; label: string }[] = [
   { id: "all", label: "Все" },
   { id: "active", label: "Идут" },
   { id: "planned", label: "Начнутся" },
   { id: "closure", label: "С перекрытием" },
+  { id: "emergency", label: "Аварийные" },
 ];
 
 export function OperationsPage() {
@@ -56,19 +69,33 @@ export function OperationsPage() {
 }
 
 function Operations() {
-  const days = 14;
+  const search = useSearch({ from: "/operations" });
+  const nav = useNavigate({ from: "/operations" });
+  const { days = 14, state: filter = "all", q: text = "", sort = "priority" } = search;
+  const change = (patch: Partial<typeof search>) =>
+    void nav({ replace: true, search: (prev: typeof search) => ({ ...prev, page: undefined, ...patch }) });
+  const size = 25;
   const q = $api.useQuery("get", "/report-data/roadworks", { params: { query: { days } } });
   const d = q.data as Roadworks | undefined;
-  const [filter, setFilter] = useState<StateFilter>("all");
-  const [text, setText] = useState("");
+
   const shown = useMemo(() => {
     const needle = text.trim().toLowerCase();
-    return (d?.works ?? []).filter(
+    const rows = (d?.works ?? []).filter(
       (w) =>
-        (filter === "all" || (filter === "closure" ? w.closure : w.state === filter)) &&
-        (!needle || `${w.title} ${w.place} ${w.district}`.toLowerCase().includes(needle)),
+        (filter === "all" ||
+          (filter === "closure" ? w.closure : filter === "emergency" ? w.kind === "emergency" : w.state === filter)) &&
+        (!needle || `${w.title} ${w.place} ${w.district} ${workKindLabel[w.kind]}`.toLowerCase().includes(needle)),
     );
-  }, [d, filter, text]);
+    if (sort === "near") rows.sort((a, b) => b.facilities - a.facilities);
+    if (sort === "impact") rows.sort((a, b) => b.impactKm - a.impactKm);
+    if (sort === "date") rows.sort((a, b) => (a.start ?? "~").localeCompare(b.start ?? "~"));
+    return rows;
+  }, [d, filter, text, sort]);
+  const page = Math.min(search.page ?? 1, Math.max(1, Math.ceil(shown.length / size)));
+  const start = (page - 1) * size;
+  const jump = () =>
+    requestAnimationFrame(() => document.getElementById("work-list")?.scrollIntoView({ block: "start" }));
+  const reset = () => change({ state: undefined, q: undefined, sort: undefined });
 
   return (
     <>
@@ -77,6 +104,15 @@ function Operations() {
         subtitle={`Дорожные работы: идущие и начинающиеся в ближайшие ${days} дней, влияние на сеть и объекты`}
         actions={
           <>
+            <Select
+              label="Период планов"
+              value={String(days)}
+              options={[7, 14, 30, 90].map((n) => ({ id: String(n), label: n + " дней" }))}
+              onChange={(v) => change({ days: Number(v) as typeof days })}
+            />
+            <Button size="sm" isDisabled={q.isFetching} onPress={() => void q.refetch()}>
+              {q.isFetching ? "Обновление…" : "Обновить"}
+            </Button>
             <Link to="/map" search={{ l: "facilities,facility_areas,rings,road_works" }} className="btn btn-sm">
               <MapIcon size={14} aria-hidden /> На карте
             </Link>
@@ -90,15 +126,39 @@ function Operations() {
         <Skeleton height={320} />
       ) : q.error || !d ? (
         <div className="notice notice-error" role="alert">
-          {problemMessage(q.error)}
+          {problemMessage(q.error)} <Button onPress={() => void q.refetch()}>Повторить</Button>
         </div>
       ) : (
         <div className={s.page}>
-          <div className={s.kpis} data-kpi-grid="">
-            <KpiTile label="Идут сейчас" value={d.active} source="Портал открытых данных Москвы" />
-            <KpiTile label={`Начнутся за ${days} дней`} value={d.planned} source="Портал открытых данных Москвы" />
-            <KpiTile label="С перекрытием проезжей части" value={d.closures} source="Портал открытых данных Москвы" />
-            <KpiTile label="Аварийных" value={d.byKind.emergency ?? 0} source="Портал открытых данных Москвы" />
+          {d.works.length >= 500 && (
+            <p className="notice">
+              Сводка и поиск охватывают первые 500 работ по приоритету. Выберите более короткий период, чтобы сузить
+              список.
+            </p>
+          )}
+          <div className={s.kpis}>
+            {(
+              [
+                { state: "active", label: "Идут сейчас", value: d.active },
+                { state: "planned", label: "Начнутся за " + days + " дней", value: d.planned },
+                { state: "closure", label: "С перекрытием проезжей части", value: d.closures },
+                { state: "emergency", label: "Аварийных", value: d.byKind.emergency ?? 0 },
+              ] as const
+            ).map((item) => (
+              <div key={item.state} className={s.tile}>
+                <KpiTile label={item.label} value={item.value} source="Портал открытых данных Москвы" />
+                <Button
+                  size="sm"
+                  onPress={() => {
+                    change({ state: item.state, q: undefined });
+                    jump();
+                  }}
+                  aria-label={"Показать работы · " + item.label}
+                >
+                  К списку работ ↓
+                </Button>
+              </div>
+            ))}
           </div>
           {d.series.length > 1 && (
             <Section title="Идущие работы по дням" description="Москва, ежедневные снимки состояния">
@@ -114,18 +174,44 @@ function Operations() {
           )}
           <Section
             title="Работы"
-            description="Сначала идущие, с перекрытием и аварийные; затронутая сеть — длина участков в зоне работ"
+            description="Приоритет получают текущие работы, перекрытия и аварии. Затронутая сеть — суммарная длина участков в зоне работ. Фильтры ниже меняют только список."
             flush
           >
-            <div className={s.filters}>
-              <SegmentedControl
-                label="Состояние"
+            <div id="work-list" className={s.filters}>
+              <Select
+                label="Показать работы"
                 value={filter}
-                onChange={(v) => setFilter(v as StateFilter)}
+                onChange={(v) => change({ state: v as StateFilter })}
                 options={stateFilters}
               />
-              <TextField label="Поиск" placeholder="Улица, район, вид работ" value={text} onChange={setText} />
-              <span className={s.count}>Показано: {num(shown.length)}</span>
+              <TextField
+                label="Поиск"
+                placeholder="Улица, район, вид работ"
+                value={text}
+                onChange={(v) => change({ q: v || undefined })}
+                maxLength={200}
+              />
+              <Select
+                label="Сортировка"
+                value={sort}
+                onChange={(v) => change({ sort: v as typeof sort })}
+                options={[
+                  { id: "priority", label: "По приоритету" },
+                  { id: "near", label: "Больше объектов рядом" },
+                  { id: "impact", label: "Длиннее участок" },
+                  { id: "date", label: "По дате начала" },
+                ]}
+              />
+              {(filter !== "all" || text || sort !== "priority") && (
+                <Button size="sm" onPress={reset}>
+                  Сбросить фильтры
+                </Button>
+              )}
+              <span className={s.count}>
+                {shown.length > 0
+                  ? `${start + 1}–${Math.min(start + size, shown.length)} из ${num(shown.length)}`
+                  : "Нет совпадений"}
+              </span>
             </div>
             {shown.length === 0 ? (
               <EmptyState title="Работ не найдено">Измените фильтр или запрос.</EmptyState>
@@ -146,11 +232,38 @@ function Operations() {
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.slice(0, 200).map((w) => (
+                    {shown.slice(start, start + size).map((w) => (
                       <WorkRow key={w.id} w={w} />
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {shown.length > size && (
+              <div className={s.pagination}>
+                <Button
+                  size="sm"
+                  isDisabled={page === 1}
+                  onPress={() => {
+                    change({ page: page - 1 });
+                    jump();
+                  }}
+                >
+                  Назад
+                </Button>
+                <span role="status">
+                  {page} из {Math.ceil(shown.length / size)}
+                </span>
+                <Button
+                  size="sm"
+                  isDisabled={start + size >= shown.length}
+                  onPress={() => {
+                    change({ page: page + 1 });
+                    jump();
+                  }}
+                >
+                  Далее
+                </Button>
               </div>
             )}
           </Section>
@@ -176,22 +289,27 @@ function WorkRow({ w }: { w: Work }) {
           {w.closure && <Badge tone="crit">перекрытие</Badge>}
         </div>
       </td>
-      <td>{w.district || "—"}</td>
-      <td className={s.nowrap}>
+      <td data-label="Район">{w.district || "—"}</td>
+      <td data-label="Сроки" className={s.nowrap}>
         <div>{w.state === "active" ? "идёт" : "начнётся"}</div>
         <div className={s.muted}>
           {w.start || w.end ? `${w.start ? date(w.start) : "…"} – ${w.end ? date(w.end) : "…"}` : "сроки не указаны"}
         </div>
       </td>
-      <td className={`${cellClass.right} num`}>{num(w.facilities)}</td>
-      <td className={`${cellClass.right} num`}>{num(w.impactKm, 2)}</td>
-      <td className={cellClass.right}>
-        {center && (
+      <td data-label="Объектов в 500 м" className={`${cellClass.right} num`}>
+        {num(w.facilities)}
+      </td>
+      <td data-label="Затронуто сети, км" className={`${cellClass.right} num`}>
+        {num(w.impactKm, 2)}
+      </td>
+      {center && (
+        <td className={cellClass.right}>
           <Link
             to="/map"
             search={{
               c: formatCenter(center[0], center[1]),
               z: 15,
+              day: w.state === "planned" && w.start ? dayNumber(new Date(w.start)) : undefined,
               l: "facilities,facility_areas,rings,road_works,restrictions",
               pin: formatCenter(center[0], center[1]),
               pt: w.place || w.title,
@@ -200,8 +318,8 @@ function WorkRow({ w }: { w: Work }) {
           >
             На карте
           </Link>
-        )}
-      </td>
+        </td>
+      )}
     </tr>
   );
 }

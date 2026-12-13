@@ -114,6 +114,15 @@ func (s *Server) DeleteScenario(ctx context.Context, params gen.DeleteScenarioPa
 	}, meta(ctx))
 }
 
+func (s *Server) CancelScenario(ctx context.Context, params gen.CancelScenarioParams) (*gen.Scenario, error) {
+	sc, err := s.scenarios.Cancel(ctx, principal(ctx).UserID, params.ScenarioId)
+	if err != nil {
+		return nil, err
+	}
+	out, err := toScenario(sc)
+	return &out, err
+}
+
 func (s *Server) RerunScenario(ctx context.Context, params gen.RerunScenarioParams) (*gen.Scenario, error) {
 	sc, err := s.scenarios.Rerun(ctx, principal(ctx).UserID, params.ScenarioId)
 	if err != nil {

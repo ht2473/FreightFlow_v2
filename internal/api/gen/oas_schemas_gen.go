@@ -17470,10 +17470,11 @@ func (s *ScenarioSegmentGeometry) init() ScenarioSegmentGeometry {
 type ScenarioStatus string
 
 const (
-	ScenarioStatusQueued  ScenarioStatus = "queued"
-	ScenarioStatusRunning ScenarioStatus = "running"
-	ScenarioStatusDone    ScenarioStatus = "done"
-	ScenarioStatusFailed  ScenarioStatus = "failed"
+	ScenarioStatusQueued    ScenarioStatus = "queued"
+	ScenarioStatusRunning   ScenarioStatus = "running"
+	ScenarioStatusDone      ScenarioStatus = "done"
+	ScenarioStatusFailed    ScenarioStatus = "failed"
+	ScenarioStatusCancelled ScenarioStatus = "cancelled"
 )
 
 // AllValues returns all ScenarioStatus values.
@@ -17483,6 +17484,7 @@ func (ScenarioStatus) AllValues() []ScenarioStatus {
 		ScenarioStatusRunning,
 		ScenarioStatusDone,
 		ScenarioStatusFailed,
+		ScenarioStatusCancelled,
 	}
 }
 
@@ -17496,6 +17498,8 @@ func (s ScenarioStatus) MarshalText() ([]byte, error) {
 	case ScenarioStatusDone:
 		return []byte(s), nil
 	case ScenarioStatusFailed:
+		return []byte(s), nil
+	case ScenarioStatusCancelled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -17516,6 +17520,9 @@ func (s *ScenarioStatus) UnmarshalText(data []byte) error {
 		return nil
 	case ScenarioStatusFailed:
 		*s = ScenarioStatusFailed
+		return nil
+	case ScenarioStatusCancelled:
+		*s = ScenarioStatusCancelled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

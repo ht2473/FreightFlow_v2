@@ -90,6 +90,15 @@ func (UnimplementedHandler) BuildRoute(ctx context.Context, req *RouteRequest) (
 	return r, ht.ErrNotImplemented
 }
 
+// CancelScenario implements cancelScenario operation.
+//
+// Отменить свой расчёт, сохранив параметры.
+//
+// POST /scenarios/{scenarioId}/cancel
+func (UnimplementedHandler) CancelScenario(ctx context.Context, params CancelScenarioParams) (r *Scenario, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ChangePassword implements changePassword operation.
 //
 // Сменить пароль.

@@ -13,6 +13,7 @@ const (
 	BuildIsochroneOperation             OperationName = "BuildIsochrone"
 	BuildMatrixOperation                OperationName = "BuildMatrix"
 	BuildRouteOperation                 OperationName = "BuildRoute"
+	CancelScenarioOperation             OperationName = "CancelScenario"
 	ChangePasswordOperation             OperationName = "ChangePassword"
 	CheckAlertRuleOperation             OperationName = "CheckAlertRule"
 	CompareFacilitiesOperation          OperationName = "CompareFacilities"

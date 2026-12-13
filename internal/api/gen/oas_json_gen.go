@@ -34747,6 +34747,8 @@ func (s *ScenarioStatus) Decode(d *jx.Decoder) error {
 		*s = ScenarioStatusDone
 	case ScenarioStatusFailed:
 		*s = ScenarioStatusFailed
+	case ScenarioStatusCancelled:
+		*s = ScenarioStatusCancelled
 	default:
 		*s = ScenarioStatus(v)
 	}

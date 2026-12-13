@@ -250,3 +250,35 @@
     align-self: start;
   }
 }
+
+.layouts {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.layouts > div,
+.layouts form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.layouts > div {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.layouts details,
+.layouts label {
+  width: 100%;
+  min-width: 0;
+}
+.layouts summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.layouts ul {
+  padding-inline-start: 18px;
+  margin-block: 10px;
+  color: var(--tx2);
+}

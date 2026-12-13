@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
+import { useMe } from "@/shared/auth";
 import { dateTime, num, plural } from "@/shared/format";
 import {
   Button,
@@ -48,10 +49,14 @@ const widgetKey = (w: Widget) => `${w.kind}:${w.metric ?? ""}:${w.index ?? ""}:$
 
 function Dashboard() {
   const qc = useQueryClient();
+  const me = useMe();
+  const [layouts, setLayouts] = useState(false);
   const dash = $api.useQuery("get", "/me/dashboard");
   const metrics = useMetrics();
   const [editing, setEditing] = useState(false);
-  const [undo, setUndo] = useState<Widget[] | null>(null);
+  const [history, setHistory] = useState<Widget[][]>([]);
+  const undo = history.at(-1);
+  const setUndo = (w: Widget[] | null) => setHistory((h) => (w ? [...h.slice(-19), w] : []));
   const [adding, setAdding] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["get", "/me/dashboard"] });
   const save = $api.useMutation("put", "/me/dashboard", {
@@ -75,7 +80,8 @@ function Dashboard() {
   // Новый набор сразу записывается в кеш запроса: порядок не откатывается, пока сервер сохраняет;
   // при ошибке набор перечитывается.
   const store = (next: Widget[], canUndo = true) => {
-    setUndo(canUndo ? widgets : null);
+    if (canUndo) setUndo(widgets);
+    else setHistory((h) => h.slice(0, -1));
     qc.setQueriesData<typeof dash.data>({ queryKey: ["get", "/me/dashboard"] }, (old) =>
       old ? { ...old, widgets: next, own: true } : old,
     );
@@ -113,6 +119,11 @@ function Dashboard() {
         subtitle="Логистическая инфраструктура Москвы: показатели, динамика, рейтинги, обновления данных"
         actions={
           <>
+            {me.data && widgets.length > 0 && (
+              <Button size="sm" isDisabled={save.isPending || reset.isPending} onPress={() => setLayouts(true)}>
+                Мои наборы
+              </Button>
+            )}
             {editing && (
               <>
                 <Button size="sm" onPress={() => setAdding(true)} isDisabled={widgets.length >= 16 || reset.isPending}>
@@ -138,6 +149,7 @@ function Dashboard() {
             )}
             <Button
               size="sm"
+              isDisabled={!dash.data}
               variant={editing ? "primary" : undefined}
               onPress={() => {
                 setEditing(!editing);
@@ -152,9 +164,27 @@ function Dashboard() {
       {editing && (
         <p className={s.hint}>
           Меняйте порядок стрелками или перетаскивайте карточки за верхнюю панель. Изменения сохраняются автоматически.
+          Оставьте хотя бы один виджет.
         </p>
       )}
-      {dash.isPending ? (
+      {layouts && me.data && (
+        <Layouts
+          key={me.data.id}
+          userId={me.data.id}
+          widgets={widgets}
+          close={() => setLayouts(false)}
+          apply={(next) => {
+            setEditing(true);
+            store(next);
+            setLayouts(false);
+          }}
+        />
+      )}
+      {dash.isError ? (
+        <div role="alert" className="notice notice-error">
+          {problemMessage(dash.error)} <Button onPress={() => void dash.refetch()}>Повторить</Button>
+        </div>
+      ) : dash.isPending ? (
         <Skeleton height={300} />
       ) : (
         <div className={s.grid}>
@@ -290,7 +320,7 @@ function EditTools({
         <ChevronRight size={18} aria-hidden />
       </IconButton>
       <span aria-hidden className={s.divider} />
-      <IconButton label="Убрать виджет" isDisabled={busy} onPress={onRemove}>
+      <IconButton label="Убрать виджет" isDisabled={busy || count < 2} onPress={onRemove}>
         <X size={17} aria-hidden />
       </IconButton>
     </div>
@@ -606,6 +636,128 @@ function AddWidget({
             onChange={setMetric}
           />
         )}
+      </div>
+    </Modal>
+  );
+}
+
+type Layout = { name: string; widgets: Widget[] };
+function Layouts({
+  userId,
+  widgets,
+  close,
+  apply,
+}: {
+  userId: string;
+  widgets: Widget[];
+  close: () => void;
+  apply: (next: Widget[]) => void;
+}) {
+  const key = "ff.layouts.v1." + userId;
+  const metrics = useMetrics();
+  const [name, setName] = useState("");
+  const [remove, setRemove] = useState("");
+  const [error, setError] = useState("");
+  const [items, setItems] = useState<Layout[]>(() => {
+    try {
+      const arr: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+      return Array.isArray(arr)
+        ? arr
+            .filter(
+              (l: Layout) =>
+                l &&
+                typeof l.name === "string" &&
+                Array.isArray(l.widgets) &&
+                l.widgets.length > 0 &&
+                l.widgets.length <= 16 &&
+                l.widgets.every((w) => w && Object.hasOwn(kindTitles, w.kind)),
+            )
+            .slice(0, 12)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const write = (next: Layout[]) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+      setItems(next);
+      setRemove("");
+      setName("");
+      setError("");
+    } catch {
+      setError("Браузер заблокировал сохранение на устройстве.");
+    }
+  };
+  const duplicate = items.some((l) => l.name.toLowerCase() === name.trim().toLowerCase());
+  return (
+    <Modal
+      title="Мои наборы"
+      description="Наборы хранятся в этом браузере для вашего аккаунта. Применённый набор станет текущим на всех устройствах. Изменение можно отменить в настройке дашборда."
+      isOpen
+      onOpenChange={(v) => {
+        if (!v) close();
+      }}
+      actions={<Button onPress={close}>Закрыть</Button>}
+    >
+      <div className={s.layouts}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!duplicate && name.trim() && items.length < 12) write([{ name: name.trim(), widgets }, ...items]);
+          }}
+        >
+          <label className="field">
+            <span className="label">Название набора</span>
+            <input
+              className="input"
+              placeholder="Например, ежедневная сводка"
+              maxLength={54}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <Button type="submit" variant="primary" isDisabled={!name.trim() || duplicate || items.length >= 12}>
+            Сохранить текущий набор
+          </Button>
+          {duplicate && <span role="alert">Такое название уже есть.</span>}
+          {items.length >= 12 && <span>Сохранено 12 наборов. Чтобы добавить новый, удалите один из них.</span>}
+          {error && <span role="alert">{error}</span>}
+        </form>
+        {items.map((l) => (
+          <div key={l.name}>
+            <details>
+              <summary>
+                {l.name} · {plural(l.widgets.length, "виджет", "виджета", "виджетов")}
+              </summary>
+              <ul>
+                {l.widgets.map((w) => (
+                  <li key={widgetKey(w)}>{widgetTitle(w, metrics.byCode)}</li>
+                ))}
+              </ul>
+            </details>
+            {remove === l.name ? (
+              <>
+                <span>Удалить набор с устройства?</span>
+                <Button size="sm" onPress={() => setRemove("")}>
+                  Отмена
+                </Button>
+                <Button size="sm" variant="danger" onPress={() => write(items.filter((i) => i !== l))}>
+                  Да, удалить
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button size="sm" onPress={() => apply(l.widgets)}>
+                  Применить
+                </Button>
+                <Button size="sm" onPress={() => setRemove(l.name)}>
+                  Удалить
+                </Button>
+              </>
+            )}
+          </div>
+        ))}
       </div>
     </Modal>
   );

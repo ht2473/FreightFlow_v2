@@ -1,4 +1,3 @@
-import type { Polygon } from "geojson";
 import { Minus, Plus } from "lucide-react";
 import type {
   GeoJSONSourceSpecification,
@@ -7,8 +6,6 @@ import type {
   StyleSpecification,
 } from "maplibre-gl";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { TerraDraw, TerraDrawPolygonMode } from "terra-draw";
-import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { $api } from "@/shared/api/client";
 import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, readPalette } from "@/shared/map/dataLayers";
@@ -182,33 +179,6 @@ export function MainMap({
       {children}
     </section>
   );
-}
-
-/** Рисование многоугольника на карте; onDone получает замкнутый контур. */
-export function useDrawPolygon(map: MapLibreMap | null, active: boolean, onDone: (ring: [number, number][]) => void) {
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    if (!map || !active) {
-      return;
-    }
-    const draw = new TerraDraw({
-      adapter: new TerraDrawMapLibreGLAdapter({ map, prefixId: "ff-scenario-draw" }),
-      modes: [new TerraDrawPolygonMode()],
-    });
-    draw.start();
-    draw.setMode("polygon");
-    draw.on("finish", (id) => {
-      const f = draw.getSnapshotFeature(id);
-      const ring = (f?.geometry as Polygon | undefined)?.coordinates[0];
-      if (ring && ring.length >= 4) {
-        done.current(ring.map(([lon = 0, lat = 0]) => [lon, lat] as [number, number]));
-      }
-    });
-    return () => {
-      draw.stop();
-    };
-  }, [map, active]);
 }
 
 /** Охват набора координат. */

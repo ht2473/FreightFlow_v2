@@ -42,6 +42,9 @@ type tracker struct {
 	s      *Service
 	id     uuid.UUID
 	userID uuid.UUID
+	jobID  int64
+	built  time.Time
+	stop   context.CancelFunc
 	mu     sync.Mutex
 	p      Progress
 	sent   time.Time
@@ -73,7 +76,12 @@ func (t *tracker) flush(ctx context.Context, force bool) {
 	b, _ := json.Marshal(p)
 	// Ход расчёта — подсказка интерфейсу: ошибка записи не прерывает расчёт.
 	_ = db.InTx(ctx, t.s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE scenario.scenario SET progress = $2 WHERE id = $1`, t.id, b); err != nil {
+		tag, err := tx.Exec(ctx, `UPDATE scenario.scenario SET progress = $2 WHERE id = $1 AND status='running' AND coalesce(job_id,0)=$3`, t.id, b, t.jobID)
+		if err == nil && tag.RowsAffected() == 0 {
+			t.stop()
+			return context.Canceled
+		}
+		if err != nil {
 			return err
 		}
 		return events.Publish(ctx, tx, events.JobProgress, map[string]any{
@@ -105,12 +113,16 @@ func UserMessage(err error) string {
 // run считает сценарий; итог или ошибка записываются в сценарий, о завершении сообщает событие
 // scenario.computed.
 func (s *Service) run(ctx context.Context, id uuid.UUID) error {
+	return s.runJob(ctx, id, 0)
+}
+
+func (s *Service) runJob(ctx context.Context, id uuid.UUID, jobID int64) error {
 	var sc *Scenario
 	err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
 		sc, err = scanScenario(tx.QueryRow(ctx, `UPDATE scenario.scenario
 			SET status = 'running', started_at = now(), progress = '{}', error = NULL
-			WHERE id = $1 RETURNING `+scenarioColumns, id))
+			WHERE id = $1 AND status='queued' AND (job_id IS NULL OR job_id=$2 OR $2=0) RETURNING `+scenarioColumns, id, jobID))
 		return err
 	})
 	if err != nil {
@@ -134,9 +146,13 @@ func (s *Service) run(ctx context.Context, id uuid.UUID) error {
 		sum, _ = json.Marshal(summary)
 	}
 	werr := db.InTx(wctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(wctx, `UPDATE scenario.scenario
+		tag, err := tx.Exec(wctx, `UPDATE scenario.scenario
 			SET status = $2, summary = $3, error = $4, graph_built_at = $5, finished_at = now()
-			WHERE id = $1`, id, status, sum, msg, built); err != nil {
+			WHERE id = $1 AND status='running' AND coalesce(job_id,0)=$6`, id, status, sum, msg, built, sc.jobID)
+		if err == nil && tag.RowsAffected() == 0 {
+			return context.Canceled
+		}
+		if err != nil {
 			return err
 		}
 		return events.Publish(wctx, tx, events.ScenarioComputed, map[string]any{
@@ -153,12 +169,15 @@ func sameNetwork(p Params) bool {
 
 func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Time, error) {
 	p := sc.Params
-	tr := &tracker{s: s, id: sc.ID, userID: sc.UserID}
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	tr := &tracker{s: s, id: sc.ID, userID: sc.UserID, jobID: sc.jobID, stop: stop}
 	tr.stage(ctx, "Подготовка")
 	built, err := s.routing.GraphBuiltAt(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
+	tr.built = built
 	prof, err := s.routing.ProfileByCode(ctx, p.Profile)
 	if err != nil {
 		return nil, &built, invalid("неизвестный профиль ТС %q", p.Profile)
@@ -201,41 +220,52 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 	type kindResult struct{ base, scen []float64 }
 	results := make(map[string]kindResult, len(p.Targets))
 
+	// Сначала определяем объём запросов. Готовая база не занимает половину шкалы.
 	for _, k := range p.Targets {
-		tr.p.Total += 2 * batchCount(len(ents), len(targets[k]))
-	}
-	tr.p.Total += 2 * len(isoOrigins(p))
-
-	for _, kind := range p.Targets {
-		ts := targets[kind]
-		var r kindResult
-		var reused bool
+		n := batchCount(len(ents), len(targets[k]))
 		if reuse {
-			r.base, reused, err = s.reuseBase(ctx, ents, prof.Code, kind, built)
-			if err != nil {
-				return nil, &built, err
+			b, ok, e := s.reuseBase(ctx, ents, prof.Code, k, built)
+			if e != nil {
+				return nil, &built, e
+			}
+			if ok {
+				results[k] = kindResult{base: b}
+				summary.BaseReused = true
 			}
 		}
-		tr.stage(ctx, "Доступность "+targetTitle(kind)+": база")
-		if reused {
-			summary.BaseReused = true
-			tr.add(ctx, batchCount(len(ents), len(ts)))
-			// Новый объект в показателях доступности не участвует — считается отдельно.
+		if results[k].base == nil {
+			tr.p.Total += n
+		} else if p.NewFacility != nil {
+			tr.p.Total++
+		}
+		if !sameNetwork(p) {
+			tr.p.Total += n
+		}
+	}
+	tr.p.Total += 2 * len(isoOrigins(p))
+	for _, kind := range p.Targets {
+		ts := targets[kind]
+		r := results[kind]
+		if r.base != nil {
 			if p.NewFacility != nil {
+				tr.stage(ctx, "Новый объект · "+targetTitle(kind))
 				last := len(ents) - 1
-				v, err := s.nearest(ctx, tr, ents[last:], ts, prof, base, false)
+				v, err := s.nearest(ctx, tr, ents[last:], ts, prof, base, true)
 				if err != nil {
 					return nil, &built, err
 				}
 				r.base[last] = v[0]
 			}
-		} else if r.base, err = s.nearest(ctx, tr, ents, ts, prof, base, true); err != nil {
-			return nil, &built, err
+		} else {
+			tr.stage(ctx, "Доступность "+targetTitle(kind)+": база")
+			if r.base, err = s.nearest(ctx, tr, ents, ts, prof, base, true); err != nil {
+				return nil, &built, err
+			}
 		}
 		if sameNetwork(p) {
 			// Оба варианта неизменяемы при сохранении и расчёте статистики.
 			r.scen = r.base
-			tr.add(ctx, batchCount(len(ents), len(ts)))
+
 		} else {
 			tr.stage(ctx, "Доступность "+targetTitle(kind)+": сценарий")
 			if r.scen, err = s.nearest(ctx, tr, ents, ts, prof, scen, true); err != nil {
@@ -254,6 +284,9 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 
 	tr.stage(ctx, "Сохранение")
 	err = db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := guardRun(ctx, tx, sc); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM scenario.facility_delta WHERE scenario_id = $1`, sc.ID); err != nil {
 			return err
 		}
@@ -514,9 +547,12 @@ func (s *Service) nearest(ctx context.Context, tr *tracker, ents []entity, targe
 		}
 	}
 	if len(src) == 0 {
+		if track {
+			tr.add(ctx, batchCount(len(ents), len(targets)))
+		}
 		return out, nil
 	}
-	in := routing.NearestInput{Sources: src, Targets: targets, Profile: prof, Exclude: v.ex, Workers: s.workers}
+	in := routing.NearestInput{GraphBuiltAt: tr.built, Sources: src, Targets: targets, Profile: prof, Exclude: v.ex, Workers: s.workers}
 	if track {
 		// Отчёты приходят из параллельных запросов; пропущенные (закрытые) объекты сокращают
 		// число запросов — ход догоняется в конце.
@@ -569,13 +605,29 @@ func isoOrigins(p Params) []string {
 	return out
 }
 
+// Устаревший worker не может перезаписать результаты другого запуска.
+func guardRun(ctx context.Context, tx pgx.Tx, sc *Scenario) error {
+	var one int
+	err := tx.QueryRow(ctx, `SELECT 1 FROM scenario.scenario WHERE id=$1 AND status='running' AND coalesce(job_id,0)=$2 FOR UPDATE`, sc.ID, sc.jobID).Scan(&one)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return context.Canceled
+	}
+	return err
+}
+
 // isochrones строит и сохраняет изохроны базы и сценария.
 func (s *Service) isochrones(ctx context.Context, tr *tracker, sc *Scenario, prof routing.Profile, depart time.Time,
 	base, scen *variant, points []routing.Point, ents []entity,
 ) ([]IsoSummary, error) {
 	p := sc.Params
 	origins := isoOrigins(p)
-	if _, err := s.pool.Exec(ctx, `DELETE FROM scenario.isochrone WHERE scenario_id = $1`, sc.ID); err != nil {
+	if err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := guardRun(ctx, tx, sc); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM scenario.isochrone WHERE scenario_id = $1`, sc.ID)
+		return err
+	}); err != nil {
 		return nil, err
 	}
 	if len(origins) == 0 {
@@ -610,8 +662,8 @@ func (s *Service) isochrones(ctx context.Context, tr *tracker, sc *Scenario, pro
 			name string
 			v    *variant
 		}{{"base", base}, {"scenario", scen}} {
-			tr.add(ctx, 1)
 			if ok && v.v.blocked[i] {
+				tr.add(ctx, 1)
 				continue
 			}
 			gj, err := baseGeo, baseErr
@@ -619,19 +671,26 @@ func (s *Service) isochrones(ctx context.Context, tr *tracker, sc *Scenario, pro
 				gj, err = s.routing.IsochroneWith(ctx, pt, prof, p.IsochroneMinutes, dep, v.v.ex)
 				baseGeo, baseErr = gj, err
 			}
+			tr.add(ctx, 1)
 			if errors.Is(err, routing.ErrNoLocation) || errors.Is(err, routing.ErrNoRoute) {
 				continue
 			}
 			if err != nil {
 				return nil, fmt.Errorf("isochrone %s: %w", o, err)
 			}
-			if _, err := s.pool.Exec(ctx, `
-				INSERT INTO scenario.isochrone (scenario_id, origin, minutes, variant, geom, area_km2)
+			if err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+				if err := guardRun(ctx, tx, sc); err != nil {
+					return err
+				}
+				_, err := tx.Exec(ctx, `
+ INSERT INTO scenario.isochrone (scenario_id, origin, minutes, variant, geom, area_km2)
 				SELECT $1, $2, (f->'properties'->>'contour')::numeric::int, $3, g, ST_Area(g::geography) / 1e6
 				FROM jsonb_array_elements($4::jsonb->'features') f,
 				     LATERAL (SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_GeomFromGeoJSON(f->'geometry')), 3)) AS g) x
 				WHERE f->'properties' ? 'contour' AND NOT ST_IsEmpty(g)
-				ON CONFLICT DO NOTHING`, sc.ID, o, v.name, string(gj)); err != nil {
+				ON CONFLICT DO NOTHING`, sc.ID, o, v.name, string(gj))
+				return err
+			}); err != nil {
 				return nil, fmt.Errorf("store isochrone: %w", err)
 			}
 		}

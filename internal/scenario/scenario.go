@@ -200,10 +200,11 @@ func canonical(list, order []string) []string {
 
 // Статусы сценария.
 const (
-	StatusQueued  = "queued"
-	StatusRunning = "running"
-	StatusDone    = "done"
-	StatusFailed  = "failed"
+	StatusQueued    = "queued"
+	StatusRunning   = "running"
+	StatusDone      = "done"
+	StatusFailed    = "failed"
+	StatusCancelled = "cancelled"
 )
 
 // Progress — ход расчёта.
@@ -215,6 +216,7 @@ type Progress struct {
 
 // Scenario — сценарий пользователя.
 type Scenario struct {
+	jobID        int64
 	ID           uuid.UUID
 	UserID       uuid.UUID
 	Name         string

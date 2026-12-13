@@ -17,16 +17,24 @@ export function MapPanel({
   className,
   children,
   layers = false,
+  mobileOpen,
+  onMobileChange,
 }: {
   label: string;
   className: string | undefined;
   children: ReactNode;
   layers?: boolean;
+  mobileOpen?: boolean;
+  onMobileChange?: (value: boolean) => void;
 }) {
   const compact = useCompact();
   const mobile = useState(!layers);
   const desktop = useState(true);
-  const [open, setOpen] = compact ? mobile : desktop;
+  const [open, setOpen] = compact
+    ? mobileOpen !== undefined && onMobileChange
+      ? ([mobileOpen, onMobileChange] as const)
+      : mobile
+    : desktop;
   const action = `${open ? "Свернуть" : "Развернуть"} панель «${label}»`;
   const id = useId();
   const Icon = open ? MapIcon : layers ? Layers : SlidersHorizontal;

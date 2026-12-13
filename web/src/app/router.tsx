@@ -4,6 +4,7 @@ import { analyticsSearchSchema } from "@/features/analytics/search";
 import { compareSearchSchema, facilitySearchSchema } from "@/features/facilities/search";
 import { mapSearchSchema } from "@/features/map/state";
 import { networkSearchSchema } from "@/features/network/search";
+import { opsSearch } from "@/features/operations/search";
 import { printSearchSchema } from "@/features/print/search";
 import { reportsSearchSchema } from "@/features/reports/search";
 import { territorySearchSchema } from "@/features/territories/search";
@@ -40,6 +41,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/operations",
+    validateSearch: (s: Record<string, unknown>) => opsSearch.parse(s),
     component: lazyRouteComponent(() => import("@/features/operations/OperationsPage"), "OperationsPage"),
   }),
   createRoute({

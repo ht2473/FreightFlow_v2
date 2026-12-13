@@ -20,6 +20,7 @@ type Service struct {
 	pool *pgxpool.Pool
 	vh   *Client
 	// Повторы одинаковых запросов (тот же ТС, точки, пропуска и минута отправления).
+	batches    *cache.TTL[batchTimes]
 	routes     *cache.TTL[RouteOutput]
 	isochrones *cache.TTL[IsochroneOutput]
 }
@@ -33,7 +34,7 @@ const (
 // NewService создаёт сервис.
 func NewService(pool *pgxpool.Pool, vh *Client) *Service {
 	return &Service{
-		pool: pool, vh: vh,
+		pool: pool, vh: vh, batches: cache.New[batchTimes](30*time.Minute, 512),
 		routes: cache.New[RouteOutput](repeatTTL, repeatMax), isochrones: cache.New[IsochroneOutput](repeatTTL, repeatMax),
 	}
 }

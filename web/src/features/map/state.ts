@@ -8,6 +8,7 @@ import type { LayerState, MapLayer } from "@/shared/map/dataLayers";
  * Неверное значение отбрасывается, а не ломает страницу.
  */
 export const mapSearchSchema = z.object({
+  day: z.number().int().min(0).max(100000).optional().catch(undefined),
   c: z.string().optional().catch(undefined),
   z: z.number().min(0).max(22).optional().catch(undefined),
   l: z.string().optional().catch(undefined),

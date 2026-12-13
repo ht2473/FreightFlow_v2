@@ -206,7 +206,9 @@
 }
 
 .notifications {
-  width: min(280px, 100%);
+  width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
   padding: 20px 16px;
   display: flex;
   flex-direction: column;
@@ -391,6 +393,7 @@
 }
 
 .notificationText {
+  line-height: 1.5;
   font-size: 13px;
 }
 
@@ -537,6 +540,7 @@
 }
 .bellTabs {
   border: 0;
+  align-items: stretch;
   margin: 0;
   min-width: 0;
   display: flex;
@@ -547,7 +551,12 @@
   border-radius: var(--r2);
 }
 .bellTabs button {
-  flex: auto;
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  min-width: 0;
   padding: 6px 5px;
   min-height: 36px;
   font-size: 13px;

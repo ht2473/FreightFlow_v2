@@ -4,7 +4,7 @@ import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
 import { Badge, EmptyState, PageHeader, Section, Skeleton } from "@/shared/ui";
-import { paramsSummary, statusTitle, statusTone, targetTitle } from "./labels";
+import { isActive, paramsSummary, statusTitle, statusTone, targetTitle } from "./labels";
 import s from "./scenario.module.css";
 import { useScenarioEvents } from "./useScenarioEvents";
 
@@ -18,7 +18,12 @@ export function ScenariosPage() {
 
 function ScenarioList() {
   useScenarioEvents();
-  const list = $api.useQuery("get", "/scenarios");
+  const list = $api.useQuery(
+    "get",
+    "/scenarios",
+    {},
+    { refetchInterval: (q) => (q.state.data?.some((sc) => isActive(sc.status)) ? 12000 : false) },
+  );
   return (
     <>
       <PageHeader
@@ -69,7 +74,14 @@ function ScenarioList() {
                     <span className={s.muted}>
                       {[paramsSummary(sc.params), dateTime(sc.createdAt)].filter(Boolean).join(" · ")}
                     </span>
-                    {main && (
+                    {isActive(sc.status) && (
+                      <span className={s.muted}>
+                        {sc.progress.stage ?? statusTitle[sc.status]}
+                        {sc.progress.total > 0 ? ` · ${sc.progress.done} из ${sc.progress.total}` : ""} · Открыть для
+                        просмотра или отмены
+                      </span>
+                    )}
+                    {main && sc.status === "done" && (
                       <span className={s.muted}>
                         {targetTitle[main.kind]}: затронуто {main.affected}, потеряли доступ {main.lost}
                       </span>

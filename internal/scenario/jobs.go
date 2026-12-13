@@ -23,7 +23,7 @@ func (w *RunWorker) Timeout(*river.Job[RunArgs]) time.Duration { return 30 * tim
 // Work считает сценарий; неудача записывается в сценарий, задача не повторяется.
 func (w *RunWorker) Work(ctx context.Context, job *river.Job[RunArgs]) error {
 	start := time.Now()
-	if err := w.Service.run(ctx, job.Args.ID); err != nil {
+	if err := w.Service.runJob(ctx, job.Args.ID, job.ID); err != nil {
 		w.Log.WarnContext(ctx, "scenario failed", "id", job.Args.ID, "err", err)
 		return river.JobCancel(err)
 	}

@@ -450,7 +450,7 @@
 }
 .tableScroll .sensitivity th {
   white-space: normal;
-  vertical-align: bottom;
+  vertical-align: middle;
 }
 .tableScroll .ranking th:first-child {
   width: 62px;
@@ -581,4 +581,37 @@
   .sensitivity tr td:first-child {
     font-weight: 600;
   }
+}
+
+@media (min-width: 901px) {
+  .clusters table :is(th, td):not(:last-child) {
+    width: 1%;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .clusters table tr :first-child:is(th, td) {
+    text-align: center;
+  }
+  .clusterId {
+    margin-inline: auto;
+  }
+  .clusters table td:last-child {
+    vertical-align: middle;
+  }
+}
+.explain {
+  margin: 14px 0;
+  color: var(--tx2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.explain summary {
+  cursor: pointer;
+  color: var(--acc-tx);
+  font-weight: 500;
+  padding-block: 5px;
+}
+.explain p {
+  margin: 8px 0;
+  max-width: 80ch;
 }

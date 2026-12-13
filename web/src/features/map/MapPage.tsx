@@ -1,13 +1,7 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection, Point } from "geojson";
 import { Hourglass, ImageDown, Minus, MoreHorizontal, Plus, X } from "lucide-react";
-import type {
-  ExpressionSpecification,
-  GeoJSONSource,
-  MapGeoJSONFeature,
-  Map as MapLibreMap,
-  StyleSpecification,
-} from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSource, MapGeoJSONFeature, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { Guard } from "@/app/Guard";
@@ -39,7 +33,7 @@ import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { ViewsMenu } from "@/shared/ViewsMenu";
 import { FacilityDrawer } from "../facilities/FacilityDrawer";
 import { AreaSummary } from "./AreaSummary";
-import { AreaTool, DRAW_PREFIX, type DrawMode, type Drawn, isPolygon, lineLength } from "./AreaTool";
+import { AreaTool, type DrawMode, type Drawn, isPolygon, lineLength } from "./AreaTool";
 import { mapImage } from "./exportImage";
 import { FeatureCard, type Selection } from "./FeatureCard";
 import { LayersPanel } from "./LayersPanel";
@@ -110,7 +104,12 @@ function MapWorkspace() {
   const [objects, setObjects] = useState<ObjectItem[]>([]);
   const [here, setHere] = useState<[number, number] | null>(null);
   // Шкала времени работ: смещение в днях от сегодняшнего дня.
-  const [workOffset, setWorkOffset] = useState(0);
+  const workOffset = search.day === undefined ? 0 : Math.min(183, Math.max(-730, search.day - dayNumber(new Date())));
+  const setWorkOffset = (days: number) =>
+    void navigate({
+      search: (prev: MapSearch) => ({ ...prev, day: days ? dayNumber(new Date()) + days : undefined }),
+      replace: true,
+    });
   // Рисование: режим инструмента, нарисованное, объект из сводки области.
   const [drawMode, setDrawMode] = useState<DrawMode | null>(null);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
@@ -151,8 +150,13 @@ function MapWorkspace() {
       return null;
     }
     const base = basemap.data ? basemapStyle(theme) : emptyStyle(theme, palette);
-    return fullStyle(base, catalog, data, drawnOverlay(drawn, palette, parseCenter(search.pin), search.pt));
-  }, [basemap.data, theme, palette, catalog, data, drawn, search.pin, search.pt]);
+    return fullStyle(
+      base,
+      catalog,
+      data,
+      drawnOverlay(drawn, palette, here ?? parseCenter(search.pin), here ? undefined : search.pt),
+    );
+  }, [basemap.data, theme, palette, catalog, data, drawn, here, search.pin, search.pt]);
 
   const interactive = useRef<string[]>([]);
   interactive.current = interactiveLayerIds(data.layers);
@@ -184,8 +188,7 @@ function MapWorkspace() {
     if (!map || !style) {
       return;
     }
-    // Слои инструмента рисования (terra-draw) не входят в стиль страницы — переносятся в новый.
-    return onStyleReady(map, () => map.setStyle(style, { diff: true, transformStyle: keepDrawLayers }));
+    return onStyleReady(map, () => map.setStyle(style, { diff: true }));
   }, [map, style]);
 
   // Вид карты — в адрес (без записи в историю).
@@ -267,6 +270,7 @@ function MapWorkspace() {
       return found.find((f) => includeBoundaries || codeOf(f.layer.id) !== "boundaries") ?? null;
     };
     const onMove = (e: { point: { x: number; y: number } }) => {
+      if (drawing.current) return;
       const f = pick(e.point, false);
       if (hovered && (!f || f.id !== hovered.id || f.source !== hovered.source)) {
         setState(hovered, { hover: false });
@@ -297,6 +301,9 @@ function MapWorkspace() {
       if (drawing.current || Date.now() - drawnAt.current < 500) {
         return;
       }
+      setHover(null);
+      setHere(null);
+      setDrawn(null);
       const f = pick(e.point, true);
       // Кластер — приблизить до масштаба, где он распадается.
       if (f && isClusterLayer(f.layer.id)) {
@@ -390,7 +397,52 @@ function MapWorkspace() {
     }
   };
 
+  useEffect(() => {
+    if (!map || !here) return;
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    const loc = map.project(here);
+    const compact = window.innerWidth <= 900 && h > 425;
+    if ((loc.y > h - 300 && (compact || loc.x > w - 420)) || loc.x > w - 76 || loc.x < 24 || loc.y < 24) {
+      map.easeTo({ center: here, offset: compact ? [-30, -Math.min(h * 0.26, 145)] : [-120, 0], duration: 240 });
+    }
+  }, [here, map]);
+  useEffect(() => {
+    if (!map || !drawn || drawn.geometry.type !== "Polygon") return;
+    const ring = drawn.geometry.coordinates[0];
+    if (!ring?.length) return;
+    const x = ring.map((p) => p[0] ?? 0),
+      y = ring.map((p) => p[1] ?? 0);
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    const bottom = w <= 900 && h > 425 ? Math.ceil(h * 0.53) + 44 : 48;
+    const right = bottom === 48 ? Math.min(440, Math.round(w * 0.57)) : 68;
+    if (w > right + 85 && h > bottom + 62)
+      map.fitBounds(
+        [
+          [Math.min(...x), Math.min(...y)],
+          [Math.max(...x), Math.max(...y)],
+        ],
+        { padding: { left: 44, top: 26, right, bottom }, duration: 320, maxZoom: 17 },
+      );
+  }, [drawn, map]);
+  const clearTools = () => {
+    setHere(null);
+    setHover(null);
+    setDrawn(null);
+    setDrawMode(null);
+  };
+  useEffect(() => {
+    if (!here && !drawn) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[role="dialog"],[role="menu"]')) {
+        setHere(null);
+        setDrawn(null);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [here, drawn]);
   const focusObject = (o: ObjectItem) => {
+    clearTools();
     if (!map) {
       return;
     }
@@ -424,8 +476,17 @@ function MapWorkspace() {
           )}
           <ViewsMenu
             page="map"
-            params={{ c: search.c, z: search.z, l: search.l, ft: search.ft, fc: search.fc, fm: search.fm }}
+            params={{
+              c: search.c,
+              z: search.z,
+              l: search.l,
+              day: search.day,
+              ft: search.ft,
+              fc: search.fc,
+              fm: search.fm,
+            }}
             onApply={(p) => {
+              clearTools();
               const c = parseCenter(typeof p.c === "string" ? p.c : undefined);
               const z = typeof p.z === "number" ? p.z : undefined;
               if (map && c) {
@@ -435,6 +496,7 @@ function MapWorkspace() {
                 search: {
                   c: typeof p.c === "string" ? p.c : undefined,
                   z,
+                  day: typeof p.day === "number" ? p.day : undefined,
                   l: typeof p.l === "string" ? p.l : undefined,
                   ft: typeof p.ft === "string" ? p.ft : undefined,
                   fc: typeof p.fc === "number" ? p.fc : undefined,
@@ -479,14 +541,14 @@ function MapWorkspace() {
           ]}
         />
       </MapPanel>
-      <section className={s.mapArea} aria-label={m.mapLabel}>
+      <section className={s.mapArea} data-busy={!!(drawMode || drawn || here)} aria-label={m.mapLabel}>
         <div ref={hostRef} className={s.mapHost} />
         {waiting && basemap.data !== false && (
           <div className={s.progress} role="status">
             {slow ? "Карта загружается дольше обычного" : "Загрузка карты…"}
           </div>
         )}
-        {basemap.data === false && (
+        {basemap.data === false && !drawMode && !drawn && !here && (
           <div className={`${s.float} ${s.notice}`} role="status">
             <b>{m.noBasemap}</b>
             <span>{m.noBasemapHint}</span>
@@ -496,73 +558,115 @@ function MapWorkspace() {
           </div>
         )}
         {visible.has("road_works") && <WorkDate offset={workOffset} onChange={setWorkOffset} />}
-        <div className={`${s.float} ${s.zoom}`}>
-          <IconButton label={m.zoomIn} onPress={() => map?.zoomIn()}>
-            <Plus size={17} />
-          </IconButton>
-          <IconButton label={m.zoomOut} onPress={() => map?.zoomOut()}>
-            <Minus size={17} />
-          </IconButton>
-        </div>
-        <div className={`${s.float} ${s.exportTool}`}>
-          <IconButton
-            label="Сохранить изображение карты"
-            onPress={() => void saveImage()}
-            isDisabled={saving || !map || !catalogQuery.data || pointsQuery.isPending}
-          >
-            {saving ? <Hourglass size={17} /> : <ImageDown size={17} />}
-          </IconButton>
-          <MenuTrigger>
-            <IconButton label="Действия с картой" isDisabled={!map}>
-              <MoreHorizontal size={17} />
+        <div className={s.rail} data-drawing={!!drawMode}>
+          <div className={`${s.float} ${s.zoom}`}>
+            <IconButton label={m.zoomIn} onPress={() => map?.zoomIn()}>
+              <Plus size={17} />
             </IconButton>
-            <Popover className={popoverClass} placement="left top" containerPadding={10}>
-              <Menu
-                aria-label="Действия с картой"
-                onAction={(key) => {
-                  if (!map) return;
-                  if (key === "reset") {
-                    map.easeTo({ ...DEFAULT_VIEW, duration: 350 });
-                    return;
-                  }
-                  const c = map.getCenter();
-                  const url = new URL(location.href);
-                  url.searchParams.set("c", formatCenter(c.lng, c.lat));
-                  url.searchParams.set("z", map.getZoom().toFixed(2));
-                  const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : url.href;
-                  if (!navigator.clipboard) {
-                    toast.error("Копирование в браузере недоступно");
-                    return;
-                  }
-                  void navigator.clipboard.writeText(text).then(
-                    () =>
-                      toast.success(key === "coords" ? "Координаты центра скопированы" : "Ссылка на карту скопирована"),
-                    () => toast.error("Браузер запретил копирование"),
-                  );
-                }}
-              >
-                <MenuItem id="reset" className={menuItemClass}>
-                  Обзор Москвы
-                </MenuItem>
-                <MenuItem id="link" className={menuItemClass}>
-                  Скопировать ссылку на вид
-                </MenuItem>
-                <MenuItem id="coords" className={menuItemClass}>
-                  Координаты центра
-                </MenuItem>
-              </Menu>
-            </Popover>
-          </MenuTrigger>
+            <IconButton label={m.zoomOut} onPress={() => map?.zoomOut()}>
+              <Minus size={17} />
+            </IconButton>
+          </div>
+          <AreaTool
+            map={map}
+            mode={drawMode}
+            onMode={(m) => {
+              clearTools();
+              setDrawMode(m);
+            }}
+            onDrawn={(d) => {
+              drawnAt.current = Date.now();
+              setDrawMode(null);
+              if (d.geometry.type === "Point") {
+                setHere(d.geometry.coordinates as [number, number]);
+                return;
+              }
+              setDrawn(d);
+            }}
+          />
+          <div className={`${s.float} ${s.exportTool}`}>
+            <IconButton
+              label="Сохранить изображение карты"
+              onPress={() => void saveImage()}
+              isDisabled={!!drawMode || saving || !map || !catalogQuery.data || pointsQuery.isPending}
+            >
+              {saving ? <Hourglass size={17} /> : <ImageDown size={17} />}
+            </IconButton>
+            <MenuTrigger>
+              <IconButton label="Действия с картой" isDisabled={!map}>
+                <MoreHorizontal size={17} />
+              </IconButton>
+              <Popover className={popoverClass} placement="left top" containerPadding={10}>
+                <Menu
+                  aria-label="Действия с картой"
+                  onAction={(key) => {
+                    if (!map) return;
+                    if (key === "here" || key === "measure" || key === "area") {
+                      clearTools();
+                      setDrawMode(key === "here" ? "point" : key);
+                      return;
+                    }
+                    if (key === "removePin" || key === "reset") {
+                      clearTools();
+                      if (search.pin)
+                        void navigate({
+                          search: (prev: MapSearch) => ({ ...prev, pin: undefined, pt: undefined }),
+                          replace: true,
+                        });
+                      if (key === "removePin") return;
+                      map.easeTo({ ...DEFAULT_VIEW, duration: 350 });
+                      return;
+                    }
+                    const c = map.getCenter();
+                    const url = new URL(location.href);
+                    if (here) {
+                      url.searchParams.set("pin", formatCenter(...here));
+                      url.searchParams.delete("pt");
+                    }
+                    url.searchParams.set("c", formatCenter(c.lng, c.lat));
+                    url.searchParams.set("z", map.getZoom().toFixed(2));
+                    const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : url.href;
+                    if (!navigator.clipboard) {
+                      toast.error("Копирование в браузере недоступно");
+                      return;
+                    }
+                    void navigator.clipboard.writeText(text).then(
+                      () =>
+                        toast.success(
+                          key === "coords" ? "Координаты центра скопированы" : "Ссылка на карту скопирована",
+                        ),
+                      () => toast.error("Браузер запретил копирование"),
+                    );
+                  }}
+                >
+                  <MenuItem id="here" className={menuItemClass}>
+                    Узнать адрес и район точки
+                  </MenuItem>
+                  <MenuItem id="area" className={menuItemClass}>
+                    Посчитать объекты в области
+                  </MenuItem>
+                  <MenuItem id="measure" className={menuItemClass}>
+                    Измерить длину линии
+                  </MenuItem>
+                  {(here || search.pin) && (
+                    <MenuItem id="removePin" className={menuItemClass}>
+                      Убрать метку
+                    </MenuItem>
+                  )}
+                  <MenuItem id="reset" className={menuItemClass}>
+                    Вернуть общий вид Москвы
+                  </MenuItem>
+                  <MenuItem id="link" className={menuItemClass}>
+                    Скопировать ссылку на карту
+                  </MenuItem>
+                  <MenuItem id="coords" className={menuItemClass}>
+                    Скопировать координаты центра
+                  </MenuItem>
+                </Menu>
+              </Popover>
+            </MenuTrigger>
+          </div>
         </div>
-        <AreaTool
-          map={map}
-          mode={drawMode}
-          onMode={setDrawMode}
-          onDrawn={(d) => {
-            drawnAt.current = Date.now();
-            setDrawn(d);
-          }}
-        />
         {drawn && drawn.mode === "measure" && drawn.geometry.type === "LineString" && (
           <div className={`${s.float} ${s.measure}`} role="status">
             Расстояние: {distanceText(lineLength(drawn.geometry.coordinates))}
@@ -593,8 +697,15 @@ function MapWorkspace() {
           </a>
         </div>
         {here && <WhatsHere point={here} onClose={() => setHere(null)} />}
-        {hover && (
-          <div className={s.hoverTip} style={{ left: hover.x + 14, top: hover.y + 14 }} aria-hidden>
+        {hover && !drawMode && !here && !drawn && (
+          <div
+            className={s.hoverTip}
+            style={{
+              left: Math.max(8, Math.min(hover.x + 14, (hostRef.current?.clientWidth ?? 0) - 336)),
+              top: Math.max(8, hover.y > (hostRef.current?.clientHeight ?? 0) - 110 ? hover.y - 95 : hover.y + 14),
+            }}
+            aria-hidden
+          >
             <b>{hover.title}</b>
             <span>{hover.subtitle}</span>
           </div>
@@ -609,19 +720,6 @@ function MapWorkspace() {
         ))}
     </div>
   );
-}
-
-/** Переносит источники и слои рисования из прежнего стиля в новый. */
-function keepDrawLayers(prev: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
-  if (!prev) {
-    return next;
-  }
-  const sources = Object.entries(prev.sources).filter(([id]) => id.startsWith(DRAW_PREFIX));
-  const layers = prev.layers.filter((l) => l.id.startsWith(DRAW_PREFIX));
-  if (sources.length === 0 && layers.length === 0) {
-    return next;
-  }
-  return { ...next, sources: { ...next.sources, ...Object.fromEntries(sources) }, layers: [...next.layers, ...layers] };
 }
 
 function toObject(f: MapGeoJSONFeature): ObjectItem {

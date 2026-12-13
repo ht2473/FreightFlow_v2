@@ -82,6 +82,71 @@ func decodeActOnAlertParams(args [1]string, argsEscaped bool, r *http.Request) (
 	return params, nil
 }
 
+// CancelScenarioParams is parameters of cancelScenario operation.
+type CancelScenarioParams struct {
+	ScenarioId uuid.UUID
+}
+
+func unpackCancelScenarioParams(packed middleware.Parameters) (params CancelScenarioParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "scenarioId",
+			In:   "path",
+		}
+		params.ScenarioId = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeCancelScenarioParams(args [1]string, argsEscaped bool, r *http.Request) (params CancelScenarioParams, _ error) {
+	// Decode path: scenarioId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "scenarioId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ScenarioId = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "scenarioId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CheckAlertRuleParams is parameters of checkAlertRule operation.
 type CheckAlertRuleParams struct {
 	RuleId uuid.UUID

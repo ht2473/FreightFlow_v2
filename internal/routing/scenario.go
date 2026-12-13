@@ -68,12 +68,17 @@ func (s *Service) GraphBuiltAt(ctx context.Context) (time.Time, error) {
 // NearestInput — время от источников до ближайшей цели: профиль, исключения, число
 // параллельных запросов к службе и отчёт о ходе (выполнено и всего запросов).
 type NearestInput struct {
+	GraphBuiltAt     time.Time
 	Sources, Targets []Point
 	Profile          Profile
 	Exclude          Exclusions
 	Workers          int
 	Progress         func(done, total int)
 }
+
+// В памяти остаются только минимумы по каждой точке, до 50 пар на порцию.
+// Ключ включает версию графа, все координаты, грузовик и исключения.
+type batchTimes struct{ minutes, km []float64 }
 
 // Nearest — время (мин) и расстояние (км) от каждого источника до ближайшей цели; -1 —
 // недостижимо. Источники привязываются к сети в радиусе facilityRadius, как в доступности.
@@ -94,16 +99,41 @@ func (s *Service) Nearest(ctx context.Context, in NearestInput) (minutes, km []f
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(max(1, in.Workers))
 	for start := 0; start < len(in.Sources); start += batch {
+		if gctx.Err() != nil {
+			break
+		}
 		end := min(start+batch, len(in.Sources))
 		g.Go(func() error {
-			m, err := s.vh.Matrix(gctx, MatrixRequest{
+			if err := gctx.Err(); err != nil {
+				return err
+			}
+			req := MatrixRequest{
 				Sources: in.Sources[start:end], Targets: in.Targets, Costing: "truck", Truck: in.Profile.truck(),
 				SourceRadius: facilityRadius, Exclude: in.Exclude.Polygons, ExcludeLocations: in.Exclude.Locations,
-			})
+			}
+			key := ""
+			if s.batches != nil && in.GraphBuiltAt.Unix() > 0 {
+				key = repeatKey(in.GraphBuiltAt.UTC().Format(time.RFC3339Nano), req, time.Time{})
+				if hit, ok := s.batches.Get(key); ok {
+					copy(minutes[start:end], hit.minutes)
+					copy(km[start:end], hit.km)
+					if in.Progress != nil {
+						in.Progress(int(done.Add(1)), total)
+					}
+					return nil
+				}
+			}
+			m, err := s.vh.Matrix(gctx, req)
 			if err != nil {
 				return err
 			}
+			if len(m) != end-start {
+				return fmt.Errorf("matrix: expected %d rows, got %d", end-start, len(m))
+			}
 			for i, row := range m {
+				if len(row) != len(in.Targets) {
+					return fmt.Errorf("matrix: expected %d targets, got %d", len(in.Targets), len(row))
+				}
 				bestT, bestL := -1.0, -1.0
 				for _, c := range row {
 					if c.Reachable && (bestT < 0 || c.Time < bestT) {
@@ -115,6 +145,9 @@ func (s *Service) Nearest(ctx context.Context, in NearestInput) (minutes, km []f
 				}
 				minutes[start+i], km[start+i] = bestT, bestL
 			}
+			if key != "" {
+				s.batches.Set(key, batchTimes{append([]float64(nil), minutes[start:end]...), append([]float64(nil), km[start:end]...)})
+			}
 			if in.Progress != nil {
 				in.Progress(int(done.Add(1)), total)
 			}
@@ -124,7 +157,7 @@ func (s *Service) Nearest(ctx context.Context, in NearestInput) (minutes, km []f
 	if err := g.Wait(); err != nil {
 		return nil, nil, err
 	}
-	return minutes, km, nil
+	return minutes, km, ctx.Err()
 }
 
 // IsochroneWith — контуры доступности грузовика с исключениями сценария (GeoJSON).
