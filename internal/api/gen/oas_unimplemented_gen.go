@@ -941,7 +941,7 @@ func (UnimplementedHandler) ListWebhooks(ctx context.Context) (r []Webhook, _ er
 
 // MarkNotificationsRead implements markNotificationsRead operation.
 //
-// Отметить прочитанными.
+// Изменить состояние уведомлений.
 //
 // POST /me/notifications/read
 func (UnimplementedHandler) MarkNotificationsRead(ctx context.Context, req *NotificationsRead) error {

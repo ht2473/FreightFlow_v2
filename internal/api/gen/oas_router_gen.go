@@ -5573,7 +5573,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = MarkNotificationsReadOperation
-										r.summary = "Отметить прочитанными"
+										r.summary = "Изменить состояние уведомлений"
 										r.operationID = "markNotificationsRead"
 										r.operationGroup = ""
 										r.pathPattern = "/me/notifications/read"

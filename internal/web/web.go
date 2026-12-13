@@ -217,6 +217,9 @@ func (h *handler) login(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login/2fa?next="+url.QueryEscape(next), http.StatusSeeOther)
 		return
 	}
+	if res.FirstLogin {
+		h.Sessions.Put(r.Context(), "welcomeUID", res.UserID.String())
+	}
 	h.completeLogin(w, r, res.UserID, next)
 }
 
@@ -427,6 +430,7 @@ func (h *handler) acceptInvite(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, err)
 		return
 	}
+	h.Sessions.Put(r.Context(), "welcomeUID", u.ID.String())
 	h.completeLogin(w, r, u.ID, "/")
 }
 
@@ -543,8 +547,13 @@ func (h *handler) app(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(h.assets.index)
+	w.Header().Set("Cache-Control", "private, no-store")
+	index := h.assets.index
+	if ok && r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/print/") && h.Sessions.GetString(r.Context(), "welcomeUID") == p.UserID.String() {
+		h.Sessions.Remove(r.Context(), "welcomeUID")
+		index = bytes.Replace(index, []byte("<html "), []byte(`<html data-welcome="yes" `), 1)
+	}
+	_, _ = w.Write(index)
 }
 
 func lastSegment(p string) string {

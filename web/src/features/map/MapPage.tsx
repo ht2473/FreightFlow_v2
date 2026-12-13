@@ -1,6 +1,6 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection, Point } from "geojson";
-import { Hourglass, ImageDown, Minus, Plus, X } from "lucide-react";
+import { Hourglass, ImageDown, Minus, MoreHorizontal, Plus, X } from "lucide-react";
 import type {
   ExpressionSpecification,
   GeoJSONSource,
@@ -9,6 +9,7 @@ import type {
   StyleSpecification,
 } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { Guard } from "@/app/Guard";
 import { $api, type Schemas } from "@/shared/api/client";
 import { num } from "@/shared/format";
@@ -30,7 +31,7 @@ import {
 } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
-import { IconButton } from "@/shared/ui";
+import { Button, IconButton, menuItemClass, popoverClass } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
@@ -79,6 +80,29 @@ function MapWorkspace() {
 
   const hostRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [waiting, setWaiting] = useState(true);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!map) return;
+    const finish = () => {
+      setWaiting(false);
+      setSlow(false);
+    };
+    if (map.loaded()) {
+      finish();
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 7000);
+    const done = () => {
+      clearTimeout(timer);
+      finish();
+    };
+    map.once("idle", done);
+    return () => {
+      clearTimeout(timer);
+      map.off("idle", done);
+    };
+  }, [map]);
   const [zoom, setZoom] = useState(search.z ?? DEFAULT_VIEW.zoom);
   const [tab, setTab] = useState("objects");
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -457,10 +481,18 @@ function MapWorkspace() {
       </MapPanel>
       <section className={s.mapArea} aria-label={m.mapLabel}>
         <div ref={hostRef} className={s.mapHost} />
+        {waiting && basemap.data !== false && (
+          <div className={s.progress} role="status">
+            {slow ? "Карта загружается дольше обычного" : "Загрузка карты…"}
+          </div>
+        )}
         {basemap.data === false && (
           <div className={`${s.float} ${s.notice}`} role="status">
             <b>{m.noBasemap}</b>
             <span>{m.noBasemapHint}</span>
+            <Button size="sm" isDisabled={basemap.isFetching} onPress={() => void basemap.refetch()}>
+              Повторить загрузку
+            </Button>
           </div>
         )}
         {visible.has("road_works") && <WorkDate offset={workOffset} onChange={setWorkOffset} />}
@@ -480,6 +512,47 @@ function MapWorkspace() {
           >
             {saving ? <Hourglass size={17} /> : <ImageDown size={17} />}
           </IconButton>
+          <MenuTrigger>
+            <IconButton label="Действия с картой" isDisabled={!map}>
+              <MoreHorizontal size={17} />
+            </IconButton>
+            <Popover className={popoverClass} placement="left top" containerPadding={10}>
+              <Menu
+                aria-label="Действия с картой"
+                onAction={(key) => {
+                  if (!map) return;
+                  if (key === "reset") {
+                    map.easeTo({ ...DEFAULT_VIEW, duration: 350 });
+                    return;
+                  }
+                  const c = map.getCenter();
+                  const url = new URL(location.href);
+                  url.searchParams.set("c", formatCenter(c.lng, c.lat));
+                  url.searchParams.set("z", map.getZoom().toFixed(2));
+                  const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : url.href;
+                  if (!navigator.clipboard) {
+                    toast.error("Копирование в браузере недоступно");
+                    return;
+                  }
+                  void navigator.clipboard.writeText(text).then(
+                    () =>
+                      toast.success(key === "coords" ? "Координаты центра скопированы" : "Ссылка на карту скопирована"),
+                    () => toast.error("Браузер запретил копирование"),
+                  );
+                }}
+              >
+                <MenuItem id="reset" className={menuItemClass}>
+                  Обзор Москвы
+                </MenuItem>
+                <MenuItem id="link" className={menuItemClass}>
+                  Скопировать ссылку на вид
+                </MenuItem>
+                <MenuItem id="coords" className={menuItemClass}>
+                  Координаты центра
+                </MenuItem>
+              </Menu>
+            </Popover>
+          </MenuTrigger>
         </div>
         <AreaTool
           map={map}

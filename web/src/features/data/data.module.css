@@ -238,3 +238,58 @@
     width: 27%;
   }
 }
+
+@media (min-width: 1221px) {
+  .sources .clickable td {
+    vertical-align: top;
+    padding-block: 16px;
+  }
+  .sources .clickable td:nth-child(3),
+  .sources .clickable td:nth-child(4) {
+    min-width: 128px;
+  }
+  .sources .muted {
+    margin-top: 4px;
+  }
+  .sources .clickable td:last-child {
+    width: 172px;
+  }
+  .sources .clickable td:last-child > button {
+    width: 100%;
+  }
+  .sources .actions {
+    display: flex;
+    gap: 6px;
+  }
+  .sources .actions > button:first-child {
+    flex: 1;
+  }
+  .sources .clickable td:nth-child(5),
+  .sources .clickable td:nth-child(2) {
+    white-space: nowrap;
+  }
+  .sources .failure {
+    margin-top: 4px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1220px) {
+  .sources .clickable td:last-child > button {
+    width: 100%;
+  }
+  .sources .clickable td {
+    vertical-align: top;
+  }
+  .sources .muted {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 900px) {
+  .sources .clickable td:last-child > button,
+  .sources .actions {
+    width: 100%;
+  }
+  .sources .actions > button:first-child {
+    flex: 1;
+  }
+}

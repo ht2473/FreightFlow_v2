@@ -597,3 +597,24 @@
   flex-basis: 0;
   overflow-wrap: anywhere;
 }
+
+.switch,
+.checkbox,
+.select {
+  position: relative;
+}
+.sectionHead:has(> .pageActions > .iconButton:only-child) > .pageActions {
+  margin-block: -6px;
+  align-self: flex-start;
+}
+@media (max-width: 900px) {
+  .sectionHead:has(> .pageActions > .iconButton:only-child) > .pageActions {
+    margin-block: -10px;
+  }
+}
+.sectionHeadText {
+  overflow-wrap: anywhere;
+}
+.pageActions:empty {
+  display: none;
+}

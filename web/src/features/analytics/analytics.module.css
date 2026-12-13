@@ -408,3 +408,35 @@
     width: 100%;
   }
 }
+
+.actions:not(:empty) + :is(.note, .tableScroll, :global(.notice)),
+.tableScroll + .tableScroll {
+  margin-top: 20px;
+}
+.actions:empty {
+  display: none;
+}
+.weights + .actions:not(:empty) {
+  margin-block: 16px 20px;
+}
+.weights + .actions > button {
+  white-space: normal;
+  height: auto;
+  min-height: 34px;
+  padding-block: 7px;
+}
+@media (max-width: 620px) {
+  .weights + .actions > button {
+    width: 100%;
+    min-height: 44px;
+  }
+  .weights > div {
+    overflow-wrap: anywhere;
+  }
+  .weights {
+    row-gap: 10px;
+  }
+  .weights > div + div > div:first-child {
+    margin-top: 8px;
+  }
+}

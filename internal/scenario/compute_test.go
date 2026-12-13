@@ -289,6 +289,22 @@ func TestScenarioRun(t *testing.T) {
 		t.Errorf("matrix calls = %d, want 2", n)
 	}
 
+	before = fr.calls.Load()
+	prevIso := fr.isoReqs.Load()
+	added, err := svc.Create(ctx, user, "Только новый объект", "", Params{Profile: "truck_12", NewFacility: sc.Params.NewFacility, IsochroneMinutes: []int{15}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.run(ctx, added.ID); err != nil {
+		t.Fatal(err)
+	}
+	gotNew, err := svc.Get(ctx, user, added.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fr.calls.Load()-before != 1 || fr.isoReqs.Load()-prevIso != 1 || gotNew.Summary.Targets[0].Affected != 0 || len(gotNew.Summary.Isochrones) != 1 || gotNew.Summary.Isochrones[0].BaseKm2 != gotNew.Summary.Isochrones[0].ScenarioKm2 {
+		t.Fatalf("unexpected new facility result: %+v", gotNew.Summary)
+	}
 	if err := svc.Delete(ctx, user, sc.ID); err != nil {
 		t.Fatal(err)
 	}

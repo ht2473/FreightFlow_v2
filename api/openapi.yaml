@@ -2221,6 +2221,10 @@ paths:
       description: Новые уведомления приходят событием `notification.created` потока `GET /events`.
       x-permission: authenticated
       parameters:
+        - name: archived
+          in: query
+          description: Архив вместо входящих
+          schema: { type: boolean, default: false }
         - name: unread
           in: query
           description: Только непрочитанные
@@ -2243,7 +2247,7 @@ paths:
     post:
       tags: [notifications]
       operationId: markNotificationsRead
-      summary: Отметить прочитанными
+      summary: Изменить состояние уведомлений
       x-permission: authenticated
       requestBody:
         required: true
@@ -3047,6 +3051,14 @@ components:
           type: object
           additionalProperties: true
 
+    AuditJob:
+      type: object
+      required: [kind, state, count, oldest]
+      properties:
+        kind: { type: string }
+        state: { type: string }
+        count: { type: integer, format: int64 }
+        oldest: { type: string, format: date-time }
     AuditPage:
       type: object
       required: [items, events24h, failures24h, activeJobs, waitingJobs, retryJobs]
@@ -3056,6 +3068,9 @@ components:
         activeJobs: { type: integer, format: int64 }
         waitingJobs: { type: integer, format: int64 }
         retryJobs: { type: integer, format: int64 }
+        jobs:
+          type: array
+          items: { $ref: "#/components/schemas/AuditJob" }
         items:
           type: array
           items: { $ref: "#/components/schemas/AuditRecord" }
@@ -5227,7 +5242,8 @@ components:
           type: array
           maxItems: 200
           items: { type: string, format: uuid }
-        all: { type: boolean, description: Все непрочитанные }
+        all: { type: boolean, description: Все входящие }
+        operation: { type: string, maxLength: 16, description: "read (по умолчанию), unread, archive, archiveRead или restore" }
 
     NotificationSettings:
       type: object

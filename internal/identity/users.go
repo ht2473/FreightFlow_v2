@@ -256,6 +256,9 @@ func (s *Service) AcceptInvite(ctx context.Context, token, name, password string
 				return fmt.Errorf("add role: %w", err)
 			}
 		}
+		if err := q.RecordLoginSuccess(ctx, u.ID); err != nil {
+			return err
+		}
 		created = u
 		actor := &Principal{UserID: u.ID, Email: u.Email, Name: u.Name}
 		return s.audit(ctx, q, actor, AuditEntry{Action: "user.invite_accepted", EntityType: "user", EntityID: u.ID.String()}, meta)

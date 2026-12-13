@@ -131,6 +131,38 @@ export function basemapFlavor(theme: MapTheme): Flavor {
   return { ...base, ...overrides[theme] };
 }
 
+// Описание тайлов уже получено при проверке доступности. Передаём его в MapLibre
+// напрямую, чтобы не ждать второй запрос с повторной проверкой версии.
+type TileInfo = {
+  tiles: string[];
+  minzoom: number;
+  maxzoom: number;
+  bounds: [number, number, number, number];
+  attribution: string;
+};
+let tileInfo: TileInfo | undefined;
+export async function fetchBasemap() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch("/map/basemap.json", { credentials: "same-origin", signal: controller.signal });
+    if (!response.ok) return false;
+    const { tiles, minzoom, maxzoom, bounds, attribution } = (await response.json()) as TileInfo;
+    if (
+      !Array.isArray(tiles) ||
+      !tiles.length ||
+      !tiles.every((url) => typeof url === "string" && url.startsWith(window.location.origin + "/map/basemap/"))
+    )
+      return false;
+    tileInfo = { tiles, minzoom, maxzoom, bounds, attribution };
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Стиль карты с подложкой; адреса — с нашего сервера (MapLibre требует абсолютные). */
 export function basemapStyle(theme: MapTheme, origin = window.location.origin): StyleSpecification {
   return {
@@ -138,7 +170,10 @@ export function basemapStyle(theme: MapTheme, origin = window.location.origin): 
     glyphs: `${origin}/map/fonts/{fontstack}/{range}.pbf`,
     sprite: `${origin}/map/sprites/${theme}`,
     sources: {
-      [BASEMAP_SOURCE]: { type: "vector", url: `${origin}/map/basemap.json` },
+      [BASEMAP_SOURCE]:
+        tileInfo && origin === window.location.origin
+          ? { type: "vector", ...tileInfo }
+          : { type: "vector", url: `${origin}/map/basemap.json` },
     },
     layers: layers(BASEMAP_SOURCE, basemapFlavor(theme), { lang: "ru" }),
   };

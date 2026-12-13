@@ -117,7 +117,14 @@ function Zones({ o }: { o: Overview }) {
       title="Зоны и правила"
       description="Правило действует в пределах кольца и на самом кольце; более строгое правило внутренней зоны дополняет внешнее."
     >
-      <div className={s.zones}>
+      <div
+        className={s.zones}
+        style={
+          {
+            "--rows": Math.max(1, ...zones.map((code) => o.rules.filter((r) => r.zone === code).length)) + 1,
+          } as React.CSSProperties
+        }
+      >
         {zones.map((code) => {
           const z = ring.get(code);
           const rules = o.rules.filter((r) => r.zone === code);

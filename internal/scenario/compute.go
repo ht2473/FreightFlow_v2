@@ -146,6 +146,11 @@ func (s *Service) run(ctx context.Context, id uuid.UUID) error {
 	return errors.Join(err, werr)
 }
 
+// Добавление объекта само по себе не меняет граф, ограничения или цели маршрутов.
+func sameNetwork(p Params) bool {
+	return len(p.Closures) == 0 && (!p.Zones || len(p.ZoneOverrides) == 0)
+}
+
 func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Time, error) {
 	p := sc.Params
 	tr := &tracker{s: s, id: sc.ID, userID: sc.UserID}
@@ -227,9 +232,15 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 		} else if r.base, err = s.nearest(ctx, tr, ents, ts, prof, base, true); err != nil {
 			return nil, &built, err
 		}
-		tr.stage(ctx, "Доступность "+targetTitle(kind)+": сценарий")
-		if r.scen, err = s.nearest(ctx, tr, ents, ts, prof, scen, true); err != nil {
-			return nil, &built, err
+		if sameNetwork(p) {
+			// Оба варианта неизменяемы при сохранении и расчёте статистики.
+			r.scen = r.base
+			tr.add(ctx, batchCount(len(ents), len(ts)))
+		} else {
+			tr.stage(ctx, "Доступность "+targetTitle(kind)+": сценарий")
+			if r.scen, err = s.nearest(ctx, tr, ents, ts, prof, scen, true); err != nil {
+				return nil, &built, err
+			}
 		}
 		results[kind] = r
 	}
@@ -593,6 +604,8 @@ func (s *Service) isochrones(ctx context.Context, tr *tracker, sc *Scenario, pro
 				return nil, err
 			}
 		}
+		var baseGeo json.RawMessage
+		var baseErr error
 		for _, v := range []struct {
 			name string
 			v    *variant
@@ -601,7 +614,11 @@ func (s *Service) isochrones(ctx context.Context, tr *tracker, sc *Scenario, pro
 			if ok && v.v.blocked[i] {
 				continue
 			}
-			gj, err := s.routing.IsochroneWith(ctx, pt, prof, p.IsochroneMinutes, dep, v.v.ex)
+			gj, err := baseGeo, baseErr
+			if v.name == "base" || !sameNetwork(p) {
+				gj, err = s.routing.IsochroneWith(ctx, pt, prof, p.IsochroneMinutes, dep, v.v.ex)
+				baseGeo, baseErr = gj, err
+			}
 			if errors.Is(err, routing.ErrNoLocation) || errors.Is(err, routing.ErrNoRoute) {
 				continue
 			}

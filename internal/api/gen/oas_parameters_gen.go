@@ -5868,6 +5868,8 @@ func decodeListFacilityReportsParams(args [0]string, argsEscaped bool, r *http.R
 
 // ListNotificationsParams is parameters of listNotifications operation.
 type ListNotificationsParams struct {
+	// Архив вместо входящих.
+	Archived OptBool `json:",omitempty,omitzero"`
 	// Только непрочитанные.
 	Unread OptBool   `json:",omitempty,omitzero"`
 	Cursor OptString `json:",omitempty,omitzero"`
@@ -5875,6 +5877,15 @@ type ListNotificationsParams struct {
 }
 
 func unpackListNotificationsParams(packed middleware.Parameters) (params ListNotificationsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "archived",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Archived = v.(OptBool)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "unread",
@@ -5907,6 +5918,52 @@ func unpackListNotificationsParams(packed middleware.Parameters) (params ListNot
 
 func decodeListNotificationsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListNotificationsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
+	// Set default value for query: archived.
+	{
+		val := bool(false)
+		params.Archived.SetTo(val)
+	}
+	// Decode query: archived.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "archived",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotArchivedVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotArchivedVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Archived.SetTo(paramsDotArchivedVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "archived",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Set default value for query: unread.
 	{
 		val := bool(false)

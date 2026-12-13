@@ -201,7 +201,7 @@ export function IndexPanel({
                 Чувствительность: вес каждой составляющей ±20 %, корреляция Спирмена с исходными рангами
               </h3>
               <div className={s.tableScroll}>
-                <table className={t.table} aria-label="Чувствительность к весам">
+                <table className={t.table} data-cards="" aria-label="Чувствительность к весам">
                   <thead>
                     <tr>
                       <th>Составляющая</th>
@@ -214,9 +214,15 @@ export function IndexPanel({
                     {res.data.sensitivity.map((x) => (
                       <tr key={x.ref}>
                         <td>{title(x.ref)}</td>
-                        <td className={`${t.right} num`}>{num(x.rhoMinus, 3)}</td>
-                        <td className={`${t.right} num`}>{num(x.rhoPlus, 3)}</td>
-                        <td className={`${t.right} num`}>{num(x.maxShift)}</td>
+                        <td data-label="ρ при −20 %" className={`${t.right} num`}>
+                          {num(x.rhoMinus, 3)}
+                        </td>
+                        <td data-label="ρ при +20 %" className={`${t.right} num`}>
+                          {num(x.rhoPlus, 3)}
+                        </td>
+                        <td data-label="Макс. сдвиг места" className={`${t.right} num`}>
+                          {num(x.maxShift)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

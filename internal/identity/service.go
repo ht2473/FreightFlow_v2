@@ -122,6 +122,7 @@ func (s *Service) CreateUser(ctx context.Context, actor *Principal, in CreateUse
 
 // LoginResult — итог проверки пароля.
 type LoginResult struct {
+	FirstLogin        bool
 	UserID            uuid.UUID
 	NeedsSecondFactor bool
 }
@@ -167,6 +168,16 @@ func (s *Service) Authenticate(ctx context.Context, email, password string, meta
 	if u.TotpEnabled {
 		return LoginResult{UserID: u.ID, NeedsSecondFactor: true}, nil
 	}
+	// Два одновременных входа не должны оба открывать знакомство.
+	if u.LastLoginAt == nil {
+		tag, err := s.pool.Exec(ctx, "UPDATE core.app_user SET last_login_at=now(), failed_logins=0, locked_until=NULL WHERE id=$1 AND last_login_at IS NULL", u.ID)
+		if err != nil {
+			return LoginResult{}, fmt.Errorf("first login: %w", err)
+		}
+		if tag.RowsAffected() == 1 {
+			return LoginResult{UserID: u.ID, FirstLogin: true}, s.auditLogin(ctx, u, "password", meta)
+		}
+	}
 	return LoginResult{UserID: u.ID}, s.recordSuccess(ctx, u, "password", meta)
 }
 
@@ -211,6 +222,9 @@ func (s *Service) recordSuccess(ctx context.Context, u sqlc.CoreAppUser, method 
 	if err := s.q.RecordLoginSuccess(ctx, u.ID); err != nil {
 		return fmt.Errorf("record login: %w", err)
 	}
+	return s.auditLogin(ctx, u, method, meta)
+}
+func (s *Service) auditLogin(ctx context.Context, u sqlc.CoreAppUser, method string, meta RequestMeta) error {
 	actor := &Principal{UserID: u.ID, Email: u.Email, Name: u.Name}
 	return s.audit(ctx, s.q, actor, AuditEntry{
 		Action: "auth.login", EntityType: "user", EntityID: u.ID.String(),

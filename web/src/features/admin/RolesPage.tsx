@@ -1,8 +1,9 @@
 import { Check } from "lucide-react";
+import { useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api } from "@/shared/api/client";
 import { plural } from "@/shared/format";
-import { cellClass, PageHeader, Section, Skeleton, tableClass } from "@/shared/ui";
+import { cellClass, Modal, PageHeader, Section, Skeleton, tableClass } from "@/shared/ui";
 import s from "./admin.module.css";
 
 export function RolesPage() {
@@ -15,21 +16,75 @@ export function RolesPage() {
 
 /** Матрица «право × роль» встроенных ролей. */
 function RoleMatrix() {
+  const [selected, setSelected] = useState("");
+  const [needle, setNeedle] = useState("");
   const roles = $api.useQuery("get", "/admin/roles");
   const perms = $api.useQuery("get", "/permissions", {}, { staleTime: Number.POSITIVE_INFINITY });
 
+  const role = roles.data?.find((r) => r.code === selected);
+  const rights = (perms.data ?? []).filter(
+    (p) =>
+      role?.permissions.includes(p.code) &&
+      [p.title, p.code].join(" ").toLowerCase().includes(needle.trim().toLowerCase()),
+  );
   return (
     <>
-      <PageHeader title="Роли и права" subtitle="Встроенные роли и состав их прав" />
+      <PageHeader
+        title="Роли и права"
+        subtitle="Нажмите на число прав, чтобы посмотреть их список. Роли назначаются в разделе «Пользователи»."
+      />
       <div className={s.roleCards}>
         {(roles.data ?? []).map((r) => (
           <div key={r.code} className={`card ${s.roleCard}`}>
             <div className={s.strong}>{r.name}</div>
             <div className={s.muted}>{r.description}</div>
-            <div className={s.roleCount}>{plural(r.permissions.length, "право", "права", "прав")}</div>
+            <button
+              type="button"
+              className={s.roleCount}
+              aria-label={`Права роли «${r.name}»`}
+              onClick={() => {
+                setNeedle("");
+                setSelected(r.code);
+              }}
+            >
+              {plural(r.permissions.length, "право", "права", "прав")} →
+            </button>
           </div>
         ))}
       </div>
+      <Modal
+        title={role?.name ?? "Права роли"}
+        isOpen={!!role}
+        onOpenChange={(o) => {
+          if (!o) setSelected("");
+        }}
+      >
+        <p>{role?.description}</p>
+        <input
+          className={`input ${s.rightSearch}`}
+          type="search"
+          aria-label="Поиск прав"
+          placeholder="Название или код права"
+          value={needle}
+          onChange={(e) => setNeedle(e.target.value)}
+        />
+        {perms.isPending ? (
+          "Загрузка…"
+        ) : perms.isError ? (
+          "Не удалось загрузить список прав"
+        ) : rights.length === 0 ? (
+          "Совпадений нет"
+        ) : (
+          <ul className={s.rights}>
+            {rights.map((p) => (
+              <li key={p.code}>
+                {p.title}
+                <code>{p.code}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
       <Section flush>
         {roles.isPending || perms.isPending ? (
           <div className={s.pad}>

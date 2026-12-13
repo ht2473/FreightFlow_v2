@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"freightflow/internal/identity/sqlc"
 	"freightflow/internal/platform/ids"
@@ -112,7 +113,13 @@ func truncate(s string, n int) string {
 }
 
 // AuditOverview — сводка за сутки и текущее состояние очередей без содержимого заданий.
+type AuditJob struct {
+	Kind, State string
+	Count       int64
+	Oldest      time.Time
+}
 type AuditOverview struct {
+	Jobs                                     []AuditJob
 	Events, Failures, Active, Waiting, Retry int64
 }
 
@@ -125,5 +132,14 @@ func (s *Service) AuditOverview(ctx context.Context) (AuditOverview, error) {
     count(*) FILTER (WHERE state='available'),
     count(*) FILTER (WHERE state='retryable')
     FROM queue.river_job WHERE state IN ('running','available','retryable')`).Scan(&v.Events, &v.Failures, &v.Active, &v.Waiting, &v.Retry)
+	if err != nil {
+		return v, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT kind,state::text,count(*),min(CASE WHEN state='running' THEN coalesce(attempted_at,created_at) ELSE created_at END)
+ FROM queue.river_job WHERE state IN ('running','available','retryable') GROUP BY kind,state ORDER BY 4 LIMIT 100`)
+	if err != nil {
+		return v, err
+	}
+	v.Jobs, err = pgx.CollectRows(rows, pgx.RowToStructByPos[AuditJob])
 	return v, err
 }

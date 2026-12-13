@@ -146,3 +146,39 @@
     overflow-wrap: anywhere;
   }
 }
+
+.zoneHead,
+.rule {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.rule {
+  align-content: start;
+  gap: 7px;
+}
+.ruleHead {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rules {
+  gap: 12px;
+}
+@media (min-width: 1101px) {
+  @supports (grid-template-rows: subgrid) {
+    .zones {
+      row-gap: 12px;
+    }
+    .zone,
+    .rules {
+      display: grid;
+      grid-template-rows: subgrid;
+      row-gap: 12px;
+    }
+    .zone {
+      grid-row: span var(--rows);
+    }
+    .rules {
+      grid-row: 2 / -1;
+    }
+  }
+}

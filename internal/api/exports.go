@@ -95,6 +95,10 @@ func (s *Server) GetExportFile(ctx context.Context, params gen.GetExportFilePara
 	}
 	// Файл закрывается, когда ответ отправлен (или клиент ушёл).
 	context.AfterFunc(ctx, func() { _ = f.Close() })
+	p := principal(ctx)
+	if err := s.identity.Audit(ctx, &p, identity.AuditEntry{Action: "export.download", EntityType: "export", EntityID: params.ExportId.String()}, meta(ctx)); err != nil {
+		return nil, err
+	}
 	return &gen.GetExportFileOKHeaders{
 		ContentDisposition: gen.NewOptString(fmt.Sprintf("attachment; filename=%q", name)),
 		Response:           gen.GetExportFileOK{Data: f},

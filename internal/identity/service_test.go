@@ -54,6 +54,13 @@ func TestCreateUserAndAuthenticate(t *testing.T) {
 	if err != nil || res.NeedsSecondFactor || res.UserID != u.ID {
 		t.Fatalf("authenticate: %+v %v", res, err)
 	}
+	if !res.FirstLogin {
+		t.Fatal("missing first login")
+	}
+	again, err := s.Authenticate(ctx, u.Email, "надёжный пароль 2026", RequestMeta{})
+	if err != nil || again.FirstLogin {
+		t.Fatalf("repeat login: %+v %v", again, err)
+	}
 	p, err := s.Principal(ctx, u.ID)
 	if err != nil {
 		t.Fatal(err)

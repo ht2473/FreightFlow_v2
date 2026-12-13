@@ -324,3 +324,19 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.zoom {
+  padding: 0;
+  right: 12px;
+  top: 12px;
+  align-items: center;
+}
+.zoom > button + button {
+  box-shadow: 0 -1px var(--line);
+}
+@media (max-width: 900px) {
+  .zoom {
+    right: 10px;
+    top: 10px;
+  }
+}

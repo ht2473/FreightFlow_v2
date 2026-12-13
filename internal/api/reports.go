@@ -114,7 +114,11 @@ func (s *Server) GetReport(ctx context.Context, params gen.GetReportParams) (*ge
 }
 
 func (s *Server) DeleteReport(ctx context.Context, params gen.DeleteReportParams) error {
-	return s.reports.DeleteReport(ctx, principal(ctx).UserID, params.ReportId)
+	p := principal(ctx)
+	if err := s.reports.DeleteReport(ctx, p.UserID, params.ReportId); err != nil {
+		return err
+	}
+	return s.identity.Audit(ctx, &p, identity.AuditEntry{Action: "report.deleted", EntityType: "report", EntityID: params.ReportId.String()}, meta(ctx))
 }
 
 func (s *Server) GetReportFile(ctx context.Context, params gen.GetReportFileParams) (*gen.GetReportFileOKHeaders, error) {
@@ -123,6 +127,10 @@ func (s *Server) GetReportFile(ctx context.Context, params gen.GetReportFilePara
 		return nil, err
 	}
 	context.AfterFunc(ctx, func() { _ = f.Close() })
+	p := principal(ctx)
+	if err := s.identity.Audit(ctx, &p, identity.AuditEntry{Action: "report.download", EntityType: "report", EntityID: params.ReportId.String()}, meta(ctx)); err != nil {
+		return nil, err
+	}
 	return &gen.GetReportFileOKHeaders{
 		ContentDisposition: gen.NewOptString(fmt.Sprintf("attachment; filename=%q", name)),
 		Response:           gen.GetReportFileOK{Data: f},

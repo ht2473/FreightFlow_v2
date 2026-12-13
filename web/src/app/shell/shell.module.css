@@ -448,3 +448,152 @@
     overflow-wrap: anywhere;
   }
 }
+
+.content,
+.contentFull {
+  position: relative;
+  overscroll-behavior: contain;
+}
+.userPopover {
+  width: min(268px, calc(100vw - 24px));
+  max-height: calc(100dvh - 76px);
+  overscroll-behavior: contain;
+}
+.userPopover [role="menuitem"] {
+  white-space: normal;
+  line-height: 1.35;
+  min-height: 40px;
+}
+.userPopover svg {
+  flex: none;
+}
+@media (max-width: 900px) {
+  .userPopover [role="menuitem"] {
+    min-height: 44px;
+  }
+}
+
+.guide {
+  display: grid;
+  gap: 8px;
+  line-height: 1.55;
+  max-height: 48dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.guide button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--n2);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  cursor: pointer;
+  color: var(--tx);
+  font: inherit;
+}
+.guide button:is(:hover, :focus-visible) {
+  border-color: var(--acc);
+}
+.guide button span,
+.guide a {
+  color: var(--acc-tx);
+}
+.guide > span {
+  font-size: 13px;
+  color: var(--tx2);
+}
+.guide a {
+  padding-block: 10px;
+}
+
+.notificationPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overscroll-behavior: contain;
+}
+.notificationPanel > * {
+  flex: none;
+}
+.notificationPanel > .notificationList {
+  flex: 1 1 auto;
+  min-height: min(160px, 35dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.notificationList li + li {
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.notificationList li {
+  overflow-wrap: anywhere;
+}
+.bellTabs {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  padding: 3px;
+  background: var(--n2);
+  border-radius: var(--r2);
+}
+.bellTabs button {
+  flex: auto;
+  padding: 6px 5px;
+  min-height: 36px;
+  font-size: 13px;
+  border: 0;
+  border-radius: var(--r1);
+  color: var(--tx);
+  background: transparent;
+  cursor: pointer;
+}
+.bellTabs button[aria-pressed="true"] {
+  background: var(--panel);
+  box-shadow: var(--sh1);
+  color: var(--acc-tx);
+  font-weight: 600;
+}
+.inboxButtons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 0 6px;
+}
+.inboxButtons button {
+  white-space: normal;
+  height: auto;
+  padding: 6px 8px;
+}
+.confirmInbox {
+  padding: 8px;
+  display: grid;
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .bellTabs button,
+  .inboxButtons button {
+    min-height: 44px;
+  }
+}
+
+.app[data-density="relaxed"] main table tbody tr td {
+  padding-block: 16px;
+}
+.app[data-reduce-motion="true"] *,
+.app[data-reduce-motion="true"] *::before,
+.app[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

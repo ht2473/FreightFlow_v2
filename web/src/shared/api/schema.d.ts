@@ -1688,7 +1688,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Отметить прочитанными */
+        /** Изменить состояние уведомлений */
         post: operations["markNotificationsRead"];
         delete?: never;
         options?: never;
@@ -2152,6 +2152,14 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        AuditJob: {
+            kind: string;
+            state: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: date-time */
+            oldest: string;
+        };
         AuditPage: {
             /** Format: int64 */
             events24h: number;
@@ -2163,6 +2171,7 @@ export interface components {
             waitingJobs: number;
             /** Format: int64 */
             retryJobs: number;
+            jobs?: components["schemas"]["AuditJob"][];
             items: components["schemas"]["AuditRecord"][];
             /** Format: uuid */
             nextCursor?: string;
@@ -3766,8 +3775,10 @@ export interface components {
         };
         NotificationsRead: {
             ids?: string[];
-            /** @description Все непрочитанные */
+            /** @description Все входящие */
             all?: boolean;
+            /** @description read (по умолчанию), unread, archive, archiveRead или restore */
+            operation?: string;
         };
         NotificationSettings: {
             /**
@@ -6660,6 +6671,8 @@ export interface operations {
     listNotifications: {
         parameters: {
             query?: {
+                /** @description Архив вместо входящих */
+                archived?: boolean;
                 /** @description Только непрочитанные */
                 unread?: boolean;
                 cursor?: string;

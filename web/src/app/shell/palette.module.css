@@ -142,3 +142,18 @@
     height: 46px;
   }
 }
+
+.item {
+  min-height: 38px;
+  height: auto;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .item {
+    min-height: 46px;
+  }
+  .itemNote {
+    max-width: 38%;
+  }
+}

@@ -30,6 +30,7 @@ export function AuditPage() {
 }
 
 const groups: Record<string, string> = {
+  notification: "Уведомления",
   auth: "Вход и безопасность",
   user: "Пользователи",
   token: "Токены API",
@@ -57,7 +58,7 @@ const time = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", dateS
 const stamp = (at: string) => time.format(new Date(at));
 const actor = (r: AuditRecord) =>
   r.actorLabel || String(r.details.email || (r.action.startsWith("auth.") ? "Без авторизации" : "Система"));
-const empty = { group: "all", action: "all", query: "", since: "", until: "", failures: false };
+const empty = { actorId: "", group: "all", action: "all", query: "", since: "", until: "", failures: false };
 function day(value: string, next = false) {
   if (!value) return undefined;
   return new Date(Date.parse(`${value}T00:00:00+03:00`) + (next ? 86400000 : 0)).toISOString();
@@ -68,7 +69,10 @@ function csvCell(value: string) {
 }
 
 function AuditLog() {
-  const [filters, setFilters] = useState(empty);
+  const [filters, setFilters] = useState(() => {
+    const id = new URLSearchParams(location.search).get("actorId") ?? "";
+    return { ...empty, actorId: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : "" };
+  });
   const [search, setSearch] = useState("");
   const [live, setLive] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -76,6 +80,7 @@ function AuditLog() {
   const invalid = !!(filters.since && filters.until && filters.since > filters.until);
   const update = (patch: Partial<typeof empty>) => setFilters((prev) => ({ ...prev, ...patch }));
   const query = {
+    actorId: filters.actorId || undefined,
     q: filters.query.trim() || undefined,
     action: filters.action === "all" ? undefined : filters.action,
     group: filters.group === "all" ? undefined : filters.group,
@@ -107,15 +112,29 @@ function AuditLog() {
       .filter((a) => filters.group === "all" || a.startsWith(`${filters.group}.`))
       .map((id) => ({ id, label: actionTitle(id) })),
   ];
-  async function download() {
+  async function download(json = false) {
     setSaving(true);
     try {
       let cursor: string | undefined;
+      const records: AuditRecord[] = [];
       const rows = [
-        ["Время (МСК)", "Инициатор", "Действие", "Код", "Тип", "Объект", "IP", "ID события", "Подробности"],
+        [
+          "Время (МСК)",
+          "Инициатор",
+          "Действие",
+          "Код",
+          "Тип",
+          "Объект",
+          "IP",
+          "ID события",
+          "ID инициатора",
+          "Браузер",
+          "Подробности",
+        ],
       ];
       do {
         const page = await read(cursor, undefined, 200);
+        if (json) records.push(...page.items);
         for (const r of page.items)
           rows.push([
             stamp(r.at),
@@ -126,6 +145,8 @@ function AuditLog() {
             r.entityId,
             r.ip ?? "",
             r.id,
+            r.actorId ?? "",
+            r.userAgent ?? "",
             JSON.stringify(r.details),
           ]);
         if (rows.length > 10001) {
@@ -135,13 +156,15 @@ function AuditLog() {
         cursor = page.nextCursor;
       } while (cursor);
       const url = URL.createObjectURL(
-        new Blob(["\ufeff", rows.map((row) => row.map(csvCell).join(";")).join("\r\n")], {
-          type: "text/csv;charset=utf-8",
-        }),
+        json
+          ? new Blob([JSON.stringify(records)], { type: "application/json" })
+          : new Blob(["\ufeff", rows.map((row) => row.map(csvCell).join(";")).join("\r\n")], {
+              type: "text/csv;charset=utf-8",
+            }),
       );
       const a = document.createElement("a");
       a.href = url;
-      a.download = `audit-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `audit-${new Date().toISOString().slice(0, 10)}.${json ? "json" : "csv"}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch {
@@ -165,6 +188,9 @@ function AuditLog() {
               <Download size={15} aria-hidden />
               {saving ? "Выгрузка…" : "Скачать CSV"}
             </Button>
+            <Button onPress={() => void download(true)} isDisabled={saving || !items.length || invalid}>
+              Скачать JSON
+            </Button>
           </>
         }
       />
@@ -184,6 +210,57 @@ function AuditLog() {
           </div>
         ))}
       </section>
+      <details className={`card ${s.queue}`}>
+        <summary>Фоновые задачи · текущее состояние</summary>
+        {!summary ? (
+          "Сводка недоступна"
+        ) : !summary.jobs?.length ? (
+          "Нет активных или ожидающих задач"
+        ) : (
+          <ul>
+            {summary.jobs.map((j) => (
+              <li key={j.kind + j.state}>
+                <b>{j.kind}</b> ·{" "}
+                {(
+                  {
+                    running: "в работе",
+                    available: "в очереди",
+                    retryable: "ждут повтора",
+                    pending: "ожидают",
+                    scheduled: "по расписанию",
+                  } as Record<string, string>
+                )[j.state] ?? j.state}{" "}
+                · {j.count} шт. · первая с {stamp(j.oldest)} МСК
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+      <div className={s.quick}>
+        {[1, 7, 30].map((days) => (
+          <Button
+            key={days}
+            size="sm"
+            onPress={() => {
+              const msk = Date.now() + 10800000;
+              update({
+                since: new Date(msk - (days - 1) * 86400000).toISOString().slice(0, 10),
+                until: new Date(msk).toISOString().slice(0, 10),
+              });
+            }}
+          >
+            {days === 1 ? "Сегодня" : days + " дней"}
+          </Button>
+        ))}
+        {filters.actorId && (
+          <Button size="sm" onPress={() => update({ actorId: "" })}>
+            Убрать фильтр по инициатору · {items[0]?.actorLabel || filters.actorId.slice(0, 8)}
+          </Button>
+        )}
+        {log.dataUpdatedAt > 0 && (
+          <span className={s.muted}>Обновлено {stamp(new Date(log.dataUpdatedAt).toISOString())}</span>
+        )}
+      </div>
       <Section flush>
         <div className={s.auditFilters}>
           <form
@@ -326,6 +403,29 @@ function AuditLog() {
         description={selected ? `${stamp(selected.at)} МСК` : undefined}
         actions={
           <>
+            {selected?.actorId && (
+              <Button
+                onPress={() => {
+                  setFilters({ ...empty, actorId: selected.actorId ?? "" });
+                  setSearch("");
+                  setSelected(null);
+                }}
+              >
+                Все действия инициатора
+              </Button>
+            )}
+            {selected?.ip && (
+              <Button
+                onPress={() => {
+                  const query = selected.ip ?? "";
+                  setFilters({ ...empty, query });
+                  setSearch(query);
+                  setSelected(null);
+                }}
+              >
+                Поиск по IP
+              </Button>
+            )}
             {selected?.entityId && (
               <Button
                 onPress={() => {

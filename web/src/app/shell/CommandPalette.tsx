@@ -23,6 +23,7 @@ import s from "./palette.module.css";
 import { useOpenHit } from "./useOpenHit";
 
 interface Command {
+  keywords?: string;
   id: string;
   title: string;
   icon: NavItem["icon"];
@@ -52,9 +53,9 @@ export function CommandPalette({
   useEffect(() => {
     if (isOpen) {
       setText("");
-      setRecent(loadRecent());
+      setRecent(loadRecent(me.id));
     }
-  }, [isOpen]);
+  }, [isOpen, me.id]);
 
   const searching = q.length >= 2 && can(me, "map.view");
   const suggest = $api.useQuery(
@@ -67,25 +68,78 @@ export function CommandPalette({
     },
   );
   // Отложенный запрос отстаёт от поля: при пустом поле — недавнее, а не прежние подсказки.
-  const hits = searching && text.trim() !== "" ? (suggest.data ?? []) : [];
+  const hits = searching && q === text.trim() ? (suggest.data ?? []) : [];
 
+  const synonyms: Record<string, string> = {
+    "/dashboard": "сводка показатели виджеты",
+    "/map": "слои измерить расстояние полигон карта москвы",
+    "/facilities": "реестр склад терминал объекты логистики",
+    "/network": "маршруты грузовик изохроны время пути",
+    "/regulation": "пропуск въезд ограничения правила мкад ттк",
+    "/scenarios": "сравнить перекрытия что если",
+    "/data": "загрузки свежесть обновление",
+    "/admin/users": "учетные записи приглашение сотрудники",
+    "/admin/audit": "логи история ошибки очередь события",
+    "/site-selection": "поиск площадки критерии веса",
+  };
   const commands: Command[] = [
     ...navGroups.flatMap((g) =>
       g.items
         .filter((it) => can(me, it.permission))
-        .map((it) => ({ id: `nav:${it.to}`, title: it.title, icon: it.icon })),
+        .map((it) => ({ id: `nav:${it.to}`, title: it.title, keywords: synonyms[it.to] ?? "", icon: it.icon })),
     ),
-    { id: "nav:/profile", title: "Профиль", icon: User },
+    { id: "nav:/profile", title: "Профиль", keywords: "аккаунт личные данные имя", icon: User },
+    {
+      id: "deep:/profile#appearance",
+      title: "Оформление и настройки",
+      keywords: "тема темная светлая история поиска анимации",
+      icon: User,
+    },
+    {
+      id: "deep:/profile#security",
+      title: "Пароль и двухфакторная защита",
+      keywords: "безопасность сменить пароль 2fa",
+      icon: User,
+    },
+    { id: "deep:/profile#notifications", title: "Настройки уведомлений", keywords: "вебхуки доставка", icon: User },
+    ...(can(me, "tokens.own") ? [{ id: "deep:/profile#tokens", title: "Токены API", icon: User }] : []),
+    { id: "deep:/help/guide", title: "Справка", keywords: "помощь инструкция", icon: Search },
+    ...(can(me, "analytics.view")
+      ? [
+          {
+            id: "nav:/analytics/methods",
+            title: "Методики показателей",
+            keywords: "формулы расчет индексов",
+            icon: Search,
+          },
+          { id: "deep:/analytics?tab=indexes", title: "Индексы и веса", icon: Search },
+          { id: "deep:/analytics?tab=series", title: "Ряды и прогнозы", keywords: "графики динамика", icon: Search },
+          { id: "deep:/analytics?tab=spatial", title: "Пространственный анализ", icon: Search },
+        ]
+      : []),
   ];
   const needle = normalize(text.trim());
-  const matched = needle ? commands.filter((c) => normalize(c.title).includes(needle)).slice(0, 5) : commands;
+  const matched = needle
+    ? commands
+        .filter((c) =>
+          needle.split(/\s+/).every((word) => normalize(c.title + " " + (c.keywords ?? "")).includes(word)),
+        )
+        .sort((a, b) => Number(normalize(b.title).startsWith(needle)) - Number(normalize(a.title).startsWith(needle)))
+    : commands;
 
   const close = () => onOpenChange(false);
   const onAction = (key: string) => {
     close();
     if (key === "all") {
-      pushRecent({ q: text.trim() });
+      pushRecent(me.id, { q: text.trim() });
       void navigate({ to: "/search", search: { q: text.trim() } });
+      return;
+    }
+    if (key.startsWith("deep:")) {
+      const path = key.slice(5);
+      if (path.startsWith("/profile#") && location.pathname === "/profile") {
+        requestAnimationFrame(() => document.getElementById(path.slice(9))?.scrollIntoView());
+      } else window.location.assign(path);
       return;
     }
     if (key.startsWith("nav:")) {
@@ -98,7 +152,7 @@ export function CommandPalette({
     }
     const hit = [...hits, ...recent.flatMap((r) => (r.hit ? [r.hit] : []))].find((h) => hitKey(h) === key);
     if (hit) {
-      pushRecent({ hit });
+      pushRecent(me.id, { hit });
       void openHit(hit);
     }
   };
@@ -171,9 +225,11 @@ export function CommandPalette({
                   </MenuSection>
                 );
               })}
-              {searching && text.trim() !== "" && (
+              {searching && q === text.trim() && (
                 <MenuSection className={s.section}>
-                  <Header className={s.header}>Поиск</Header>
+                  <Header className={s.header}>
+                    {suggest.isError ? "Подсказки недоступны. Откройте полный поиск" : "Поиск"}
+                  </Header>
                   <MenuItem id="all" textValue={`Все результаты по «${text.trim()}»`} className={s.item}>
                     <ArrowRight size={16} strokeWidth={1.7} aria-hidden />
                     Все результаты по «{text.trim()}»

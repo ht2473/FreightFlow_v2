@@ -16835,6 +16835,10 @@ func (s *Server) handleListNotificationsRequest(args [0]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "archived",
+					In:   "query",
+				}: params.Archived,
+				{
 					Name: "unread",
 					In:   "query",
 				}: params.Unread,
@@ -20455,7 +20459,7 @@ func (s *Server) handleListWebhooksRequest(args [0]string, argsEscaped bool, w h
 
 // handleMarkNotificationsReadRequest handles markNotificationsRead operation.
 //
-// Отметить прочитанными.
+// Изменить состояние уведомлений.
 //
 // POST /me/notifications/read
 func (s *Server) handleMarkNotificationsReadRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -20617,7 +20621,7 @@ func (s *Server) handleMarkNotificationsReadRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    MarkNotificationsReadOperation,
-			OperationSummary: "Отметить прочитанными",
+			OperationSummary: "Изменить состояние уведомлений",
 			OperationID:      "markNotificationsRead",
 			Body:             request,
 			RawBody:          rawBody,

@@ -331,6 +331,34 @@ func TestAlertReachesAllChannels(t *testing.T) {
 		t.Fatalf("test webhook: %+v (%v)", d, err)
 	}
 
+	id := page.Items[0].ID
+	change := func(who uuid.UUID, op string) {
+		t.Helper()
+		if err := e.svc.ChangeInbox(ctx, who, []uuid.UUID{id}, false, op); err != nil {
+			t.Fatal(err)
+		}
+	}
+	change(e.op, "archive")
+	archive := func() int {
+		t.Helper()
+		a, err := e.svc.Inbox(ctx, e.owner, false, true, 100, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(a.Items)
+	}
+	if archive() != 0 {
+		t.Fatal("cross-account archive")
+	}
+	change(e.owner, "archive")
+	if archive() != 1 {
+		t.Fatal("missing archive")
+	}
+	change(e.owner, "restore")
+	change(e.owner, "unread")
+	if archive() != 0 {
+		t.Fatal("restore failed")
+	}
 	// Прочитать все.
 	if err := e.svc.MarkRead(ctx, e.owner, nil, true); err != nil {
 		t.Fatal(err)

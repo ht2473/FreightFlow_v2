@@ -33,6 +33,13 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, l
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
+	return s.Inbox(ctx, userID, unreadOnly, false, limit, after)
+}
+
+func (s *Service) Inbox(ctx context.Context, userID uuid.UUID, unreadOnly, archived bool, limit int, after string) (*Page, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
 	var cur *cursor
 	if after != "" {
 		b, err := base64.RawURLEncoding.DecodeString(after)
@@ -44,15 +51,15 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, l
 			return nil, invalid("неверный курсор")
 		}
 	}
-	args := []any{userID, unreadOnly, limit + 1}
+	args := []any{userID, unreadOnly, limit + 1, archived}
 	where := ""
 	if cur != nil {
 		args = append(args, cur.At, cur.ID)
-		where = ` AND (created_at, id) < ($4, $5)`
+		where = ` AND (created_at, id) < ($5, $6)`
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, kind, severity, title, body, link, alert_id, read_at, created_at FROM notify.notification
-		WHERE user_id = $1 AND (NOT $2 OR read_at IS NULL)`+where+`
+		WHERE user_id = $1 AND (archived_at IS NOT NULL) = $4 AND (NOT $2 OR read_at IS NULL)`+where+`
 		ORDER BY created_at DESC, id DESC LIMIT $3`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list notifications: %w", err)
@@ -68,7 +75,7 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, l
 		b, _ := json.Marshal(cursor{At: last.CreatedAt, ID: last.ID})
 		page.Next = base64.RawURLEncoding.EncodeToString(b)
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM notify.notification WHERE user_id = $1 AND read_at IS NULL`,
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM notify.notification WHERE user_id = $1 AND archived_at IS NULL AND read_at IS NULL`,
 		userID).Scan(&page.Unread); err != nil {
 		return nil, err
 	}
@@ -77,13 +84,35 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, l
 
 // MarkRead отмечает прочитанными уведомления ids или все (ids пустой и all).
 func (s *Service) MarkRead(ctx context.Context, userID uuid.UUID, ids []uuid.UUID, all bool) error {
-	if !all && len(ids) == 0 {
-		return invalid("не указано, какие уведомления отметить")
+	return s.ChangeInbox(ctx, userID, ids, all, "read")
+}
+
+// Архив не удаляет связанные записи доставки и не затрагивает других получателей.
+func (s *Service) ChangeInbox(ctx context.Context, userID uuid.UUID, ids []uuid.UUID, all bool, op string) error {
+	if all == (len(ids) > 0) {
+		return invalid("укажите либо список уведомлений, либо все входящие")
 	}
-	_, err := s.pool.Exec(ctx, `UPDATE notify.notification SET read_at = now()
-		WHERE user_id = $1 AND read_at IS NULL AND ($2 OR id = ANY($3))`, userID, all, ids)
+	if all && op != "read" && op != "archive" && op != "archiveRead" {
+		return invalid("выберите конкретные уведомления")
+	}
+	var update string
+	switch op {
+	case "read":
+		update = "SET read_at=now() WHERE archived_at IS NULL AND read_at IS NULL"
+	case "unread":
+		update = "SET read_at=NULL WHERE archived_at IS NULL AND read_at IS NOT NULL"
+	case "archive":
+		update = "SET archived_at=now(), read_at=coalesce(read_at,now()) WHERE archived_at IS NULL"
+	case "archiveRead":
+		update = "SET archived_at=now() WHERE archived_at IS NULL AND read_at IS NOT NULL"
+	case "restore":
+		update = "SET archived_at=NULL WHERE archived_at IS NOT NULL"
+	default:
+		return invalid("неизвестное действие")
+	}
+	_, err := s.pool.Exec(ctx, "UPDATE notify.notification "+update+" AND user_id=$1 AND ($2 OR id=ANY($3::uuid[]))", userID, all, ids)
 	if err != nil {
-		return fmt.Errorf("mark read: %w", err)
+		return fmt.Errorf("change inbox: %w", err)
 	}
 	return nil
 }

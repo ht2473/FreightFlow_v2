@@ -2165,6 +2165,54 @@ func (s *AreaSummary) SetTop(val []FacilityItem) {
 	s.Top = val
 }
 
+// Ref: #/components/schemas/AuditJob
+type AuditJob struct {
+	Kind   string    `json:"kind"`
+	State  string    `json:"state"`
+	Count  int64     `json:"count"`
+	Oldest time.Time `json:"oldest"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AuditJob) GetKind() string {
+	return s.Kind
+}
+
+// GetState returns the value of State.
+func (s *AuditJob) GetState() string {
+	return s.State
+}
+
+// GetCount returns the value of Count.
+func (s *AuditJob) GetCount() int64 {
+	return s.Count
+}
+
+// GetOldest returns the value of Oldest.
+func (s *AuditJob) GetOldest() time.Time {
+	return s.Oldest
+}
+
+// SetKind sets the value of Kind.
+func (s *AuditJob) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetState sets the value of State.
+func (s *AuditJob) SetState(val string) {
+	s.State = val
+}
+
+// SetCount sets the value of Count.
+func (s *AuditJob) SetCount(val int64) {
+	s.Count = val
+}
+
+// SetOldest sets the value of Oldest.
+func (s *AuditJob) SetOldest(val time.Time) {
+	s.Oldest = val
+}
+
 // Ref: #/components/schemas/AuditPage
 type AuditPage struct {
 	Events24h   int64         `json:"events24h"`
@@ -2172,6 +2220,7 @@ type AuditPage struct {
 	ActiveJobs  int64         `json:"activeJobs"`
 	WaitingJobs int64         `json:"waitingJobs"`
 	RetryJobs   int64         `json:"retryJobs"`
+	Jobs        []AuditJob    `json:"jobs"`
 	Items       []AuditRecord `json:"items"`
 	NextCursor  OptUUID       `json:"nextCursor"`
 }
@@ -2199,6 +2248,11 @@ func (s *AuditPage) GetWaitingJobs() int64 {
 // GetRetryJobs returns the value of RetryJobs.
 func (s *AuditPage) GetRetryJobs() int64 {
 	return s.RetryJobs
+}
+
+// GetJobs returns the value of Jobs.
+func (s *AuditPage) GetJobs() []AuditJob {
+	return s.Jobs
 }
 
 // GetItems returns the value of Items.
@@ -2234,6 +2288,11 @@ func (s *AuditPage) SetWaitingJobs(val int64) {
 // SetRetryJobs sets the value of RetryJobs.
 func (s *AuditPage) SetRetryJobs(val int64) {
 	s.RetryJobs = val
+}
+
+// SetJobs sets the value of Jobs.
+func (s *AuditPage) SetJobs(val []AuditJob) {
+	s.Jobs = val
 }
 
 // SetItems sets the value of Items.
@@ -10417,8 +10476,10 @@ func (s *NotificationSettingsEmailMode) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/NotificationsRead
 type NotificationsRead struct {
 	Ids []uuid.UUID `json:"ids"`
-	// Все непрочитанные.
+	// Все входящие.
 	All OptBool `json:"all"`
+	// Read (по умолчанию), unread, archive, archiveRead или restore.
+	Operation OptString `json:"operation"`
 }
 
 // GetIds returns the value of Ids.
@@ -10431,6 +10492,11 @@ func (s *NotificationsRead) GetAll() OptBool {
 	return s.All
 }
 
+// GetOperation returns the value of Operation.
+func (s *NotificationsRead) GetOperation() OptString {
+	return s.Operation
+}
+
 // SetIds sets the value of Ids.
 func (s *NotificationsRead) SetIds(val []uuid.UUID) {
 	s.Ids = val
@@ -10439,6 +10505,11 @@ func (s *NotificationsRead) SetIds(val []uuid.UUID) {
 // SetAll sets the value of All.
 func (s *NotificationsRead) SetAll(val OptBool) {
 	s.All = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *NotificationsRead) SetOperation(val OptString) {
+	s.Operation = val
 }
 
 // Ref: #/components/schemas/OfficialPage

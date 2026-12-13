@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import type { StyleSpecification } from "maplibre-gl";
-import { basemapStyle, type MapTheme } from "./basemap";
+import { basemapStyle, fetchBasemap, type MapTheme } from "./basemap";
 import { type buildDataLayers, color, type MapLayer, type Palette } from "./dataLayers";
 
 /** Подложка установлена: TileJSON отвечает 200. */
 export function useBasemapAvailable() {
   return useQuery({
     queryKey: ["map", "basemap"],
-    queryFn: async () => (await fetch("/map/basemap.json", { credentials: "same-origin" })).ok,
+    queryFn: fetchBasemap,
     staleTime: 60_000,
   });
 }

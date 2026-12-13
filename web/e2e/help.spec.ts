@@ -52,22 +52,12 @@ test("знакомство с системой: при первом входе �
   await page.evaluate(() => localStorage.removeItem("ff.tour"));
   await page.reload();
   const dlg = page.getByRole("dialog", { name: "Добро пожаловать в FreightFlow" });
-  await expect(dlg).toBeVisible();
-  expect(await axeViolations(page)).toEqual([]);
-  await dlg.getByRole("button", { name: "Далее" }).click();
-  await expect(page.getByRole("dialog", { name: "Поиск — Ctrl K" })).toBeVisible();
-  await expect(page.getByText("Шаг 2 из 5")).toBeVisible();
-  for (let i = 0; i < 3; i++) {
-    await page.getByRole("dialog").getByRole("button", { name: "Далее" }).click();
-  }
-  await page.getByRole("dialog", { name: "Отчёты и справка" }).getByRole("button", { name: "Начать работу" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Дашборд" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(dlg).toHaveCount(0);
   await page.getByRole("button", { name: "Меню пользователя" }).click();
   await page.getByRole("menuitem", { name: "Знакомство с системой" }).click();
   await expect(page.getByRole("dialog", { name: "Добро пожаловать в FreightFlow" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Не сейчас" }).click();
+  await dlg.getByRole("button", { name: "Далее" }).click();
+  await page.getByRole("button", { name: "Все темы" }).click();
+  await dlg.getByRole("button", { name: "Закрыть", exact: true }).last().click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

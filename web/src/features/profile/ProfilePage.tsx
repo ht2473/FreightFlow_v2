@@ -1,35 +1,78 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, ShieldOff } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { $api } from "@/shared/api/client";
 import { can, type Me, useMe } from "@/shared/auth";
 import { roleTitle } from "@/shared/names";
+import { clearRecent } from "@/shared/search";
 import type { Theme } from "@/shared/theme";
 import { useThemePreference } from "@/shared/themePreference";
-import { Badge, Button, Modal, PageHeader, Section, Select } from "@/shared/ui";
+import { Badge, Button, Checkbox, Modal, PageHeader, Section, Select } from "@/shared/ui";
 import { applyServerErrors, FormTextField } from "@/shared/ui/form";
 import { toast } from "@/shared/ui/toast";
+import { useWorkspace } from "@/shared/workspace";
 import { NotificationsSection } from "./NotificationsSection";
 import s from "./profile.module.css";
 import { TokensSection } from "./TokensSection";
 
 export function ProfilePage() {
   const me = useMe();
+  useEffect(() => {
+    if (me.data && location.hash) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }
+  }, [me.data]);
   if (!me.data) {
     return null;
   }
   return (
     <div className={s.page}>
       <PageHeader title="Профиль" subtitle={me.data.email} />
-      <ProfileSection me={me.data} />
-      <AppearanceSection />
-      <PasswordSection />
-      <TwoFactorSection me={me.data} />
-      <NotificationsSection me={me.data} />
-      {can(me.data, "tokens.own") && <TokensSection me={me.data} />}
+      <nav className={s.jump} aria-label="Разделы профиля">
+        {[
+          ["personal", "Личные данные"],
+          ["appearance", "Оформление"],
+          ["security", "Пароль и 2FA"],
+          ["notifications", "Уведомления"],
+          ...(can(me.data, "tokens.own") ? [["tokens", "Токены API"]] : []),
+        ].map(([id, title]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => {
+              const el = document.getElementById(id ?? "");
+              el?.focus({ preventScroll: true });
+              el?.scrollIntoView();
+            }}
+          >
+            {title}
+          </button>
+        ))}
+      </nav>
+      <div className={s.parts}>
+        <div id="personal" tabIndex={-1}>
+          <ProfileSection me={me.data} />
+        </div>
+        <div id="appearance" tabIndex={-1}>
+          <AppearanceSection />
+          <DeviceOptions id={me.data.id} />
+        </div>
+        <div id="security" tabIndex={-1}>
+          <PasswordSection />
+          <TwoFactorSection me={me.data} />
+        </div>
+        <div id="notifications" tabIndex={-1}>
+          <NotificationsSection me={me.data} />
+        </div>
+        {can(me.data, "tokens.own") && (
+          <div id="tokens" tabIndex={-1}>
+            <TokensSection me={me.data} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -237,5 +280,47 @@ function DisableTwoFactor({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
         </div>
       </form>
     </Modal>
+  );
+}
+
+function DeviceOptions({ id }: { id: string }) {
+  const { prefs, change, reset } = useWorkspace(id);
+  return (
+    <Section
+      title="Рабочее пространство"
+      description="Для вашей учётной записи в этом браузере. Изменения применяются сразу."
+    >
+      <div className={s.prefs}>
+        <Select
+          label="Интервалы в таблицах"
+          options={[
+            { id: "standard", label: "Обычные" },
+            { id: "relaxed", label: "Увеличенные" },
+          ]}
+          value={prefs.density}
+          onChange={(density) => change({ density })}
+        />
+        <Checkbox isSelected={prefs.fold} onChange={(fold) => change({ fold })}>
+          Сворачивать меню на ПК при входе
+        </Checkbox>
+        <Checkbox isSelected={prefs.motion} onChange={(motion) => change({ motion })}>
+          Сократить анимации интерфейса
+        </Checkbox>
+        <Checkbox isSelected={prefs.history} onChange={(history) => change({ history })}>
+          Запоминать недавние запросы
+        </Checkbox>
+        <div className={s.jump}>
+          <Button
+            onPress={() => {
+              if (clearRecent(id)) toast.success("История поиска очищена");
+              else toast.error("Не удалось очистить историю");
+            }}
+          >
+            Очистить историю поиска
+          </Button>
+          <Button onPress={reset}>Сбросить настройки устройства</Button>
+        </div>
+      </div>
+    </Section>
   );
 }

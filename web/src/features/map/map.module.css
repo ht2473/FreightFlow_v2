@@ -711,3 +711,85 @@
     padding: 4px 4px 4px 12px;
   }
 }
+
+.tools,
+.exportTool,
+.zoom {
+  align-items: center;
+  padding: 0;
+  gap: 0;
+}
+.zoom > button + button,
+.tools > button + button {
+  box-shadow: 0 -1px var(--line);
+}
+@media (min-width: 901px) {
+  .zoom {
+    right: 12px;
+    top: 12px;
+  }
+  .tools {
+    top: 94px;
+  }
+  .exportTool {
+    top: 176px;
+  }
+}
+@media (max-width: 900px) and (max-height: 390px) {
+  .zoom > button + button,
+  .tools > button + button {
+    box-shadow: -1px 0 var(--line);
+  }
+}
+
+.exportTool {
+  display: flex;
+  flex-direction: column;
+}
+.exportTool > button + button {
+  box-shadow: 0 -1px var(--line);
+}
+.progress {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: var(--r2);
+  background: var(--panel);
+  box-shadow: var(--sh2);
+  padding: 8px 14px;
+  font-size: 13px;
+  text-align: center;
+  animation: showProgress 0.2s 0.35s backwards;
+}
+@keyframes showProgress {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 900px) and (max-height: 430px) {
+  .exportTool,
+  .tools,
+  .zoom {
+    flex-direction: row;
+  }
+  .tools {
+    top: 62px;
+  }
+  .exportTool {
+    top: 114px;
+  }
+  .exportTool > button + button,
+  .zoom > button + button,
+  .tools > button + button {
+    box-shadow: -1px 0 var(--line);
+  }
+  .workDate {
+    right: 112px;
+  }
+}

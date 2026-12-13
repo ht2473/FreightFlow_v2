@@ -320,7 +320,7 @@ function SiteSelection() {
 
         <section className={s.block}>
           <h2>Исключающие зоны</h2>
-          <div className={s.checks}>
+          <div className={site.exclusions}>
             {(catalog.data?.exclusions ?? []).map((e) => (
               <Checkbox
                 key={e.code}
@@ -343,7 +343,7 @@ function SiteSelection() {
           </div>
           <div className={site.numbers}>
             <NumberField
-              label="Ячейка исключается от"
+              label="Порог исключения ячейки"
               unit="%"
               value={share}
               onChange={(v) => setShare(v ?? 50)}
@@ -352,7 +352,7 @@ function SiteSelection() {
               step={5}
             />
             <NumberField
-              label="Кандидаты не ближе"
+              label="Минимум между точками"
               unit="км"
               value={spacing}
               onChange={(v) => setSpacing(v ?? 0)}
@@ -361,7 +361,7 @@ function SiteSelection() {
               step={0.5}
             />
             <NumberField
-              label="Кандидатов"
+              label="Число кандидатов"
               value={top}
               onChange={(v) => setTop(v ?? 15)}
               minValue={1}

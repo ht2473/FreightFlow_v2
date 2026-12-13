@@ -11,7 +11,7 @@ import (
 )
 
 func (s *Server) ListNotifications(ctx context.Context, params gen.ListNotificationsParams) (*gen.NotificationPage, error) {
-	page, err := s.notify.List(ctx, principal(ctx).UserID, params.Unread.Or(false), params.Limit.Or(20), params.Cursor.Or(""))
+	page, err := s.notify.Inbox(ctx, principal(ctx).UserID, params.Unread.Or(false), params.Archived.Or(false), params.Limit.Or(20), params.Cursor.Or(""))
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +39,15 @@ func (s *Server) ListNotifications(ctx context.Context, params gen.ListNotificat
 }
 
 func (s *Server) MarkNotificationsRead(ctx context.Context, req *gen.NotificationsRead) error {
-	return s.notify.MarkRead(ctx, principal(ctx).UserID, req.Ids, req.All.Or(false))
+	p := principal(ctx)
+	op := req.Operation.Or("read")
+	if err := s.notify.ChangeInbox(ctx, p.UserID, req.Ids, req.All.Or(false), op); err != nil {
+		return err
+	}
+	if req.All.Or(false) && op != "read" {
+		return s.identity.Audit(ctx, &p, identity.AuditEntry{Action: "notification.archived", EntityType: "user", EntityID: p.UserID.String(), Details: map[string]any{"operation": op}}, meta(ctx))
+	}
+	return nil
 }
 
 func toSettings(p notify.Preferences) *gen.NotificationSettings {

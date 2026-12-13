@@ -654,7 +654,7 @@ type Handler interface {
 	ListWebhooks(ctx context.Context) ([]Webhook, error)
 	// MarkNotificationsRead implements markNotificationsRead operation.
 	//
-	// Отметить прочитанными.
+	// Изменить состояние уведомлений.
 	//
 	// POST /me/notifications/read
 	MarkNotificationsRead(ctx context.Context, req *NotificationsRead) error

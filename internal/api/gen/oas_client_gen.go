@@ -675,7 +675,7 @@ type Invoker interface {
 	ListWebhooks(ctx context.Context) ([]Webhook, error)
 	// MarkNotificationsRead invokes markNotificationsRead operation.
 	//
-	// Отметить прочитанными.
+	// Изменить состояние уведомлений.
 	//
 	// POST /me/notifications/read
 	MarkNotificationsRead(ctx context.Context, request *NotificationsRead) error
@@ -12259,6 +12259,23 @@ func (c *Client) sendListNotifications(ctx context.Context, params ListNotificat
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
 	{
+		// Encode "archived" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "archived",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Archived.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
 		// Encode "unread" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "unread",
@@ -14666,7 +14683,7 @@ func (c *Client) sendListWebhooks(ctx context.Context) (res []Webhook, err error
 
 // MarkNotificationsRead invokes markNotificationsRead operation.
 //
-// Отметить прочитанными.
+// Изменить состояние уведомлений.
 //
 // POST /me/notifications/read
 func (c *Client) MarkNotificationsRead(ctx context.Context, request *NotificationsRead) error {

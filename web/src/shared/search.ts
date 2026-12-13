@@ -120,20 +120,32 @@ export interface Recent {
   hit?: Hit;
 }
 
-const recentKey = "ff.search.recent";
+import { keepHistory } from "./workspace";
 
-export function loadRecent(): Recent[] {
+const recentKey = (id: string) => "ff.search.recent." + id;
+export function clearRecent(id: string) {
   try {
-    return (JSON.parse(localStorage.getItem(recentKey) ?? "[]") as Recent[]).slice(0, 8);
+    localStorage.removeItem(recentKey(id));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadRecent(id: string): Recent[] {
+  if (!id || !keepHistory(id)) return [];
+  try {
+    return (JSON.parse(localStorage.getItem(recentKey(id)) ?? "[]") as Recent[]).slice(0, 8);
   } catch {
     return [];
   }
 }
 
-export function pushRecent(r: Recent) {
+export function pushRecent(id: string, r: Recent) {
+  if (!id || !keepHistory(id)) return;
   const same = (a: Recent) => (r.hit ? a.hit?.kind === r.hit.kind && a.hit?.ref === r.hit.ref : a.q === r.q);
   try {
-    localStorage.setItem(recentKey, JSON.stringify([r, ...loadRecent().filter((x) => !same(x))].slice(0, 8)));
+    localStorage.setItem(recentKey(id), JSON.stringify([r, ...loadRecent(id).filter((x) => !same(x))].slice(0, 8)));
   } catch {
     // Без хранилища недавнее не запоминается.
   }

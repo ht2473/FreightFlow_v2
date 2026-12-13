@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { useOpenHit } from "@/app/shell/useOpenHit";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
+import { useMe } from "@/shared/auth";
 import { num } from "@/shared/format";
 import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, color, readPalette } from "@/shared/map/dataLayers";
@@ -30,6 +31,7 @@ export function SearchPage() {
 }
 
 function SearchResults() {
+  const me = useMe();
   const { q = "" } = useSearch({ from: "/search" });
   const navigate = useNavigate({ from: "/search" });
   const [text, setText] = useState(q);
@@ -47,7 +49,7 @@ function SearchResults() {
         onSubmit={(e) => {
           e.preventDefault();
           if (text.trim()) {
-            pushRecent({ q: text.trim() });
+            pushRecent(me.data?.id ?? "", { q: text.trim() });
             void navigate({ search: { q: text.trim() } });
           }
         }}
@@ -93,7 +95,7 @@ function SearchResults() {
                             type="button"
                             className={s.hit}
                             onClick={() => {
-                              pushRecent({ hit: h });
+                              pushRecent(me.data?.id ?? "", { hit: h });
                               void openHit(h);
                             }}
                             onMouseEnter={() => setFocus(`${h.kind}:${h.ref}`)}

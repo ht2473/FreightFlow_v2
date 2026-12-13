@@ -33,6 +33,7 @@ import { useThemePreference, useThemeSync } from "@/shared/themePreference";
 import { IconButton, menuItemClass, menuSeparatorClass, popoverClass } from "@/shared/ui";
 import { ToastRegion } from "@/shared/ui/toast";
 import { useCompact } from "@/shared/useCompact";
+import { useWorkspace } from "@/shared/workspace";
 import { CommandPalette, useCommandPalette } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import s from "./shell.module.css";
@@ -61,6 +62,8 @@ function Workspace({ pathname }: { pathname: string }) {
   useThemeSync();
   const compact = useCompact();
   const [folded, setFolded] = useState(false);
+  const { prefs } = useWorkspace(me.data?.id);
+  useEffect(() => setFolded(prefs.fold), [prefs.fold]);
   const NavIcon = folded ? PanelLeftOpen : PanelLeftClose;
 
   useEffect(() => {
@@ -141,7 +144,7 @@ function Workspace({ pathname }: { pathname: string }) {
   );
 
   return (
-    <div className={s.app}>
+    <div className={s.app} data-density={prefs.density} data-reduce-motion={prefs.motion}>
       <a className={s.skip} href="#content">
         К содержанию
       </a>
@@ -174,7 +177,7 @@ function Workspace({ pathname }: { pathname: string }) {
             {!compact && "Москва / "}
             <b>{title}</b>
           </div>
-          <AriaButton className={s.search} onPress={() => palette.setOpen(true)}>
+          <AriaButton aria-label="Поиск по системе" className={s.search} onPress={() => palette.setOpen(true)}>
             <Search size={15} aria-hidden />
             <span className={s.searchLabel}>Поиск по системе</span>
             <kbd>Ctrl K</kbd>
@@ -236,7 +239,7 @@ function UserMenu({ name }: { name: string }) {
       <AriaButton className={s.menuTrigger} aria-label="Меню пользователя">
         <Avatar name={name} />
       </AriaButton>
-      <Popover className={popoverClass} placement="bottom end">
+      <Popover className={`${popoverClass} ${s.userPopover}`} placement="bottom end" containerPadding={12} offset={6}>
         <Menu onAction={onAction} aria-label="Меню пользователя">
           <MenuItem id="profile" className={menuItemClass}>
             <User size={15} aria-hidden /> Профиль

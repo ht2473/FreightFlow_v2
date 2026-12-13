@@ -440,6 +440,9 @@ func (s *Server) ListAudit(ctx context.Context, params gen.ListAuditParams) (*ge
 		return nil, err
 	}
 	page := &gen.AuditPage{Items: make([]gen.AuditRecord, len(records)), Events24h: overview.Events, Failures24h: overview.Failures, ActiveJobs: overview.Active, WaitingJobs: overview.Waiting, RetryJobs: overview.Retry}
+	for _, j := range overview.Jobs {
+		page.Jobs = append(page.Jobs, gen.AuditJob{Kind: j.Kind, State: j.State, Count: j.Count, Oldest: j.Oldest})
+	}
 	for i, r := range records {
 		page.Items[i] = toAuditRecord(r)
 	}

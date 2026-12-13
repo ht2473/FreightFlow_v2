@@ -2,12 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { Feature, FeatureCollection } from "geojson";
 import { ArrowLeft, Copy, RefreshCw, Trash2 } from "lucide-react";
-import type { Map as MapLibreMap } from "maplibre-gl";
 import { useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num, plural } from "@/shared/format";
-import { Badge, Button, cellClass, Modal, Skeleton, Switch, tableClass } from "@/shared/ui";
+import { Badge, Button, cellClass, Modal, Skeleton, tableClass } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
 import { zoneName } from "../network/labels";
@@ -23,7 +22,7 @@ import {
   targetTitle,
 } from "./labels";
 import { facilityFeatures, pointFeature, resultOverlay } from "./layers";
-import { coordsOf, extentOf, MainMap, SecondMap, usePalette, useScenarioStyle } from "./ScenarioMap";
+import { coordsOf, extentOf, MainMap, usePalette, useScenarioStyle } from "./ScenarioMap";
 import s from "./scenario.module.css";
 import { useScenarioEvents } from "./useScenarioEvents";
 
@@ -44,7 +43,9 @@ function ScenarioResult() {
   useScenarioEvents();
   const { scenarioId } = useParams({ from: "/scenarios/$scenarioId" });
   const path = { params: { path: { scenarioId } } };
-  const q = $api.useQuery("get", "/scenarios/{scenarioId}", path);
+  const q = $api.useQuery("get", "/scenarios/{scenarioId}", path, {
+    refetchInterval: (q) => (q.state.data && isActive(q.state.data.status) ? 15000 : false),
+  });
   const sc = q.data;
   const done = sc?.status === "done";
   const [target, setTarget] = useState<TargetKind | null>(null);
@@ -63,9 +64,8 @@ function ScenarioResult() {
   );
   const isochrones = $api.useQuery("get", "/scenarios/{scenarioId}/isochrones", path, { enabled: done });
   const closures = $api.useQuery("get", "/scenarios/{scenarioId}/closures", path, { enabled: !!sc });
-  const [compare, setCompare] = useState(true);
-  const [map, setMap] = useState<MapLibreMap | null>(null);
-
+  const [showBase, setShowBase] = useState(false);
+  const base = done && showBase;
   const palette = usePalette();
   const isoFC = isochrones.data as FeatureCollection | undefined;
   const closureFC = closures.data as FeatureCollection | undefined;
@@ -87,7 +87,7 @@ function ScenarioResult() {
   );
   const baseStyle = useScenarioStyle(
     context,
-    useMemo(() => resultOverlay("base", isoFC, closureFC, [], origins, palette), [isoFC, closureFC, origins, palette]),
+    useMemo(() => resultOverlay("base", isoFC, closureFC, [], [], palette), [isoFC, closureFC, palette]),
   );
   // Охват: перекрытия, изохроны, новый объект и объекты с изменением времени.
   const fit = useMemo(() => {
@@ -157,6 +157,24 @@ function ScenarioResult() {
         <h1 className={s.title}>{sc.name}</h1>
         {sc.description && <p className={s.muted}>{sc.description}</p>}
         <ParamsBlock sc={sc} />
+        {done && (
+          <p className={s.muted}>
+            Переключайте «База» и «Сценарий» на карте. Положение и масштаб сохраняются. Пунктир на базовой карте
+            показывает место будущего перекрытия.
+          </p>
+        )}
+        {done && [facilities, districts, isochrones, closures].some((q) => q.isError) && (
+          <div role="alert" className="notice notice-error">
+            Загружена только часть результатов.{" "}
+            <Button
+              onPress={() => {
+                for (const q of [facilities, districts, isochrones, closures]) if (q.isError) void q.refetch();
+              }}
+            >
+              Повторить загрузку
+            </Button>
+          </div>
+        )}
         {isActive(sc.status) && <ProgressBlock sc={sc} />}
         {sc.status === "failed" && (
           <div className="notice notice-error" role="alert">
@@ -173,6 +191,14 @@ function ScenarioResult() {
                 items={sc.params.targets.map((t) => ({ id: t, title: targetTitle[t], content: null }))}
               />
             )}
+            {sc.params.newFacility &&
+              !sc.params.closures?.length &&
+              !Object.keys(sc.params.zoneOverrides ?? {}).length && (
+                <p className={s.muted}>
+                  Новый объект не меняет дорожную сеть. Его время в пути показано отдельно, доступность остальных
+                  объектов остаётся прежней.
+                </p>
+              )}
             <TargetBlock summary={sc.summary.targets.find((t) => t.kind === kind)} />
             <NewFacilityBlock sc={sc} />
             <IsoBlock sc={sc} />
@@ -187,21 +213,28 @@ function ScenarioResult() {
         )}
         <Actions sc={sc} />
       </MapPanel>
-      <div className={s.maps} data-compare={done && compare}>
-        {done && compare && <SecondMap style={baseStyle} sync={map} label="База" />}
+      <div className={s.maps}>
         <MainMap
-          style={done ? scenarioStyle : baseStyle}
-          label={done && compare ? "Сценарий" : undefined}
+          style={done && !base ? scenarioStyle : baseStyle}
           fit={fit}
-          onMap={setMap}
-          legend={done ? legend : undefined}
+          legend={
+            done && !base && (facFeatures.length || closureFC?.features.length) ? (
+              <details className={s.key}>
+                <summary>Условные обозначения</summary>
+                <div>{legend}</div>
+              </details>
+            ) : undefined
+          }
         >
           {done && (
-            <div className={s.hint}>
-              <Switch isSelected={compare} onChange={setCompare}>
-                Сравнение на двух картах
-              </Switch>
-            </div>
+            <fieldset className={s.compare} aria-label="Вариант карты">
+              <button type="button" aria-pressed={base} onClick={() => setShowBase(true)}>
+                База
+              </button>
+              <button type="button" aria-pressed={!base} onClick={() => setShowBase(false)}>
+                Сценарий
+              </button>
+            </fieldset>
           )}
         </MainMap>
       </div>

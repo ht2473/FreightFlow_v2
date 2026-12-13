@@ -7,7 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
-import { useMe } from "@/shared/auth";
+import { can, useMe } from "@/shared/auth";
 import { ago } from "@/shared/format";
 import { roleTitle } from "@/shared/names";
 import {
@@ -32,7 +32,13 @@ import { toast } from "@/shared/ui/toast";
 import s from "./admin.module.css";
 
 type User = Schemas["User"];
-type Dialog = { kind: "create" } | { kind: "invite" } | { kind: "edit"; user: User } | { kind: "reset2fa"; user: User };
+type Dialog =
+  | { kind: "details"; user: User }
+  | { kind: "status"; user: User }
+  | { kind: "create" }
+  | { kind: "invite" }
+  | { kind: "edit"; user: User }
+  | { kind: "reset2fa"; user: User };
 
 export function UsersPage() {
   return (
@@ -46,6 +52,12 @@ function UserList() {
   const qc = useQueryClient();
   const me = useMe();
   const users = $api.useQuery("get", "/admin/users");
+  const roles = $api.useQuery("get", "/admin/roles");
+  const perms = $api.useQuery("get", "/permissions");
+  const [role, setRole] = useState("all");
+  const [state, setState] = useState("all");
+  const [security, setSecurity] = useState("all");
+  const [sort, setSort] = useState("name");
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
@@ -53,6 +65,7 @@ function UserList() {
 
   const setStatus = $api.useMutation("patch", "/admin/users/{userId}", {
     onSuccess: (u) => {
+      close();
       void refresh();
       toast.success(u.status === "blocked" ? "Пользователь заблокирован" : "Пользователь разблокирован");
     },
@@ -62,9 +75,55 @@ function UserList() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = users.data ?? [];
-    return q ? list.filter((u) => u.name.toLowerCase().includes(q) || u.email.includes(q)) : list;
-  }, [users.data, query]);
-
+    return list
+      .filter(
+        (u) =>
+          (!q || [u.name, u.email, u.id].join(" ").toLowerCase().includes(q)) &&
+          (role === "all" || u.roles.includes(role)) &&
+          (state === "all" || (state === "never" ? !u.lastLoginAt : state === u.status)) &&
+          (security === "all" || (security === "on") === u.totpEnabled),
+      )
+      .sort((a, b) =>
+        sort === "name"
+          ? a.name.localeCompare(b.name, "ru")
+          : sort === "new"
+            ? Date.parse(b.createdAt) - Date.parse(a.createdAt)
+            : (b.lastLoginAt ? Date.parse(b.lastLoginAt) : 0) - (a.lastLoginAt ? Date.parse(a.lastLoginAt) : 0),
+      );
+  }, [users.data, query, state, role, sort, security]);
+  const user = dialog?.kind === "details" ? dialog.user : null;
+  const effective = new Set(roles.data?.filter((r) => user?.roles.includes(r.code)).flatMap((r) => r.permissions));
+  const reset = () => {
+    setRole("all");
+    setState("all");
+    setSecurity("all");
+    setQuery("");
+    setSort("name");
+  };
+  const date = (at?: string) =>
+    at ? new Date(at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }) : "Не входил";
+  const exportList = () => {
+    const rows = [
+      ["Имя", "Почта", "Роли", "Статус", "2FA", "Создан (МСК)", "Последний вход (МСК)"],
+      ...filtered.map((u) => [
+        u.name,
+        u.email,
+        u.roles.map((r) => roleTitle(r)).join(", "),
+        u.status === "active" ? "Активен" : "Заблокирован",
+        u.totpEnabled ? "Да" : "Нет",
+        date(u.createdAt),
+        date(u.lastLoginAt),
+      ]),
+    ];
+    const csv = rows
+      .map((row) => row.map((v) => '"' + (/^[\s]*[=+@-]/.test(v) ? "'" : "") + v.replaceAll('"', '""') + '"').join(";"))
+      .join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "users.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
   const onAction = (u: User, key: string) => {
     switch (key) {
       case "edit":
@@ -75,10 +134,7 @@ function UserList() {
         break;
       case "block":
       case "unblock":
-        setStatus.mutate({
-          params: { path: { userId: u.id } },
-          body: { status: key === "block" ? "blocked" : "active" },
-        });
+        setDialog({ kind: "status", user: u });
         break;
     }
   };
@@ -98,11 +154,59 @@ function UserList() {
         }
       />
       <Section flush>
+        <div className={s.userFilters}>
+          <Select
+            label="Роль"
+            value={role}
+            onChange={setRole}
+            options={[
+              { id: "all", label: "Все роли" },
+              ...(roles.data ?? []).map((r) => ({ id: r.code, label: r.name })),
+            ]}
+          />
+          <Select
+            label="Статус и вход"
+            value={state}
+            onChange={setState}
+            options={[
+              { id: "all", label: "Все" },
+              { id: "active", label: "Активные" },
+              { id: "blocked", label: "Заблокированные" },
+              { id: "never", label: "Не входили" },
+            ]}
+          />
+          <Select
+            label="Защита входа"
+            value={security}
+            onChange={setSecurity}
+            options={[
+              { id: "all", label: "Любая" },
+              { id: "on", label: "С 2FA" },
+              { id: "off", label: "Без 2FA" },
+            ]}
+          />
+          <Select
+            label="Сортировка"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { id: "name", label: "По имени" },
+              { id: "new", label: "Сначала новые" },
+              { id: "last", label: "По последнему входу" },
+            ]}
+          />
+        </div>
         <div className={s.toolbar}>
           <SearchField aria-label="Поиск пользователей" value={query} onChange={setQuery} className={s.search}>
             <Search size={15} aria-hidden />
             <Input placeholder="Имя или адрес" />
           </SearchField>
+          <Button onPress={reset}>Сбросить</Button>
+          {can(me.data, "exports.create") && (
+            <Button onPress={exportList} isDisabled={!filtered.length}>
+              Скачать список CSV
+            </Button>
+          )}
           {users.data && (
             <span className={s.count}>
               {filtered.length} из {users.data.length}
@@ -112,6 +216,10 @@ function UserList() {
         {users.isPending ? (
           <div className={s.pad}>
             <Skeleton height={36} />
+          </div>
+        ) : users.isError ? (
+          <div role="alert" className={s.pad}>
+            Не удалось загрузить пользователей. <Button onPress={() => void users.refetch()}>Повторить</Button>
           </div>
         ) : filtered.length === 0 ? (
           <EmptyState icon={<Users size={20} strokeWidth={1.7} />} title="Никого не найдено">
@@ -134,7 +242,13 @@ function UserList() {
                 <tr key={u.id}>
                   <td>
                     <div className={s.strong}>
-                      {u.name}
+                      <button
+                        type="button"
+                        className={s.account}
+                        onClick={() => setDialog({ kind: "details", user: u })}
+                      >
+                        {u.name}
+                      </button>
                       {u.id === me.data?.id && <span className={s.muted}> (вы)</span>}
                     </div>
                     <div className={s.muted}>{u.email}</div>
@@ -195,6 +309,85 @@ function UserList() {
         )}
       </Section>
 
+      {user && (
+        <Modal
+          isOpen
+          title={user.name}
+          description={user.email}
+          onOpenChange={(v) => !v && close()}
+          actions={
+            <>
+              <Button onPress={() => onAction(user, "edit")}>Изменить</Button>
+              {can(me.data, "audit.view") && (
+                <Button onPress={() => window.location.assign("/admin/audit?actorId=" + encodeURIComponent(user.id))}>
+                  Журнал действий
+                </Button>
+              )}
+              <Button onPress={close}>Закрыть</Button>
+            </>
+          }
+        >
+          <dl className={s.details}>
+            <dt>Состояние</dt>
+            <dd>
+              {user.status === "active" ? "Активен" : "Заблокирован"} · {user.totpEnabled ? "2FA включена" : "Без 2FA"}
+            </dd>
+            <dt>Создан (МСК)</dt>
+            <dd>{date(user.createdAt)}</dd>
+            <dt>Вход (МСК)</dt>
+            <dd>{date(user.lastLoginAt)}</dd>
+            <dt>Роли</dt>
+            <dd>{user.roles.map((r) => roleTitle(r)).join(", ")}</dd>
+          </dl>
+          <h3>Права по всем ролям</h3>
+          {perms.data && roles.data ? (
+            <ul className={s.rights}>
+              {perms.data
+                .filter((p) => effective.has(p.code))
+                .map((p) => (
+                  <li key={p.code}>
+                    {p.title}
+                    <code>{p.code}</code>
+                  </li>
+                ))}
+            </ul>
+          ) : perms.isError || roles.isError ? (
+            "Права недоступны"
+          ) : (
+            "Загрузка…"
+          )}
+        </Modal>
+      )}
+      {dialog?.kind === "status" && (
+        <Modal
+          isOpen
+          title={dialog.user.status === "active" ? "Заблокировать пользователя?" : "Разблокировать пользователя?"}
+          description={dialog.user.email}
+          onOpenChange={(v) => !v && !setStatus.isPending && close()}
+          actions={
+            <>
+              <Button onPress={close} isDisabled={setStatus.isPending}>
+                Отмена
+              </Button>
+              <Button
+                variant="primary"
+                isDisabled={setStatus.isPending}
+                onPress={() =>
+                  setStatus.mutate({
+                    params: { path: { userId: dialog.user.id } },
+                    body: { status: dialog.user.status === "active" ? "blocked" : "active" },
+                  })
+                }
+              >
+                Подтвердить
+              </Button>
+            </>
+          }
+        >
+          {dialog.user.name}{" "}
+          {dialog.user.status === "active" ? "потеряет доступ к системе." : "снова сможет войти в систему."}
+        </Modal>
+      )}
       <CreateUserDialog isOpen={dialog?.kind === "create"} onClose={close} onDone={refresh} />
       <InviteDialog isOpen={dialog?.kind === "invite"} onClose={close} />
       {dialog?.kind === "edit" && <EditUserDialog user={dialog.user} onClose={close} onDone={refresh} />}

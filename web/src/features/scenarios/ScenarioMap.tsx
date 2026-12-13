@@ -1,10 +1,10 @@
 import type { Polygon } from "geojson";
 import { Minus, Plus } from "lucide-react";
-import {
-  type GeoJSONSourceSpecification,
-  type LayerSpecification,
+import type {
+  GeoJSONSourceSpecification,
+  LayerSpecification,
   Map as MapLibreMap,
-  type StyleSpecification,
+  StyleSpecification,
 } from "maplibre-gl";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TerraDraw, TerraDrawPolygonMode } from "terra-draw";
@@ -12,7 +12,7 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { $api } from "@/shared/api/client";
 import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, readPalette } from "@/shared/map/dataLayers";
-import { DEFAULT_VIEW, lockToBounds, MIN_ZOOM, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
+import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
 import { IconButton } from "@/shared/ui";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
@@ -95,7 +95,7 @@ function useFit(map: MapLibreMap | null, fit: Bounds | null) {
 
 /**
  * Основная карта раздела — общий экземпляр рабочего пространства. onMap сообщает экземпляр
- * (для второй карты и инструментов), onClick — щелчок по карте.
+ * (для инструментов), onClick — щелчок по карте.
  */
 export function MainMap({
   style,
@@ -180,113 +180,6 @@ export function MainMap({
       <Zoom map={map} />
       {legend && <div className={s.legend}>{legend}</div>}
       {children}
-    </section>
-  );
-}
-
-/**
- * Вторая карта для сравнения: свой экземпляр MapLibre, вид синхронизирован с основной картой в
- * обе стороны.
- */
-export function SecondMap({
-  style,
-  sync,
-  label,
-  legend,
-}: {
-  style: StyleSpecification | null;
-  sync: MapLibreMap | null;
-  label: string;
-  legend?: ReactNode;
-}) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<MapLibreMap | null>(null);
-  const latest = useRef(style);
-  latest.current = style;
-  const ready = style !== null;
-  useEffect(() => {
-    const st = latest.current;
-    if (!ready || !hostRef.current || !st) {
-      return;
-    }
-    const m = new MapLibreMap({
-      container: hostRef.current,
-      style: st,
-      center: DEFAULT_VIEW.center,
-      zoom: DEFAULT_VIEW.zoom,
-      minZoom: MIN_ZOOM,
-      maxZoom: 18,
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
-      attributionControl: false,
-    });
-    m.touchZoomRotate.disableRotation();
-    m.keyboard.disableRotation();
-    lockToBounds(m);
-    // Карта создаётся в момент появления колонки, когда её высота ещё не установилась: холст
-    // подстраивается под контейнер при каждом изменении его размера.
-    const ro = new ResizeObserver(() => m.resize());
-    ro.observe(hostRef.current);
-    setMap(m);
-    return () => {
-      ro.disconnect();
-      m.remove();
-      setMap(null);
-    };
-  }, [ready]);
-
-  // Новый стиль — только после загрузки исходного, иначе сравнение стилей невозможно.
-  useEffect(() => {
-    if (!map || !style) {
-      return;
-    }
-    if (map.isStyleLoaded()) {
-      map.setStyle(style, { diff: true });
-      return;
-    }
-    const apply = () => map.setStyle(style, { diff: true });
-    map.once("style.load", apply);
-    return () => {
-      map.off("style.load", apply);
-    };
-  }, [map, style]);
-
-  // Синхронизация вида: изменение на одной карте повторяется на другой; флаг не даёт событию
-  // вернуться обратно.
-  useEffect(() => {
-    if (!map || !sync) {
-      return;
-    }
-    let syncing = false;
-    const copy = (from: MapLibreMap, to: MapLibreMap) => () => {
-      if (syncing) {
-        return;
-      }
-      syncing = true;
-      to.jumpTo({ center: from.getCenter(), zoom: from.getZoom() });
-      syncing = false;
-    };
-    const toSecond = copy(sync, map);
-    const toMain = copy(map, sync);
-    toSecond();
-    sync.on("move", toSecond);
-    map.on("move", toMain);
-    // Вторая карта появляется рядом с основной: основной нужно пересчитать размер.
-    sync.resize();
-    return () => {
-      sync.off("move", toSecond);
-      map.off("move", toMain);
-      sync.resize();
-    };
-  }, [map, sync]);
-
-  return (
-    <section className={s.mapArea} aria-label={label}>
-      <div ref={hostRef} className={s.mapHost} />
-      <div className={s.mapLabel}>{label}</div>
-      <Zoom map={map} />
-      {legend && <div className={s.legend}>{legend}</div>}
     </section>
   );
 }

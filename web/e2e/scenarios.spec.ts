@@ -6,7 +6,7 @@ const analyst = account("FF_E2E");
 test.skip(!analyst.email || !analyst.password, "нужны FF_E2E_EMAIL и FF_E2E_PASSWORD");
 
 // Нужны служба маршрутизации, сетевой анализ (рейтинг критичности) и worker с очередью scenario.
-test("сценарий: перекрытие моста, расчёт, сравнение на двух картах", async ({ page }, info) => {
+test("сценарий: перекрытие моста, расчёт, переключение вариантов карты", async ({ page }, info) => {
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -38,9 +38,10 @@ test("сценарий: перекрытие моста, расчёт, срав�
   await expect(page.getByText("Готов", { exact: true })).toBeVisible({ timeout: 240_000 });
   await expect(page.getByText("Объектов с приростом времени")).toBeVisible();
   await expect(page.getByText(/Объекты с изменениями \(\d+\)/)).toBeVisible();
-  await expect(page.getByLabel("База", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Сценарий", { exact: true })).toBeVisible();
-  await expect(page.locator(".maplibregl-canvas")).toHaveCount(2);
+  const base = page.getByRole("button", { name: "База", exact: true });
+  const result = page.getByRole("button", { name: "Сценарий", exact: true });
+  await expect(result).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
 
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -49,11 +50,10 @@ test("сценарий: перекрытие моста, расчёт, срав�
     await page.screenshot({ path: info.outputPath(`scenario-result-${scheme}.png`) });
   }
 
-  // Одна карта вместо двух.
-  await page
-    .locator("label")
-    .filter({ has: page.getByRole("switch", { name: "Сравнение на двух картах" }) })
-    .click();
+  await base.click();
+  await expect(base).toHaveAttribute("aria-pressed", "true");
+  await result.click();
+  await expect(result).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
 
   // Сценарий в списке; удаление.
