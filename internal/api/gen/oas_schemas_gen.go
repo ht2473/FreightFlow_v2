@@ -2167,8 +2167,38 @@ func (s *AreaSummary) SetTop(val []FacilityItem) {
 
 // Ref: #/components/schemas/AuditPage
 type AuditPage struct {
-	Items      []AuditRecord `json:"items"`
-	NextCursor OptUUID       `json:"nextCursor"`
+	Events24h   int64         `json:"events24h"`
+	Failures24h int64         `json:"failures24h"`
+	ActiveJobs  int64         `json:"activeJobs"`
+	WaitingJobs int64         `json:"waitingJobs"`
+	RetryJobs   int64         `json:"retryJobs"`
+	Items       []AuditRecord `json:"items"`
+	NextCursor  OptUUID       `json:"nextCursor"`
+}
+
+// GetEvents24h returns the value of Events24h.
+func (s *AuditPage) GetEvents24h() int64 {
+	return s.Events24h
+}
+
+// GetFailures24h returns the value of Failures24h.
+func (s *AuditPage) GetFailures24h() int64 {
+	return s.Failures24h
+}
+
+// GetActiveJobs returns the value of ActiveJobs.
+func (s *AuditPage) GetActiveJobs() int64 {
+	return s.ActiveJobs
+}
+
+// GetWaitingJobs returns the value of WaitingJobs.
+func (s *AuditPage) GetWaitingJobs() int64 {
+	return s.WaitingJobs
+}
+
+// GetRetryJobs returns the value of RetryJobs.
+func (s *AuditPage) GetRetryJobs() int64 {
+	return s.RetryJobs
 }
 
 // GetItems returns the value of Items.
@@ -2179,6 +2209,31 @@ func (s *AuditPage) GetItems() []AuditRecord {
 // GetNextCursor returns the value of NextCursor.
 func (s *AuditPage) GetNextCursor() OptUUID {
 	return s.NextCursor
+}
+
+// SetEvents24h sets the value of Events24h.
+func (s *AuditPage) SetEvents24h(val int64) {
+	s.Events24h = val
+}
+
+// SetFailures24h sets the value of Failures24h.
+func (s *AuditPage) SetFailures24h(val int64) {
+	s.Failures24h = val
+}
+
+// SetActiveJobs sets the value of ActiveJobs.
+func (s *AuditPage) SetActiveJobs(val int64) {
+	s.ActiveJobs = val
+}
+
+// SetWaitingJobs sets the value of WaitingJobs.
+func (s *AuditPage) SetWaitingJobs(val int64) {
+	s.WaitingJobs = val
+}
+
+// SetRetryJobs sets the value of RetryJobs.
+func (s *AuditPage) SetRetryJobs(val int64) {
+	s.RetryJobs = val
 }
 
 // SetItems sets the value of Items.
@@ -8356,6 +8411,8 @@ type Me struct {
 	Roles       []string  `json:"roles"`
 	Permissions []string  `json:"permissions"`
 	TotpEnabled bool      `json:"totpEnabled"`
+	// Задан SMTP-сервер для отправки писем.
+	MailConfigured OptBool `json:"mailConfigured"`
 }
 
 // GetID returns the value of ID.
@@ -8388,6 +8445,11 @@ func (s *Me) GetTotpEnabled() bool {
 	return s.TotpEnabled
 }
 
+// GetMailConfigured returns the value of MailConfigured.
+func (s *Me) GetMailConfigured() OptBool {
+	return s.MailConfigured
+}
+
 // SetID sets the value of ID.
 func (s *Me) SetID(val uuid.UUID) {
 	s.ID = val
@@ -8416,6 +8478,11 @@ func (s *Me) SetPermissions(val []string) {
 // SetTotpEnabled sets the value of TotpEnabled.
 func (s *Me) SetTotpEnabled(val bool) {
 	s.TotpEnabled = val
+}
+
+// SetMailConfigured sets the value of MailConfigured.
+func (s *Me) SetMailConfigured(val OptBool) {
+	s.MailConfigured = val
 }
 
 // Ref: #/components/schemas/MetricDef

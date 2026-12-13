@@ -220,3 +220,31 @@ kbd {
   background: var(--panel);
   color: var(--tx2);
 }
+
+@media screen and (max-width: 900px) {
+  .btn {
+    height: auto;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 12px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    font-size: 14px;
+  }
+  .field {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .input {
+    min-height: 44px;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .card {
+    min-width: 0;
+  }
+  .notice {
+    overflow-wrap: anywhere;
+  }
+}

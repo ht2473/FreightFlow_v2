@@ -87,27 +87,29 @@ export function SeriesView({ code, height = 300, compact }: { code: string; heig
         <p className={s.note}>{d.forecastNote}</p>
       )}
       {!compact && fc && (
-        <table className={t.table} aria-label="Точность моделей на истории">
-          <thead>
-            <tr>
-              <th>Модель</th>
-              <th className={t.right}>MASE</th>
-              <th className={t.right}>Проверочных пар</th>
-            </tr>
-          </thead>
-          <tbody>
-            {fc.scores.map((sc) => (
-              <tr key={sc.model}>
-                <td>
-                  {modelTitles[sc.model] ?? sc.model}
-                  {sc.model === fc.model && " — выбрана"}
-                </td>
-                <td className={`${t.right} num`}>{num(sc.mase, 3)}</td>
-                <td className={`${t.right} num`}>{num(sc.points)}</td>
+        <div className={s.tableScroll}>
+          <table className={t.table} aria-label="Точность моделей на истории">
+            <thead>
+              <tr>
+                <th>Модель</th>
+                <th className={t.right}>MASE</th>
+                <th className={t.right}>Проверочных пар</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {fc.scores.map((sc) => (
+                <tr key={sc.model}>
+                  <td>
+                    {modelTitles[sc.model] ?? sc.model}
+                    {sc.model === fc.model && " — выбрана"}
+                  </td>
+                  <td className={`${t.right} num`}>{num(sc.mase, 3)}</td>
+                  <td className={`${t.right} num`}>{num(sc.points)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

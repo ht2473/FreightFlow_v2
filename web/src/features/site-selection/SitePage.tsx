@@ -9,6 +9,7 @@ import { dateTime, num } from "@/shared/format";
 import { color } from "@/shared/map/dataLayers";
 import { Badge, Button, Checkbox, cellClass, IconButton, Select, TextField, tableClass } from "@/shared/ui";
 import { NumberField } from "@/shared/ui/fields";
+import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { extentOf, MainMap, type Overlay, type Palette, usePalette, useScenarioStyle } from "../scenarios/ScenarioMap";
@@ -60,7 +61,7 @@ function SiteSelection() {
   const [share, setShare] = useState(50);
   const [spacing, setSpacing] = useState(2);
   const [top, setTop] = useState(15);
-  const [result, setResult] = useState<Result | null>(null);
+  const [calculated, setResult] = useState<{ value: Result; key: string } | null>(null);
   const [used, setUsed] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [name, setName] = useState("");
@@ -100,12 +101,25 @@ function SiteSelection() {
     spacingKm: spacing,
   });
 
+  // Не показываем прежнюю карту и не предлагаем сохранить её с новыми настройками.
+  const keyOf = (p: Params) =>
+    JSON.stringify([
+      p.resolution,
+      p.criteria.map((c) => [c.metric, c.benefit, c.weight]),
+      p.weighting,
+      p.pairwise,
+      p.exclusions ?? [],
+      p.exclusionShare,
+      p.top,
+      p.spacingKm,
+    ]);
+  const result = calculated?.key === keyOf(params()) ? calculated.value : null;
   const evaluateWith = (p: Params) => {
     evaluate.mutate(
       { body: p },
       {
         onSuccess: (r) => {
-          setResult(r);
+          setResult({ value: r, key: keyOf(p) });
           setUsed(p.criteria.map((c) => c.metric));
           setSelected(new Set(r.top.slice(0, 3).map((c) => c.h3)));
         },
@@ -163,49 +177,72 @@ function SiteSelection() {
 
   const defs = new Map((catalog.data?.criteria ?? []).map((c) => [c.metric, c]));
   const usedDefs = used.map((m) => defs.get(m)).filter((d): d is CriterionDef => !!d);
-  const canRun = active.length >= 2 && !evaluate.isPending;
+  const reason =
+    active.length < 2 || active.length > 10
+      ? "Выберите от 2 до 10 критериев."
+      : weighting === "direct" && active.every((c) => !criteria[c.metric]?.weight)
+        ? "Задайте положительный вес хотя бы одному критерию."
+        : null;
+  const canRun = !reason && !evaluate.isPending;
 
   return (
     <div className={s.workspace}>
-      <aside className={s.panel} aria-label="Оценка локации">
+      <MapPanel className={s.panel} label="Оценка локации">
         <div className={s.titleRow}>
           <h1 className={s.title}>Оценка локации</h1>
         </div>
-        <p className={s.muted}>
-          Поиск мест под логистический объект: ячейки H3 Москвы ранжируются методом TOPSIS по выбранным критериям; веса
-          — напрямую или попарным сравнением (метод анализа иерархий).
-        </p>
+        <p className={s.muted}>Выберите критерии и нажмите «Оценить». На карте появятся подходящие участки Москвы.</p>
+        <details className={s.muted}>
+          <summary>Как устроена оценка</summary>
+          <p>
+            Система сравнивает ячейки H3 методом TOPSIS. Веса можно задать числами или попарным сравнением по методу
+            анализа иерархий.
+          </p>
+        </details>
+        {runs.error && (
+          <div role="alert">
+            {problemMessage(runs.error)} <Button onPress={() => void runs.refetch()}>Повторить</Button>
+          </div>
+        )}
+        {catalog.error && (
+          <div role="alert">
+            {problemMessage(catalog.error)} <Button onPress={() => void catalog.refetch()}>Повторить</Button>
+          </div>
+        )}
+        {(runs.data?.length ?? 0) > 0 && (
+          <section className={s.block}>
+            <h2>Сохранённые оценки</h2>
+            <Select
+              label="Открыть оценку"
+              options={(runs.data ?? []).map((r) => ({ id: r.id, label: `${r.name} · ${dateTime(r.createdAt)}` }))}
+              value={runId}
+              onChange={(id) => {
+                const r = runs.data?.find((x) => x.id === id);
+                if (r) load(r);
+              }}
+            />
+          </section>
+        )}
 
         <section className={s.block}>
-          <h2>Сохранённые оценки</h2>
-          <Select
-            label="Открыть оценку"
-            options={(runs.data ?? []).map((r) => ({ id: r.id, label: `${r.name} · ${dateTime(r.createdAt)}` }))}
-            value={runId}
-            onChange={(id) => {
-              const r = runs.data?.find((x) => x.id === id);
-              if (r) {
-                load(r);
-              }
-            }}
-          />
-        </section>
-
-        <section className={s.block}>
-          <h2>Ячейки</h2>
+          <h2>Площадь ячейки</h2>
           <SegmentedControl
             label="Разрешение ячеек H3"
             value={String(resolution)}
             onChange={(v) => setResolution(Number(v) as 8 | 9)}
             options={[
-              { id: "8", label: "≈ 0,74 км² (разрешение 8)" },
-              { id: "9", label: "≈ 0,11 км² (9)" },
+              { id: "8", label: "≈ 0,74 км² · H3-8" },
+              { id: "9", label: "≈ 0,11 км² · H3-9" },
             ]}
           />
         </section>
 
         <section className={s.block}>
-          <h2>Критерии</h2>
+          <h2>Критерии · выбрано {active.length}</h2>
+          <p className={s.muted}>
+            Стрелка меняет направление оценки. ↑ лучше большее значение, ↓ лучше меньшее.
+            {weighting === "direct" && " Чем выше вес от 0 до 10, тем важнее критерий."}
+          </p>
           <ul className={s.list}>
             {(catalog.data?.criteria ?? []).map((c) => {
               const st = criteria[c.metric];
@@ -338,6 +375,14 @@ function SiteSelection() {
             {problemMessage(evaluate.error)}
           </div>
         )}
+        {reason && (
+          <p role="status" className={s.muted}>
+            {reason}
+          </p>
+        )}
+        {calculated && !result && !evaluate.isPending && (
+          <p role="status">Настройки изменились. Нажмите «Оценить» для пересчёта.</p>
+        )}
         <Button variant="primary" onPress={run} isDisabled={!canRun}>
           <Play size={15} aria-hidden /> {evaluate.isPending ? "Оцениваем…" : "Оценить"}
         </Button>
@@ -401,24 +446,26 @@ function SiteSelection() {
             </div>
           </section>
         )}
-      </aside>
+      </MapPanel>
       <div className={s.maps}>
         <MainMap
           style={style}
-          label="Пригодность"
+          label={result ? "Пригодность" : undefined}
           fit={fit}
           onMap={setMap}
           legend={
-            <>
-              <span className={site.ramp} aria-hidden />
-              <span>ниже → выше пригодность</span>
-              <span>
-                <span className={s.swatch} style={{ background: "var(--n9)" }} /> исключено
-              </span>
-              <span>
-                <span className={s.swatch} style={{ background: "var(--acc)" }} /> кандидат
-              </span>
-            </>
+            result && (
+              <>
+                <span className={site.ramp} aria-hidden />
+                <span>ниже → выше пригодность</span>
+                <span>
+                  <span className={s.swatch} style={{ background: "var(--n9)" }} /> исключено
+                </span>
+                <span>
+                  <span className={s.swatch} style={{ background: "var(--acc)" }} /> кандидат
+                </span>
+              </>
+            )
           }
         />
       </div>

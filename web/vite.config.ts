@@ -19,7 +19,7 @@ const keepDist: Plugin = {
 // Запросы к серверу приложения в разработке: API, страницы входа, карта и общая статика.
 const backend = "http://localhost:8080";
 const proxied = [
-  "/api",
+  "^/api/",
   "/login",
   "/logout",
   "/setup-2fa",

@@ -15,7 +15,7 @@
 
 .criterionControls {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: end;
   gap: 8px;
 }
@@ -69,5 +69,19 @@
 @media (max-width: 900px) {
   .numbers {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .criterionControls {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .criterionText {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .candidate {
+    grid-template-columns: minmax(0, 1fr) 76px auto;
+    overflow-wrap: anywhere;
   }
 }

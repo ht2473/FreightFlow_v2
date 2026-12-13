@@ -226,3 +226,54 @@
   max-width: 100%;
   overflow-x: auto;
 }
+
+.layout > * {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .toolbar > :not(button) {
+    flex: 1 1 180px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .toolbar {
+    gap: 10px;
+  }
+  .help {
+    max-width: 100%;
+  }
+  .map {
+    height: clamp(280px, 55dvh, 480px);
+  }
+  .ranking {
+    table-layout: fixed;
+  }
+  .tableScroll .ranking :is(td, th) {
+    padding: 10px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ranking th:first-child {
+    width: 52px;
+  }
+  .tableScroll .ranking td:first-child {
+    min-width: 0;
+  }
+  .ranking th:last-child {
+    width: 37%;
+  }
+  .tableScroll .ranking td:last-child {
+    white-space: normal;
+  }
+  .code,
+  .method {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 480px) {
+  .weights {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

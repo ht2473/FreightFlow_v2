@@ -222,8 +222,8 @@ export function IndexPanel({
                   </tbody>
                 </table>
               </div>
-              <div>
-                <table className={t.table} aria-label={`Рейтинг: ${ix?.title ?? ""}`}>
+              <div className={s.tableScroll}>
+                <table className={`${t.table} ${s.ranking}`} aria-label={`Рейтинг: ${ix?.title ?? ""}`}>
                   <thead>
                     <tr>
                       <th className={t.right}>Место</th>

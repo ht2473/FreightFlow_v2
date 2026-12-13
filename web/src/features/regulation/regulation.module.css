@@ -130,3 +130,19 @@
 .charts > * {
   margin-top: 0;
 }
+
+.tableScroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+@media (max-width: 900px) {
+  .charts,
+  .zones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rules,
+  .docTitle,
+  .docSummary {
+    overflow-wrap: anywhere;
+  }
+}

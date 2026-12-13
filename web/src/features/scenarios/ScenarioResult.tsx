@@ -8,6 +8,7 @@ import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num, plural } from "@/shared/format";
 import { Badge, Button, cellClass, Modal, Skeleton, Switch, tableClass } from "@/shared/ui";
+import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
 import { zoneName } from "../network/labels";
 import {
@@ -146,7 +147,7 @@ function ScenarioResult() {
 
   return (
     <div className={s.workspace}>
-      <aside className={s.panel} aria-label="Результаты сценария">
+      <MapPanel className={s.panel} label="Результаты сценария">
         <div className={s.titleRow}>
           <Link to="/scenarios" className={s.back}>
             <ArrowLeft size={14} aria-hidden /> Все сценарии
@@ -185,7 +186,7 @@ function ScenarioResult() {
           </>
         )}
         <Actions sc={sc} />
-      </aside>
+      </MapPanel>
       <div className={s.maps} data-compare={done && compare}>
         {done && compare && <SecondMap style={baseStyle} sync={map} label="База" />}
         <MainMap
@@ -273,6 +274,9 @@ function ProgressBlock({ sc }: { sc: Scenario }) {
   return (
     <section className={s.block} aria-live="polite">
       <h2>Расчёт</h2>
+      <p className={s.muted}>
+        Расчёт продолжается на сервере. Можно перейти в другой раздел и вернуться через «Сценарии».
+      </p>
       <div
         className={s.progress}
         role="progressbar"

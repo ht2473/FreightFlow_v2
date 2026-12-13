@@ -118,7 +118,7 @@ function UserList() {
             Измените запрос поиска.
           </EmptyState>
         ) : (
-          <table className={tableClass}>
+          <table data-cards="" className={tableClass}>
             <thead>
               <tr>
                 <th>Пользователь</th>
@@ -139,7 +139,7 @@ function UserList() {
                     </div>
                     <div className={s.muted}>{u.email}</div>
                   </td>
-                  <td>
+                  <td data-label="Роли">
                     <div className={s.badges}>
                       {u.roles.map((r) => (
                         <Badge key={r} tone="info" plain>
@@ -148,12 +148,14 @@ function UserList() {
                       ))}
                     </div>
                   </td>
-                  <td>{u.totpEnabled ? <Badge tone="ok">Включена</Badge> : <Badge>Нет</Badge>}</td>
-                  <td>
+                  <td data-label="2FA">{u.totpEnabled ? <Badge tone="ok">Включена</Badge> : <Badge>Нет</Badge>}</td>
+                  <td data-label="Статус">
                     {u.status === "active" ? <Badge tone="ok">Активен</Badge> : <Badge tone="crit">Заблокирован</Badge>}
                   </td>
-                  <td className={s.muted}>{u.lastLoginAt ? ago(u.lastLoginAt) : "Не входил"}</td>
-                  <td className={cellClass.right}>
+                  <td data-label="Последний вход" className={s.muted}>
+                    {u.lastLoginAt ? ago(u.lastLoginAt) : "Не входил"}
+                  </td>
+                  <td data-label="Действия" className={cellClass.right}>
                     <MenuTrigger>
                       <IconButton label={`Действия: ${u.name}`}>
                         <MoreHorizontal size={17} />

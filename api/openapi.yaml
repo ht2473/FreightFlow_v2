@@ -354,6 +354,23 @@ paths:
       summary: Журнал аудита
       x-permission: audit.view
       parameters:
+        - name: q
+          in: query
+          description: Поиск по инициатору, IP, идентификатору и типу объекта, коду действия
+          schema: { type: string, maxLength: 160 }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: until
+          in: query
+          description: Верхняя граница периода, не включая указанное время
+          schema: { type: string, format: date-time }
+        - name: failures
+          in: query
+          schema: { type: boolean }
+        - name: group
+          in: query
+          schema: { type: string, maxLength: 40 }
         - name: actorId
           in: query
           schema: { type: string, format: uuid }
@@ -2850,6 +2867,7 @@ components:
           type: array
           items: { type: string }
         totpEnabled: { type: boolean }
+        mailConfigured: { type: boolean, description: Задан SMTP-сервер для отправки писем }
 
     UpdateProfile:
       type: object
@@ -3031,8 +3049,13 @@ components:
 
     AuditPage:
       type: object
-      required: [items]
+      required: [items, events24h, failures24h, activeJobs, waitingJobs, retryJobs]
       properties:
+        events24h: { type: integer, format: int64 }
+        failures24h: { type: integer, format: int64 }
+        activeJobs: { type: integer, format: int64 }
+        waitingJobs: { type: integer, format: int64 }
+        retryJobs: { type: integer, format: int64 }
         items:
           type: array
           items: { $ref: "#/components/schemas/AuditRecord" }

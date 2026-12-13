@@ -76,7 +76,10 @@ function SourceList() {
 
   return (
     <>
-      <PageHeader title="Источники данных" subtitle="Загрузки, свежесть данных и проверки качества" />
+      <PageHeader
+        title="Источники данных"
+        subtitle="Загрузки, доступные на этом сервере, свежесть данных и проверки качества"
+      />
       <Section flush>
         {sources.isPending ? (
           <div className={s.pad}>
@@ -87,7 +90,7 @@ function SourceList() {
             Загрузчики появляются в приложении вместе с поддержкой источника.
           </EmptyState>
         ) : (
-          <table className={tableClass}>
+          <table data-cards="" className={tableClass}>
             <thead>
               <tr>
                 <th>Источник</th>
@@ -111,15 +114,15 @@ function SourceList() {
                         {src.publisher} · <code>{src.code}</code>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Расписание">
                       {scheduleLabel(src.intervalSeconds)}
                       {src.intervalSeconds && !src.enabled && <div className={s.muted}>выключено</div>}
                     </td>
-                    <td>
+                    <td data-label="Данные">
                       <Badge tone={fr.tone}>{fr.label}</Badge>
                       {src.lastSuccessAt && <div className={s.muted}>{ago(src.lastSuccessAt)}</div>}
                     </td>
-                    <td>
+                    <td data-label="Последний запуск">
                       {last ? (
                         <>
                           <Badge tone={runStatus[last.status].tone}>{runStatus[last.status].label}</Badge>
@@ -129,7 +132,9 @@ function SourceList() {
                         <span className={s.muted}>—</span>
                       )}
                     </td>
-                    <td className={`${cellClass.right} num`}>{num(src.recordCount)}</td>
+                    <td data-label="Записей" className={`${cellClass.right} num`}>
+                      {num(src.recordCount)}
+                    </td>
                     {/* Действия не открывают карточку источника. */}
                     <td
                       className={cellClass.right}

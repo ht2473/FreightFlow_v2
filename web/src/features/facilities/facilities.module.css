@@ -394,3 +394,70 @@
 .cardLayout > * {
   margin-top: 0;
 }
+
+.cards {
+  list-style: none;
+  padding: 0;
+}
+.facilityCard {
+  display: grid;
+  width: 100%;
+  gap: 5px;
+  padding: 14px;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.facilityCard strong {
+  color: var(--acc-tx);
+  font-size: 15px;
+}
+.facilityCard:active {
+  background: var(--acc-soft);
+}
+.property {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.property > :first-child {
+  color: var(--tx2);
+}
+.property > :last-child {
+  text-align: right;
+}
+@media (max-width: 900px) {
+  .tableHead,
+  .tableTools,
+  .compareBar,
+  .compareBar > div {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .facets {
+    border: 0;
+    padding: 16px 0;
+  }
+  .facts {
+    grid-template-columns: 38% minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+  .chip {
+    height: auto;
+    min-height: 36px;
+  }
+  .chip button {
+    width: 34px;
+    height: 34px;
+  }
+  .sortButton {
+    min-height: 40px;
+  }
+  .pager {
+    padding: 4px;
+  }
+}

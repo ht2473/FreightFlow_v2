@@ -316,7 +316,6 @@
 @media (max-width: 900px) {
   .workspace {
     flex-direction: column;
-    overflow: auto;
   }
 
   .panel {
@@ -327,12 +326,25 @@
   }
 
   .maps {
-    min-height: 420px;
+    min-height: 0;
   }
 
   .maps[data-compare="true"] {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 1fr;
-    min-height: 720px;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .titleRow,
+  .scenarioHead {
+    flex-wrap: wrap;
+  }
+  .panel > :is(.block, .row, .titleRow, .list) {
+    flex-shrink: 0;
+  }
+  .row > * {
+    max-width: 100%;
   }
 }

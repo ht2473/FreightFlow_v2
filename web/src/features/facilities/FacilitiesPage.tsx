@@ -9,7 +9,16 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, Columns3, GitCompare, Map as MapIcon, MessageSquareWarning, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Columns3,
+  GitCompare,
+  Map as MapIcon,
+  MessageSquareWarning,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { Guard } from "@/app/Guard";
@@ -29,6 +38,8 @@ import {
 } from "@/shared/ui";
 import { NumberField } from "@/shared/ui/fields";
 import { Pagination, SegmentedControl } from "@/shared/ui/navigation";
+import { Drawer } from "@/shared/ui/overlays";
+import { useCompact } from "@/shared/useCompact";
 import { ViewsMenu } from "@/shared/ViewsMenu";
 import { maxCompare, useCompare } from "./compare";
 import { ExportMenu } from "./ExportMenu";
@@ -136,6 +147,10 @@ function Registry() {
     navigate({ search: (prev: FacilitySearch) => ({ ...prev, ...patch }), replace: true });
 
   const me = useMe();
+  const compact = useCompact();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [view, setView] = useState("cards");
+  const cards = compact && view === "cards";
   const query = facilityQuery(search);
   const sort = formatSort(parseSort(search.sort));
   const pageKey = JSON.stringify([query, sort]);
@@ -203,6 +218,12 @@ function Registry() {
         subtitle="Реестр объектов логистики: склады, терминалы, холодильники, ж/д и оптовые площадки"
         actions={
           <>
+            {compact && (
+              <Button onPress={() => setFiltersOpen(true)}>
+                <SlidersHorizontal size={16} aria-hidden />
+                Фильтры
+              </Button>
+            )}
             {can(me.data, "registry.curate") && <ReportsLink />}
             <ViewsMenu
               page="facilities"
@@ -225,10 +246,36 @@ function Registry() {
         }
       />
       <div className={s.layout}>
-        <FacetPanel search={search} set={set} facets={facets.data} />
+        {compact ? (
+          <Drawer
+            title="Фильтры"
+            isOpen={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            footer={
+              <Button variant="primary" onPress={() => setFiltersOpen(false)}>
+                Показать объекты · {num(total)}
+              </Button>
+            }
+          >
+            <FacetPanel search={search} set={set} facets={facets.data} />
+          </Drawer>
+        ) : (
+          <FacetPanel search={search} set={set} facets={facets.data} />
+        )}
         <div className={s.main}>
           <CompareBar />
           <SearchBar search={search} set={set} />
+          {compact && (
+            <SegmentedControl
+              label="Вид реестра"
+              value={view}
+              onChange={setView}
+              options={[
+                { id: "cards", label: "Карточки" },
+                { id: "table", label: "Таблица" },
+              ]}
+            />
+          )}
           <Section flush>
             <div className={s.tableHead}>
               <span className={s.muted}>{list.isPending ? "Загрузка…" : `Найдено объектов: ${num(total)}`}</span>
@@ -249,6 +296,28 @@ function Registry() {
               </div>
             ) : total === 0 ? (
               <EmptyState title="Объектов не найдено">Измените или сбросьте фильтры.</EmptyState>
+            ) : cards ? (
+              <ul className={s.cards} aria-label="Реестр объектов">
+                {table.getRowModel().rows.map((row) => (
+                  <li key={row.id}>
+                    <button className={s.facilityCard} type="button" onClick={() => set({ open: row.id })}>
+                      <strong>{row.original.name || row.original.typeName}</strong>
+                      {row.original.address && <span className={s.muted}>{row.original.address}</span>}
+                      {row
+                        .getVisibleCells()
+                        .filter((c) => c.column.id !== "name" && (c.column.id !== "type" || row.original.name))
+                        .map((cell) => (
+                          <span className={s.property} key={cell.id}>
+                            <span>{columnTitles[cell.column.id]}</span>
+                            <span>
+                              <table.FlexRender cell={cell} />
+                            </span>
+                          </span>
+                        ))}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <div className={s.scroll}>
                 <table className={s.table} aria-label="Реестр объектов" aria-rowcount={total}>

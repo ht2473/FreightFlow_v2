@@ -8,6 +8,7 @@ import { $api, fetchClient, problemMessage, type Schemas } from "@/shared/api/cl
 import { num } from "@/shared/format";
 import { Button, Checkbox, IconButton, Select, Switch, TextArea, TextField } from "@/shared/ui";
 import { SuggestField } from "@/shared/ui/fields";
+import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { useDebounced } from "@/shared/useDebounced";
@@ -307,7 +308,7 @@ function ScenarioBuilder() {
 
   return (
     <div className={s.workspace}>
-      <aside className={s.panel} aria-label="Конструктор сценария">
+      <MapPanel className={s.panel} label="Конструктор сценария">
         <div className={s.titleRow}>
           <h1 className={s.title}>Новый сценарий</h1>
           <Link to="/scenarios" className={s.back}>
@@ -556,7 +557,7 @@ function ScenarioBuilder() {
         <Button variant="primary" onPress={run} isDisabled={!canRun}>
           <Play size={15} aria-hidden /> {create.isPending ? "Ставим в расчёт…" : "Рассчитать"}
         </Button>
-      </aside>
+      </MapPanel>
       <div className={s.maps}>
         <MainMap
           style={style}

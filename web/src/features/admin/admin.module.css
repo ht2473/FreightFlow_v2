@@ -183,3 +183,150 @@
   font-size: 13px;
   word-break: break-all;
 }
+
+@media (max-width: 900px) {
+  .toolbar,
+  .modalActions {
+    flex-wrap: wrap;
+  }
+  .filter,
+  .search {
+    width: 100%;
+  }
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .details dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.toolbar {
+  flex-wrap: wrap;
+}
+.search {
+  max-width: 100%;
+}
+.count {
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .search {
+    height: 44px;
+    flex: 1 1 180px;
+  }
+  .search input {
+    font-size: 16px;
+  }
+  .toolbar {
+    padding: 12px;
+    gap: 8px;
+  }
+  .badges {
+    min-width: 0;
+  }
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.stats > div {
+  padding: 12px 14px;
+  color: var(--tx2);
+  font-size: 13px;
+}
+.stats b {
+  display: block;
+  font-size: 24px;
+  color: var(--tx);
+}
+.auditFilters {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(300px, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+.find,
+.auditButtons {
+  display: flex;
+  gap: 10px;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+.find input,
+.dates input {
+  min-width: 0;
+}
+.auditButtons {
+  flex-wrap: wrap;
+}
+.dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.dates label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.actor {
+  overflow-wrap: anywhere;
+}
+.eventButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.eventButton > span {
+  white-space: normal;
+}
+@media (max-width: 1150px) {
+  .auditFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dates {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 620px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .stats > div {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .stats > div:last-child {
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .stats b {
+    font-size: 20px;
+  }
+  .auditFilters {
+    padding: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .auditButtons {
+    gap: 4px 12px;
+  }
+  .dates input {
+    padding: 0 3px;
+    font-size: 14px;
+  }
+  .actor {
+    white-space: normal;
+  }
+}

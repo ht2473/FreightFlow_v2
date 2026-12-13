@@ -374,9 +374,13 @@ func qrDataURI(otpURL string) (string, error) {
 }
 
 func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
+	p, ok := h.principal(r)
 	if err := h.Sessions.Logout(r.Context()); err != nil {
 		h.internalError(w, r, err)
 		return
+	}
+	if ok {
+		_ = h.Identity.Audit(r.Context(), &p, identity.AuditEntry{Action: "auth.logout"}, meta(r))
 	}
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
@@ -472,6 +476,7 @@ func (h *handler) forgot(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := h.Mailer.Send(r.Context(), msg); err != nil {
 			h.Log.ErrorContext(r.Context(), "send password reset", "error", err)
+			_ = h.Identity.Audit(r.Context(), nil, identity.AuditEntry{Action: "mail.reset_failed", EntityType: "user", EntityID: u.ID.String()}, meta(r))
 		}
 	}
 	// Ответ одинаков независимо от того, существует ли учётная запись.

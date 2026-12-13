@@ -31,6 +31,7 @@ import {
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
 import { IconButton } from "@/shared/ui";
+import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
@@ -369,7 +370,7 @@ function MapWorkspace() {
 
   return (
     <div className={s.workspace}>
-      <aside className={s.panel} aria-label={m.panelTabs}>
+      <MapPanel className={s.panel} label={m.panelTabs} layers>
         <div className={s.viewsRow}>
           {hasFacilityFilter(search) && (
             <span className={s.registryChip}>
@@ -444,7 +445,7 @@ function MapWorkspace() {
             },
           ]}
         />
-      </aside>
+      </MapPanel>
       <section className={s.mapArea} aria-label={m.mapLabel}>
         <div ref={hostRef} className={s.mapHost} />
         {basemap.data === false && (

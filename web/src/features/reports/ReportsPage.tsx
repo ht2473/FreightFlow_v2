@@ -75,7 +75,7 @@ function Reports() {
   const creator = can(me.data, "reports.create");
   // Ссылка «Отчёт» из карточки: /reports?template=facility&facilityId=… открывает форму.
   const [creating, setCreating] = useState(!!search.template && creator);
-  const tab = search.tab ?? "reports";
+  const tab = creator ? (search.tab ?? "reports") : "reports";
   return (
     <>
       <PageHeader
@@ -142,7 +142,7 @@ function ReportList({ highlight }: { highlight?: string }) {
   }
   return (
     <Section flush>
-      <table className={tableClass} aria-label="Отчёты">
+      <table data-cards="" className={tableClass} aria-label="Отчёты">
         <thead>
           <tr>
             <th>Отчёт</th>
@@ -169,11 +169,13 @@ function ReportList({ highlight }: { highlight?: string }) {
                 </div>
                 {r.error && <div className={s.error}>{r.error}</div>}
               </td>
-              <td>{r.format.toUpperCase()}</td>
-              <td>
+              <td data-label="Формат">{r.format.toUpperCase()}</td>
+              <td data-label="Статус">
                 <Badge tone={statusTone[r.status]}>{statusTitle[r.status]}</Badge>
               </td>
-              <td className="nowrap">{dateTime(r.createdAt)}</td>
+              <td data-label="Создан" className="nowrap">
+                {dateTime(r.createdAt)}
+              </td>
               <td className={cellClass.right}>
                 <span className={s.actions}>
                   {r.status === "done" && (
@@ -433,6 +435,7 @@ function scheduleWhen(sc: Schemas["ReportSchedule"]) {
 }
 
 function Schedules() {
+  const mailReady = useMe().data?.mailConfigured === true;
   const qc = useQueryClient();
   const list = $api.useQuery("get", "/report-schedules");
   const refresh = () => void qc.invalidateQueries({ queryKey: ["get", "/report-schedules"] });
@@ -442,22 +445,34 @@ function Schedules() {
   return (
     <Section
       title="Расписания"
-      description="Отчёт формируется в выбранный час по Москве и приходит получателям письмом с файлом."
+      description={
+        mailReady
+          ? "В выбранный час по Москве получателям придёт письмо с файлом."
+          : "Рассылка недоступна, пока на сервере не настроена почта. Нажмите «Сформировать отчёт» и скачайте файл во вкладке «Мои отчёты»."
+      }
       flush
       actions={
-        <Button size="sm" onPress={() => setAdding(true)}>
-          <CalendarClock size={14} aria-hidden /> Новое расписание
-        </Button>
+        mailReady && (
+          <Button size="sm" onPress={() => setAdding(true)}>
+            <CalendarClock size={14} aria-hidden /> Новое расписание
+          </Button>
+        )
       }
     >
       {list.isPending ? (
         <Skeleton height={60} />
+      ) : list.error ? (
+        <div className="notice notice-error" role="alert">
+          {problemMessage(list.error)} <Button onPress={() => void list.refetch()}>Повторить</Button>
+        </div>
       ) : (list.data ?? []).length === 0 ? (
-        <EmptyState icon={<CalendarClock size={20} strokeWidth={1.7} />} title="Расписаний нет">
-          <p>Например, сводка по округу каждый понедельник в 8:00 — руководителю на почту.</p>
-        </EmptyState>
+        mailReady && (
+          <EmptyState icon={<CalendarClock size={20} strokeWidth={1.7} />} title="Расписаний нет">
+            <p>Например, сводка по округу каждый понедельник в 8:00 — руководителю на почту.</p>
+          </EmptyState>
+        )
       ) : (
-        <table className={tableClass} aria-label="Расписания отчётов">
+        <table data-cards="" className={tableClass} aria-label="Расписания отчётов">
           <thead>
             <tr>
               <th>Отчёт</th>
@@ -479,10 +494,12 @@ function Schedules() {
                     {frequencyTitle[sc.frequency]} · {sc.format.toUpperCase()}
                   </div>
                 </td>
-                <td>{scheduleWhen(sc)}</td>
-                <td>{sc.recipients?.length ? sc.recipients.join(", ") : "только в системе"}</td>
-                <td className="nowrap">{dateTime(sc.nextRunAt)}</td>
-                <td>
+                <td data-label="Когда">{scheduleWhen(sc)}</td>
+                <td data-label="Получатели">{sc.recipients?.length ? sc.recipients.join(", ") : "только в системе"}</td>
+                <td data-label="Следующий запуск" className="nowrap">
+                  {dateTime(sc.nextRunAt)}
+                </td>
+                <td data-label="Включено">
                   <Switch
                     aria-label={`Расписание «${sc.title}» включено`}
                     isSelected={sc.enabled}

@@ -257,3 +257,28 @@ func TestSessionsRevokedByAdminReset(t *testing.T) {
 		t.Error("блокировка должна завершать сеансы пользователя")
 	}
 }
+
+func TestAuditFilters(t *testing.T) {
+	s := newTestService(t)
+	ctx := context.Background()
+	start := time.Now().Add(-time.Minute)
+	end := time.Now().Add(time.Minute)
+	for _, action := range []string{"report.done", "report.failed", "scenario.failed"} {
+		if err := s.Audit(ctx, nil, AuditEntry{Action: action, EntityID: "check_123"}, RequestMeta{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := AuditFilter{Group: "report", FailuresOnly: true, Since: &start, Until: &end, Query: "CHECK_123"}
+	rows, err := s.ListAudit(ctx, f)
+	if err != nil || len(rows) != 1 || rows[0].Action != "report.failed" {
+		t.Fatalf("filtered: %#v %v", rows, err)
+	}
+	f.Before = &rows[0].ID
+	if next, err := s.ListAudit(ctx, f); err != nil || len(next) != 0 {
+		t.Fatalf("cursor: %#v %v", next, err)
+	}
+	overview, err := s.AuditOverview(ctx)
+	if err != nil || overview.Failures != 2 || overview.Events != 3 {
+		t.Fatalf("overview: %#v %v", overview, err)
+	}
+}

@@ -143,3 +143,60 @@
   color: var(--tx2);
   font-size: 12.5px;
 }
+
+@media (max-width: 900px) {
+  .tabs,
+  .tabPanel {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .tabList {
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+  .tab {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 8px;
+    white-space: normal;
+    max-width: 100%;
+    line-height: 1.25;
+  }
+  .tabList:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    background: var(--n3);
+    border-radius: var(--r2);
+    border: 0;
+  }
+  .tabList:has(> :nth-child(4)) .tab {
+    text-align: center;
+    justify-content: center;
+    padding-inline: 5px;
+    border-radius: var(--r1);
+    overflow-wrap: anywhere;
+  }
+  .tabList:has(> :nth-child(4)) .tab[data-selected] {
+    background: var(--panel);
+    box-shadow: var(--sh1);
+    color: var(--acc-tx);
+  }
+  .tabList:has(> :nth-child(4)) .tab[data-selected]::after {
+    display: none;
+  }
+  .segment {
+    min-height: 44px;
+    height: auto;
+    white-space: normal;
+  }
+  .pagination {
+    flex-wrap: wrap;
+    padding: 6px;
+  }
+  .crumbs {
+    flex-wrap: wrap;
+  }
+}

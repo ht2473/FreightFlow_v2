@@ -1,10 +1,11 @@
 import type { FeatureCollection } from "geojson";
-import { type LayerSpecification, Map as MapLibreMap } from "maplibre-gl";
+import type { LayerSpecification } from "maplibre-gl";
 import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { problemMessage } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
 import { basemapStyle } from "@/shared/map/basemap";
 import { color, readPalette } from "@/shared/map/dataLayers";
+import { MapLibreMap } from "@/shared/map/instance";
 import { useBasemapAvailable } from "@/shared/map/style";
 import s from "./print.module.css";
 

@@ -113,7 +113,7 @@ func (s *statusRecorder) Flush() {
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // AccessLog пишет в журнал строку на каждый запрос.
-func AccessLog(log *slog.Logger) Middleware {
+func AccessLog(log *slog.Logger, onFailure ...func(context.Context, int, time.Duration)) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
@@ -123,6 +123,9 @@ func AccessLog(log *slog.Logger) Middleware {
 			switch {
 			case rec.status >= 500:
 				level = slog.LevelError
+				for _, report := range onFailure {
+					report(r.Context(), rec.status, time.Since(start))
+				}
 			case rec.status >= 400:
 				level = slog.LevelWarn
 			}

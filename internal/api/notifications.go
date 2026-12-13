@@ -155,7 +155,7 @@ func (s *Server) CreateWebhook(ctx context.Context, req *gen.WebhookInput) (*gen
 		return nil, err
 	}
 	if err := s.identity.Audit(ctx, &p, identity.AuditEntry{
-		Action: "webhook.created", EntityType: "webhook", EntityID: w.ID.String(), Details: map[string]any{"url": w.URL},
+		Action: "webhook.created", EntityType: "webhook", EntityID: w.ID.String(),
 	}, meta(ctx)); err != nil {
 		return nil, err
 	}

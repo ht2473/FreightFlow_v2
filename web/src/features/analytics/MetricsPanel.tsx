@@ -69,8 +69,8 @@ export function MetricsPanel({
         <EmptyState title="Значений нет">Показатель ещё не рассчитан для этого уровня.</EmptyState>
       ) : (
         <div className={mapLevels.includes(level) ? s.layout : undefined}>
-          <div>
-            <table className={t.table} aria-label={`Рейтинг: ${def?.title ?? ""}`}>
+          <div className={s.tableScroll}>
+            <table className={`${t.table} ${s.ranking}`} aria-label={`Рейтинг: ${def?.title ?? ""}`}>
               <thead>
                 <tr>
                   <th className={t.right}>Место</th>

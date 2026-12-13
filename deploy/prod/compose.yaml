@@ -13,13 +13,15 @@ x-app: &app
   env_file: .env
   environment:
     FF_ENV: prod
+    FF_SERVER_SOURCES: ${FF_SERVER_SOURCES:-}
     FF_HTTP_ADDR: ":8080"
     FF_DATABASE_URL: postgres://freightflow:${FF_DB_PASSWORD:?задайте FF_DB_PASSWORD в .env}@db:5432/freightflow?sslmode=disable
     FF_DATA_DIR: /data
     FF_RU_CA_FILE: /data/certs/russian_trusted_root_ca.pem
     FF_VALHALLA_URL: http://routing:8002
     FF_PDF_CDP_URL: ws://pdf:9222
-    FF_PRINT_BASE_URL: http://app:8080
+    # Chromium переводит адрес app на HTTPS. Внутренний адрес печати обслуживается по HTTP.
+    FF_PRINT_BASE_URL: http://ff-web-internal:8080
     # Адрес Caddy во внутренней сети: только ему доверяется X-Forwarded-For.
     FF_TRUSTED_PROXIES: 172.30.0.10
   volumes:
@@ -55,6 +57,9 @@ services:
   app:
     <<: *app
     command: ["serve"]
+    networks:
+      default:
+        aliases: [ff-web-internal]
     mem_limit: 1g
 
   # Фоновые задачи: загрузки по расписанию, расчёты, отчёты, уведомления.

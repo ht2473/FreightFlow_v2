@@ -158,6 +158,7 @@ export function scheduleLabel(seconds: number | undefined): string {
     return "Вручную";
   }
   const h = seconds / 3600;
+  if (h === 720) return "Раз в 30 дней";
   if (h === 168) {
     return "Раз в неделю";
   }

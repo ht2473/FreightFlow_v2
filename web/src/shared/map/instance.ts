@@ -6,6 +6,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // (Vite) относительный адрес воркера внутри MapLibre теряется.
 setWorkerUrl(workerUrl);
 
+export { MapLibreMap };
+
 let map: MapLibreMap | null = null;
 let container: HTMLDivElement | null = null;
 let styleReady = false;

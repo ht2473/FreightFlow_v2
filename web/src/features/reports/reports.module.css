@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-width: 380px;
+  min-width: min(380px, 100%);
 }
 
 .actions {
@@ -18,4 +18,14 @@
 .error {
   color: var(--crit);
   font-size: 12.5px;
+}
+
+@media (max-width: 900px) {
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .form {
+    min-width: 0;
+  }
 }

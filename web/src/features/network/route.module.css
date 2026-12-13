@@ -266,13 +266,13 @@
 
   .panel {
     width: auto;
-    max-height: 55vh;
+    max-height: none;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
 
   .mapArea {
-    min-height: 45vh;
+    min-height: 0;
   }
 }
 
@@ -301,4 +301,26 @@
   width: 18px;
   flex: none;
   border-top: 2px dashed var(--cat2);
+}
+
+@media (max-width: 900px) {
+  .titleRow,
+  .exports,
+  .legend {
+    flex-wrap: wrap;
+  }
+  .legend {
+    max-width: calc(100% - 28px);
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid > * {
+    min-width: 0;
+  }
+}
+@media (max-width: 520px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

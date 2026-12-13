@@ -1,5 +1,5 @@
 .app {
-  height: 100%;
+  height: 100dvh;
   display: flex;
 }
 
@@ -206,7 +206,7 @@
 }
 
 .notifications {
-  width: 280px;
+  width: min(280px, 100%);
   padding: 20px 16px;
   display: flex;
   flex-direction: column;
@@ -251,19 +251,74 @@
 
 @media (max-width: 900px) {
   .sidebar {
-    width: 64px;
+    width: 100%;
+    height: 100%;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
-
-  .groupTitle,
-  .navLabel,
-  .userText,
-  .brandText {
-    display: none;
+  .navLink {
+    height: 46px;
+    gap: 14px;
   }
-
-  .search {
-    width: auto;
+  .navLink svg {
+    width: 20px;
+    height: 20px;
+  }
+  .userText {
+    min-width: 0;
+  }
+  .userName {
+    display: block;
+  }
+  .closeNav {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+  .topbar {
+    gap: 2px;
+    padding: 0 8px;
+  }
+  .crumb {
+    font-size: 15px;
+    padding-left: 4px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  .navTrigger,
+  .menuTrigger,
+  .topbar .search {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--tx);
     flex: none;
+    padding: 0;
+  }
+  .search svg {
+    width: 19px;
+    height: 19px;
+  }
+  .navOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgb(16 20 28 / 40%);
+    z-index: 55;
+  }
+  .navModal {
+    position: relative;
+    width: min(320px, 90vw);
+    height: 100%;
+    box-shadow: var(--sh2);
+  }
+  .navDialog {
+    height: 100%;
+    outline: none;
+  }
+  .content {
+    padding: 16px 14px max(24px, env(safe-area-inset-bottom));
   }
 
   .search kbd {
@@ -302,7 +357,7 @@
 }
 
 .notificationPanel {
-  width: 360px;
+  width: min(360px, 100vw - 40px);
   max-height: 480px;
   overflow: auto;
   outline: none;
@@ -399,4 +454,14 @@
 .content:focus,
 .contentFull:focus {
   outline: none;
+}
+
+@media (max-width: 420px) {
+  .notificationHead {
+    flex-wrap: wrap;
+  }
+  .crumb {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
 }

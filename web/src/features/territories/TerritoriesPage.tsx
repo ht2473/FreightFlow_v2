@@ -67,7 +67,8 @@ export function TerritoryTable({
 }) {
   const columns = territoryColumns(withParent);
   return (
-    <div className={t.scroll}>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: прокрутка таблицы с клавиатуры
+    <section className={t.scroll} aria-label={`Прокрутка таблицы «${label}»`} tabIndex={0}>
       <table className={t.table} aria-label={label}>
         <thead>
           <tr>
@@ -106,7 +107,7 @@ export function TerritoryTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }
 

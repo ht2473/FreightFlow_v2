@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { color, type MapLayer, type Palette } from "@/shared/map/dataLayers";
+import { useCompact } from "@/shared/useCompact";
 import s from "./map.module.css";
 import { m } from "./messages";
 
@@ -19,7 +20,8 @@ export function Legend({ catalog, visible, palette }: { catalog: MapLayer[]; vis
 
 /** Содержимое легенды; сворачивается, чтобы не закрывать карту. */
 function LegendBody({ layers, palette }: { layers: MapLayer[]; palette: Palette }) {
-  const [open, setOpen] = useState(true);
+  const compact = useCompact();
+  const [open, setOpen] = useState(!compact);
   return (
     <>
       <button type="button" className={s.legendToggle} aria-expanded={open} onClick={() => setOpen(!open)}>

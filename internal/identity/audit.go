@@ -37,10 +37,13 @@ type AuditRecord struct {
 
 // AuditFilter — отбор записей журнала; Before — курсор (id последней записи предыдущей страницы).
 type AuditFilter struct {
-	ActorID *uuid.UUID
-	Action  string
-	Before  *uuid.UUID
-	Limit   int
+	Since, Until *time.Time
+	Query, Group string
+	FailuresOnly bool
+	ActorID      *uuid.UUID
+	Action       string
+	Before       *uuid.UUID
+	Limit        int
 }
 
 // Audit записывает событие в журнал. Используется и другими модулями через свои интерфейсы.
@@ -86,7 +89,8 @@ func (s *Service) ListAudit(ctx context.Context, f AuditFilter) ([]AuditRecord, 
 	if f.Action != "" {
 		action = &f.Action
 	}
-	rows, err := s.q.ListAudit(ctx, sqlc.ListAuditParams{ActorID: f.ActorID, Action: action, BeforeID: f.Before, Lim: int32(limit)})
+	rows, err := s.q.ListAudit(ctx, sqlc.ListAuditParams{ActorID: f.ActorID, Action: action, BeforeID: f.Before, Lim: int32(limit),
+		SinceAt: f.Since, UntilAt: f.Until, Needle: f.Query, ActionGroup: f.Group, FailuresOnly: f.FailuresOnly})
 	if err != nil {
 		return nil, fmt.Errorf("list audit: %w", err)
 	}
@@ -105,4 +109,21 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n]
+}
+
+// AuditOverview — сводка за сутки и текущее состояние очередей без содержимого заданий.
+type AuditOverview struct {
+	Events, Failures, Active, Waiting, Retry int64
+}
+
+func (s *Service) AuditOverview(ctx context.Context) (AuditOverview, error) {
+	var v AuditOverview
+	err := s.pool.QueryRow(ctx, `SELECT
+    (SELECT count(*) FROM core.audit_log WHERE at >= now() - interval '24 hours'),
+    (SELECT count(*) FROM core.audit_log WHERE at >= now() - interval '24 hours' AND right(action,6)='failed'),
+    count(*) FILTER (WHERE state='running'),
+    count(*) FILTER (WHERE state='available'),
+    count(*) FILTER (WHERE state='retryable')
+    FROM queue.river_job WHERE state IN ('running','available','retryable')`).Scan(&v.Events, &v.Failures, &v.Active, &v.Waiting, &v.Retry)
+	return v, err
 }

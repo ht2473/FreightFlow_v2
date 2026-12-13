@@ -2034,6 +2034,8 @@ export interface components {
             roles: string[];
             permissions: string[];
             totpEnabled: boolean;
+            /** @description Задан SMTP-сервер для отправки писем */
+            mailConfigured?: boolean;
         };
         UpdateProfile: {
             name: string;
@@ -2151,6 +2153,16 @@ export interface components {
             };
         };
         AuditPage: {
+            /** Format: int64 */
+            events24h: number;
+            /** Format: int64 */
+            failures24h: number;
+            /** Format: int64 */
+            activeJobs: number;
+            /** Format: int64 */
+            waitingJobs: number;
+            /** Format: int64 */
+            retryJobs: number;
             items: components["schemas"]["AuditRecord"][];
             /** Format: uuid */
             nextCursor?: string;
@@ -4401,6 +4413,13 @@ export interface operations {
     listAudit: {
         parameters: {
             query?: {
+                /** @description Поиск по инициатору, IP, идентификатору и типу объекта, коду действия */
+                q?: string;
+                since?: string;
+                /** @description Верхняя граница периода, не включая указанное время */
+                until?: string;
+                failures?: boolean;
+                group?: string;
                 actorId?: string;
                 action?: string;
                 /** @description Идентификатор последней записи предыдущей страницы */

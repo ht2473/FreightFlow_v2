@@ -148,3 +148,30 @@
   color: var(--tx2);
   font-size: 12.5px;
 }
+
+@media (max-width: 900px) {
+  .numberGroup {
+    min-width: 0;
+    height: 46px;
+  }
+  .numberInput {
+    font-size: 16px;
+    padding: 0 8px;
+  }
+  .stepper,
+  .comboButton {
+    width: 44px;
+    height: 44px;
+    flex: none;
+  }
+  .comboInput {
+    padding-right: 44px;
+  }
+  .radioGroup {
+    min-width: 0;
+  }
+  .radio {
+    min-height: 40px;
+    padding-top: 8px;
+  }
+}

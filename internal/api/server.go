@@ -67,11 +67,12 @@ type Deps struct {
 	// Alerts — правила оповещений и алерты.
 	Alerts *alerting.Service
 	// Notify — центр уведомлений и каналы доставки.
-	Notify   *notify.Service
-	Sessions *session.Manager
-	Mailer   Mailer
-	BaseURL  string
-	Log      *slog.Logger
+	Notify         *notify.Service
+	Sessions       *session.Manager
+	Mailer         Mailer
+	MailConfigured bool
+	BaseURL        string
+	Log            *slog.Logger
 	// Meters и Tracers — метрики и трассы операций; nil — глобальные провайдеры OpenTelemetry.
 	Meters  metric.MeterProvider
 	Tracers trace.TracerProvider
@@ -114,6 +115,7 @@ type Server struct {
 	tokenLimit       *ratelimit.Limiter
 	sessions         *session.Manager
 	mailer           Mailer
+	mailConfigured   bool
 	baseURL          string
 	requireAdminTOTP bool
 	log              *slog.Logger
@@ -131,7 +133,7 @@ func New(d Deps) (http.Handler, error) {
 		return nil, err
 	}
 	s := &Server{
-		identity: d.Identity, ingest: d.Ingest, layers: d.Layers, regulation: d.Regulation, routing: d.Routing, scenarios: d.Scenarios, alerts: d.Alerts, notify: d.Notify, facilities: d.Facilities, reports: d.Reports, views: d.Views, territories: d.Territories, search: d.Search, analytics: d.Analytics, sessions: d.Sessions, mailer: d.Mailer,
+		identity: d.Identity, ingest: d.Ingest, layers: d.Layers, regulation: d.Regulation, routing: d.Routing, scenarios: d.Scenarios, alerts: d.Alerts, notify: d.Notify, facilities: d.Facilities, reports: d.Reports, views: d.Views, territories: d.Territories, search: d.Search, analytics: d.Analytics, sessions: d.Sessions, mailer: d.Mailer, mailConfigured: d.MailConfigured,
 		baseURL: strings.TrimRight(d.BaseURL, "/"), log: d.Log, perms: permissionIndex(ops), readOps: readIndex(ops), routeLimit: d.RoutingLimit, requireAdminTOTP: d.RequireAdminTOTP,
 	}
 	if s.routeLimit == nil {
@@ -175,7 +177,7 @@ func (s *Server) GetMe(ctx context.Context) (*gen.Me, error) {
 	if err != nil {
 		return nil, err
 	}
-	return toMe(p, u), nil
+	return s.toMe(p, u), nil
 }
 
 func (s *Server) UpdateMe(ctx context.Context, req *gen.UpdateProfile) (*gen.Me, error) {
@@ -185,7 +187,7 @@ func (s *Server) UpdateMe(ctx context.Context, req *gen.UpdateProfile) (*gen.Me,
 		return nil, err
 	}
 	p.Name = u.Name
-	return toMe(p, u), nil
+	return s.toMe(p, u), nil
 }
 
 func (s *Server) GetSettings(ctx context.Context) (*gen.Settings, error) {
@@ -411,7 +413,13 @@ func (s *Server) ListRoles(ctx context.Context) ([]gen.Role, error) {
 }
 
 func (s *Server) ListAudit(ctx context.Context, params gen.ListAuditParams) (*gen.AuditPage, error) {
-	f := identity.AuditFilter{Limit: params.Limit.Or(50)}
+	f := identity.AuditFilter{Limit: params.Limit.Or(50), Query: strings.TrimSpace(params.Q.Or("")), Group: params.Group.Or(""), FailuresOnly: params.Failures.Or(false)}
+	if params.Since.Set {
+		f.Since = &params.Since.Value
+	}
+	if params.Until.Set {
+		f.Until = &params.Until.Value
+	}
 	if params.ActorId.Set {
 		id := params.ActorId.Value
 		f.ActorID = &id
@@ -427,7 +435,11 @@ func (s *Server) ListAudit(ctx context.Context, params gen.ListAuditParams) (*ge
 	if err != nil {
 		return nil, err
 	}
-	page := &gen.AuditPage{Items: make([]gen.AuditRecord, len(records))}
+	overview, err := s.identity.AuditOverview(ctx)
+	if err != nil {
+		return nil, err
+	}
+	page := &gen.AuditPage{Items: make([]gen.AuditRecord, len(records)), Events24h: overview.Events, Failures24h: overview.Failures, ActiveJobs: overview.Active, WaitingJobs: overview.Waiting, RetryJobs: overview.Retry}
 	for i, r := range records {
 		page.Items[i] = toAuditRecord(r)
 	}
@@ -439,12 +451,12 @@ func (s *Server) ListAudit(ctx context.Context, params gen.ListAuditParams) (*ge
 
 // --- Преобразования ---
 
-func toMe(p identity.Principal, u identity.User) *gen.Me {
+func (s *Server) toMe(p identity.Principal, u identity.User) *gen.Me {
 	perms := make([]string, len(p.Permissions))
 	for i, perm := range p.Permissions {
 		perms[i] = string(perm)
 	}
-	return &gen.Me{ID: u.ID, Email: u.Email, Name: u.Name, Roles: u.Roles, Permissions: perms, TotpEnabled: u.TOTPEnabled}
+	return &gen.Me{ID: u.ID, Email: u.Email, Name: u.Name, Roles: u.Roles, Permissions: perms, TotpEnabled: u.TOTPEnabled, MailConfigured: gen.NewOptBool(s.mailConfigured)}
 }
 
 func toUser(u identity.User) gen.User {
@@ -496,7 +508,10 @@ func toAuditRecord(r identity.AuditRecord) gen.AuditRecord {
 	var details map[string]json.RawMessage
 	if err := json.Unmarshal(r.Details, &details); err == nil {
 		for k, v := range details {
-			out.Details[k] = jx.Raw(v)
+			switch k {
+			case "method", "reason", "failed_logins", "email", "locked_until", "roles", "role", "from", "to", "status", "enabled", "run", "force", "template", "format", "kind", "closures", "targets", "criteria", "channels", "frequency", "durationMs", "source", "attempts", "channel", "responseCode", "bytes", "job", "attempt", "field", "action", "scope", "normalization", "scopes", "requestId", "route", "code", "phase":
+				out.Details[k] = jx.Raw(v)
+			}
 		}
 	}
 	return out

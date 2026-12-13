@@ -169,3 +169,39 @@
 .columns > * {
   margin-top: 0;
 }
+
+.page {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.columns > * {
+  min-width: 0;
+}
+.path,
+.summary {
+  min-width: 0;
+}
+.opBody {
+  overflow-x: auto;
+}
+@media (max-width: 900px) {
+  .op summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 10px;
+    min-height: 48px;
+  }
+  .summary {
+    grid-column: 1 / -1;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table {
+    display: block;
+    overflow-x: auto;
+  }
+  .steps {
+    padding-left: 18px;
+  }
+}

@@ -16,6 +16,7 @@ import { buildDataLayers, color, readPalette } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
 import { Badge, Button, Checkbox, IconButton, Select, Switch, TextField } from "@/shared/ui";
+import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { layerStates } from "../map/state";
@@ -231,7 +232,7 @@ function RouteWorkspace() {
 
   return (
     <div className={s.workspace}>
-      <aside className={s.panel} aria-label="Построение маршрута">
+      <MapPanel className={s.panel} label="Построение маршрута">
         <div className={s.titleRow}>
           <h1 className={s.title}>{mode === "route" ? "Маршрут грузовика" : "Изохроны доступности"}</h1>
           <Link to="/network/analysis" className={s.sectionLink}>
@@ -251,9 +252,12 @@ function RouteWorkspace() {
             { id: "isochrone", title: "Изохроны", content: null },
           ]}
         />
-        {status.data && !status.data.available && (
+        {(status.error || status.data?.available === false) && (
           <div className="notice notice-error" role="status">
-            Служба маршрутизации не запущена: граф собирается командой task routing:build, служба — task routing:up.
+            Расчёт маршрутов временно недоступен. Выбранные точки останутся на карте.
+            <Button size="sm" isDisabled={status.isFetching} onPress={() => void status.refetch()}>
+              {status.isFetching ? "Проверяем…" : "Проверить снова"}
+            </Button>
           </div>
         )}
         <section className={s.block}>
@@ -261,8 +265,8 @@ function RouteWorkspace() {
           {points.length === 0 ? (
             <p className={s.muted}>
               {mode === "route"
-                ? "Щёлкните на карте: первая точка — отправление, следующие — промежуточные и назначение."
-                : "Щёлкните на карте — точка отправления."}
+                ? "Нажмите на карту. Первая точка — отправление, следующие — промежуточные и назначение."
+                : "Укажите точку отправления на карте."}
             </p>
           ) : (
             <ol className={s.points}>
@@ -435,7 +439,14 @@ function RouteWorkspace() {
         <Button
           variant="primary"
           block
-          isDisabled={!vehicle || points.length < needed || build.isPending || iso.isPending}
+          isDisabled={
+            !!status.error ||
+            status.data?.available === false ||
+            !vehicle ||
+            points.length < needed ||
+            build.isPending ||
+            iso.isPending
+          }
           onPress={run}
         >
           <Route size={15} aria-hidden />{" "}
@@ -458,7 +469,7 @@ function RouteWorkspace() {
             compareName={profiles.data?.find((x) => x.code === compareCode)?.name}
           />
         )}
-      </aside>
+      </MapPanel>
       <RouteMap
         theme={theme}
         basemap={basemap.data}

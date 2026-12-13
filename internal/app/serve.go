@@ -63,7 +63,7 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	routingClient := routing.NewClient(cfg.ValhallaURL)
 	apiHandler, err := api.New(api.Deps{
 		Identity: ids, Ingest: mods.ingest, Layers: layers, Regulation: regulation.New(pool),
-		Routing: routing.NewService(pool, routingClient), Facilities: mods.facilities, Reports: mods.reports, Views: views.New(pool), Territories: territory.New(pool, mods.facilities), Search: search.New(pool, mods.facilities), Analytics: analytics.New(pool), Scenarios: mods.scenarios, Alerts: mods.alerts, Notify: mods.notify, Sessions: sessions, Mailer: mailer,
+		Routing: routing.NewService(pool, routingClient), Facilities: mods.facilities, Reports: mods.reports, Views: views.New(pool), Territories: territory.New(pool, mods.facilities), Search: search.New(pool, mods.facilities), Analytics: analytics.New(pool), Scenarios: mods.scenarios, Alerts: mods.alerts, Notify: mods.notify, Sessions: sessions, Mailer: mailer, MailConfigured: cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"),
 		BaseURL: cfg.BaseURL, Log: env.Log, Meters: rt.tel.Meters, Tracers: rt.tel.Tracers,
 		RequireAdminTOTP: !cfg.IsDev(),
 	})
@@ -109,7 +109,15 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 		httpx.WithRequestID(),
 		observe,
 		httpx.Recover(env.Log),
-		httpx.AccessLog(env.Log),
+		httpx.AccessLog(env.Log, func(ctx context.Context, status int, elapsed time.Duration) {
+			if ctx.Err() != nil {
+				return
+			}
+			actx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+			defer cancel()
+			// Только шаблон пути, без адресов, параметров и заголовков запроса.
+			_ = ids.Audit(actx, nil, identity.AuditEntry{Action: "http.failed", EntityType: "request", EntityID: httpx.RequestID(ctx), Details: map[string]any{"route": httpx.Route(ctx), "code": status, "durationMs": elapsed.Milliseconds()}}, identity.RequestMeta{})
+		}),
 		httpx.SecurityHeaders(!cfg.IsDev()),
 		crossOrigin,
 		httpx.WithClient(proxies...),

@@ -1,3 +1,5 @@
+import { CalendarDays, ChevronDown, ChevronUp } from "lucide-react";
+import { useState } from "react";
 import { Slider, SliderThumb, SliderTrack } from "react-aria-components";
 import { date } from "@/shared/format";
 import { Button } from "@/shared/ui";
@@ -10,31 +12,53 @@ const ahead = 183;
 
 /** Шкала времени слоя работ: день от сегодняшнего (0 — сегодня). */
 export function WorkDate({ offset, onChange }: { offset: number; onChange: (days: number) => void }) {
+  const [folded, setFolded] = useState(false);
   const day = new Date();
   day.setDate(day.getDate() + offset);
   return (
-    <div className={`${s.float} ${s.workDate}`}>
-      <Slider
-        className={s.workDateSlider}
-        aria-label={m.workDate}
-        minValue={-back}
-        maxValue={ahead}
-        step={1}
-        value={offset}
-        onChange={(v) => onChange(Array.isArray(v) ? (v[0] ?? 0) : v)}
-        formatOptions={{ style: "unit", unit: "day", signDisplay: "exceptZero" }}
+    <div className={`${s.float} ${s.workDate}`} data-folded={folded}>
+      <button
+        type="button"
+        className={s.dateToggle}
+        aria-expanded={!folded}
+        aria-label={folded ? `Развернуть шкалу работ, ${date(day.toISOString())}` : "Свернуть шкалу работ"}
+        onClick={() => setFolded(!folded)}
       >
-        <div className={s.workDateHead}>
-          <span className={s.workDateLabel}>{m.workDate}</span>
-          <b className="num">{date(day.toISOString())}</b>
-        </div>
-        <SliderTrack className={s.opacityTrack}>
-          <SliderThumb className={s.opacityThumb} />
-        </SliderTrack>
-      </Slider>
-      <Button size="sm" variant="ghost" isDisabled={offset === 0} onPress={() => onChange(0)}>
-        {m.today}
-      </Button>
+        {folded ? (
+          <>
+            <CalendarDays size={16} />
+            {date(day.toISOString())}
+            <ChevronDown size={16} />
+          </>
+        ) : (
+          <ChevronUp size={18} />
+        )}
+      </button>
+      {!folded && (
+        <>
+          <Slider
+            className={s.workDateSlider}
+            aria-label={m.workDate}
+            minValue={-back}
+            maxValue={ahead}
+            step={1}
+            value={offset}
+            onChange={(v) => onChange(Array.isArray(v) ? (v[0] ?? 0) : v)}
+            formatOptions={{ style: "unit", unit: "day", signDisplay: "exceptZero" }}
+          >
+            <div className={s.workDateHead}>
+              <span className={s.workDateLabel}>{m.workDate}</span>
+              <b className="num">{date(day.toISOString())}</b>
+            </div>
+            <SliderTrack className={s.opacityTrack}>
+              <SliderThumb className={s.opacityThumb} />
+            </SliderTrack>
+          </Slider>
+          <Button size="sm" variant="ghost" isDisabled={offset === 0} onPress={() => onChange(0)}>
+            {m.today}
+          </Button>
+        </>
+      )}
     </div>
   );
 }

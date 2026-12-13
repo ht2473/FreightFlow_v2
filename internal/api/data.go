@@ -19,10 +19,12 @@ func (s *Server) ListSources(ctx context.Context) ([]gen.SourceInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]gen.SourceInfo, len(list))
+	out := make([]gen.SourceInfo, 0, len(list))
 	now := time.Now()
-	for i, st := range list {
-		out[i] = toSourceInfo(st, now)
+	for _, st := range list {
+		if s.ingest.CanSchedule(st.Code) {
+			out = append(out, toSourceInfo(st, now))
+		}
 	}
 	return out, nil
 }

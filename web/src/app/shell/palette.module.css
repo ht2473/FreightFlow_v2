@@ -118,3 +118,18 @@
   text-align: center;
   color: var(--tx2);
 }
+
+@media (max-width: 900px) {
+  .overlay {
+    padding: 10px;
+  }
+  .menu {
+    max-height: min(58dvh, 480px);
+  }
+  .input {
+    font-size: 16px;
+  }
+  .item {
+    height: 46px;
+  }
+}

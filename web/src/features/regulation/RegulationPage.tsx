@@ -230,26 +230,28 @@ function CargoFrame({ frame }: { frame: Schemas["CargoFrame"] }) {
             />
             <KpiTile label="Протяжённость участков" value={frame.lengthKm} unit="км" source={source} />
           </div>
-          <table className={tableClass}>
-            <thead>
-              <tr>
-                <th>Округ</th>
-                <th className={cellClass.right}>Строк</th>
-                <th className={cellClass.right}>Найдено</th>
-                <th className={cellClass.right}>Участки, км</th>
-              </tr>
-            </thead>
-            <tbody>
-              {frame.okrugs.map((k) => (
-                <tr key={k.okrug}>
-                  <td>{k.okrug}</td>
-                  <td className={`${cellClass.right} num`}>{num(k.streets)}</td>
-                  <td className={`${cellClass.right} num`}>{num(k.matched)}</td>
-                  <td className={`${cellClass.right} num`}>{num(k.lengthKm, 1)}</td>
+          <div className={s.tableScroll}>
+            <table className={tableClass}>
+              <thead>
+                <tr>
+                  <th>Округ</th>
+                  <th className={cellClass.right}>Строк</th>
+                  <th className={cellClass.right}>Найдено</th>
+                  <th className={cellClass.right}>Участки, км</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {frame.okrugs.map((k) => (
+                  <tr key={k.okrug}>
+                    <td>{k.okrug}</td>
+                    <td className={`${cellClass.right} num`}>{num(k.streets)}</td>
+                    <td className={`${cellClass.right} num`}>{num(k.matched)}</td>
+                    <td className={`${cellClass.right} num`}>{num(k.lengthKm, 1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className={s.muted}>
             Строк с участком улицы: {num(frame.partial)}; на карте они показаны пунктиром. Перечень обновлён{" "}
             {ago(frame.updatedAt)}.
@@ -296,51 +298,55 @@ function Signs() {
           <div className={s.charts}>
             <div>
               <h3 className={s.chartTitle}>Виды знаков</h3>
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Знак</th>
-                    <th className={cellClass.right}>Всего</th>
-                    <th className={cellClass.right}>Привязано</th>
-                    <th className={cellClass.right}>Неоднозначно</th>
-                    <th className={cellClass.right}>Нет</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.types.map((t) => (
-                    <tr key={t.code}>
-                      <td>
-                        <span className="num">{t.code}</span> {t.name}
-                      </td>
-                      <td className={`${cellClass.right} num`}>{num(t.count)}</td>
-                      <td className={`${cellClass.right} num`}>{num(t.matched)}</td>
-                      <td className={`${cellClass.right} num`}>{num(t.ambiguous)}</td>
-                      <td className={`${cellClass.right} num`}>{num(t.unmatched)}</td>
+              <div className={s.tableScroll}>
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Знак</th>
+                      <th className={cellClass.right}>Всего</th>
+                      <th className={cellClass.right}>Привязано</th>
+                      <th className={cellClass.right}>Неоднозначно</th>
+                      <th className={cellClass.right}>Нет</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {d.types.map((t) => (
+                      <tr key={t.code}>
+                        <td>
+                          <span className="num">{t.code}</span> {t.name}
+                        </td>
+                        <td className={`${cellClass.right} num`}>{num(t.count)}</td>
+                        <td className={`${cellClass.right} num`}>{num(t.matched)}</td>
+                        <td className={`${cellClass.right} num`}>{num(t.ambiguous)}</td>
+                        <td className={`${cellClass.right} num`}>{num(t.unmatched)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
             <div>
               <h3 className={s.chartTitle}>Расхождения с OSM, участков</h3>
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Расхождение</th>
-                    <th>Ограничение</th>
-                    <th className={cellClass.right}>Участков</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.conflicts.map((c) => (
-                    <tr key={`${c.type}-${c.kind}`}>
-                      <td>{conflictLabel[c.type]}</td>
-                      <td>{restrictionKind[c.kind] ?? c.kind}</td>
-                      <td className={`${cellClass.right} num`}>{num(c.segments)}</td>
+              <div className={s.tableScroll}>
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Расхождение</th>
+                      <th>Ограничение</th>
+                      <th className={cellClass.right}>Участков</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {d.conflicts.map((c) => (
+                      <tr key={`${c.type}-${c.kind}`}>
+                        <td>{conflictLabel[c.type]}</td>
+                        <td>{restrictionKind[c.kind] ?? c.kind}</td>
+                        <td className={`${cellClass.right} num`}>{num(c.segments)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <p className={s.muted}>
                 Знак подтверждает ограничение, а его значение (масса, высота) берётся из OSM: в реестре знаков значений
                 нет.
@@ -465,17 +471,19 @@ function Permits() {
           </div>
           <div>
             <h3 className={s.chartTitle}>Превышенные параметры</h3>
-            <table className={tableClass}>
-              <tbody>
-                {d.exceeded.map((t) => (
-                  <tr key={t.name}>
-                    <td>{t.name}</td>
-                    <td className={`${cellClass.right} num`}>{num(t.count)}</td>
-                    <td className={`${cellClass.right} num`}>{num(d.total ? (100 * t.count) / d.total : null)} %</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className={s.tableScroll}>
+              <table className={tableClass}>
+                <tbody>
+                  {d.exceeded.map((t) => (
+                    <tr key={t.name}>
+                      <td>{t.name}</td>
+                      <td className={`${cellClass.right} num`}>{num(t.count)}</td>
+                      <td className={`${cellClass.right} num`}>{num(d.total ? (100 * t.count) / d.total : null)} %</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <p className={s.muted}>
               Всего разрешений: {num(d.total)}; одно разрешение может превышать несколько параметров. Допустимая масса
               зависит от числа осей — разрез по массе ориентировочный.
@@ -491,60 +499,62 @@ function Documents({ docs, pages }: { docs: Doc[]; pages: Schemas["OfficialPage"
   const page = new Map(pages.map((p) => [p.code, p]));
   return (
     <Section title="Правовые основания и официальные страницы" flush>
-      <table className={tableClass}>
-        <thead>
-          <tr>
-            <th>Документ</th>
-            <th>Орган</th>
-            <th>Статус</th>
-            <th>Сверка</th>
-          </tr>
-        </thead>
-        <tbody>
-          {docs.map((d) => {
-            const st = docStatus[d.status];
-            const p = page.get(d.code);
-            return (
-              <tr key={d.code}>
-                <td>
-                  <div className={s.docTitle}>
-                    {d.url ? (
-                      <a href={d.url} target="_blank" rel="noreferrer">
-                        {d.title} <ExternalLink size={12} aria-label="(открывается в новой вкладке)" />
-                      </a>
-                    ) : (
-                      d.title
-                    )}
-                  </div>
-                  <div className={s.muted}>
-                    {docRequisites(d)}
-                    {d.effectiveOn && <> · вступает в силу {date(d.effectiveOn)}</>}
-                    {d.amends && <> · изменяет {docs.find((x) => x.code === d.amends)?.number}</>}
-                  </div>
-                  {d.summary && <div className={s.docSummary}>{d.summary}</div>}
-                </td>
-                <td className={s.muted}>{d.authority}</td>
-                <td>
-                  <Badge tone={st.tone}>{st.label}</Badge>
-                </td>
-                <td>
-                  {d.verifiedOn ? date(d.verifiedOn) : "—"}
-                  {p && (
-                    <div className={s.muted}>
-                      проверено {ago(p.fetchedAt)}
-                      {p.changedSinceVerification && (
-                        <div>
-                          <Badge tone="warn">изменилась</Badge>
-                        </div>
+      <div className={s.tableScroll}>
+        <table className={tableClass}>
+          <thead>
+            <tr>
+              <th>Документ</th>
+              <th>Орган</th>
+              <th>Статус</th>
+              <th>Сверка</th>
+            </tr>
+          </thead>
+          <tbody>
+            {docs.map((d) => {
+              const st = docStatus[d.status];
+              const p = page.get(d.code);
+              return (
+                <tr key={d.code}>
+                  <td>
+                    <div className={s.docTitle}>
+                      {d.url ? (
+                        <a href={d.url} target="_blank" rel="noreferrer">
+                          {d.title} <ExternalLink size={12} aria-label="(открывается в новой вкладке)" />
+                        </a>
+                      ) : (
+                        d.title
                       )}
                     </div>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                    <div className={s.muted}>
+                      {docRequisites(d)}
+                      {d.effectiveOn && <> · вступает в силу {date(d.effectiveOn)}</>}
+                      {d.amends && <> · изменяет {docs.find((x) => x.code === d.amends)?.number}</>}
+                    </div>
+                    {d.summary && <div className={s.docSummary}>{d.summary}</div>}
+                  </td>
+                  <td className={s.muted}>{d.authority}</td>
+                  <td>
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                  </td>
+                  <td>
+                    {d.verifiedOn ? date(d.verifiedOn) : "—"}
+                    {p && (
+                      <div className={s.muted}>
+                        проверено {ago(p.fetchedAt)}
+                        {p.changedSinceVerification && (
+                          <div>
+                            <Badge tone="warn">изменилась</Badge>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </Section>
   );
 }

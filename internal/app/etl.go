@@ -28,10 +28,11 @@ import (
 func newIngest(ctx context.Context, env *Env, rt *runtime, client *jobs.Client) (*ingest.Service, error) {
 	cfg := env.Config
 	svc, err := ingest.NewService(ingest.Deps{
-		Pool:  rt.pool,
-		Blobs: rt.blobs,
-		Jobs:  client,
-		Log:   env.Log.With("component", "ingest"),
+		Pool:          rt.pool,
+		ServerSources: cfg.ServerSources,
+		Blobs:         rt.blobs,
+		Jobs:          client,
+		Log:           env.Log.With("component", "ingest"),
 		Secrets: map[string]string{
 			"FF_MOSDATA_API_KEY": cfg.MosDataAPIKey,
 		},

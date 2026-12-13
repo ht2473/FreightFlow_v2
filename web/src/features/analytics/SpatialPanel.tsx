@@ -167,7 +167,7 @@ function Clusters() {
               DBSCAN по {num(q.data.total)} объектам: радиус {num(q.data.epsM)} м, не меньше {q.data.minPoints}{" "}
               объектов; кластеров {num(q.data.clusters.length)}, вне кластеров {num(q.data.noise)}.
             </p>
-            <div>
+            <div className={s.tableScroll}>
               <table className={t.table} aria-label="Кластеры объектов">
                 <thead>
                   <tr>

@@ -1,15 +1,38 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Check, CircleHelp, Compass, LogOut, Search, User } from "lucide-react";
-import { useEffect } from "react";
-import { Button as AriaButton, Menu, MenuItem, MenuTrigger, Popover, Separator } from "react-aria-components";
+import {
+  Check,
+  CircleHelp,
+  Compass,
+  LogOut,
+  Menu as MenuIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  User,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Button as AriaButton,
+  Dialog,
+  DialogTrigger,
+  Menu,
+  MenuItem,
+  MenuTrigger,
+  Modal,
+  ModalOverlay,
+  Popover,
+  Separator,
+} from "react-aria-components";
 import { navGroups, titleFor } from "@/app/nav";
 import { useServerDataSync } from "@/shared/api/events";
 import { can, initials, useMe } from "@/shared/auth";
 import { roleTitle } from "@/shared/names";
 import type { Theme } from "@/shared/theme";
 import { useThemePreference, useThemeSync } from "@/shared/themePreference";
-import { menuItemClass, menuSeparatorClass, popoverClass } from "@/shared/ui";
+import { IconButton, menuItemClass, menuSeparatorClass, popoverClass } from "@/shared/ui";
 import { ToastRegion } from "@/shared/ui/toast";
+import { useCompact } from "@/shared/useCompact";
 import { CommandPalette, useCommandPalette } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import s from "./shell.module.css";
@@ -36,6 +59,9 @@ function Workspace({ pathname }: { pathname: string }) {
   const title = titleFor(pathname);
   const palette = useCommandPalette();
   useThemeSync();
+  const compact = useCompact();
+  const [folded, setFolded] = useState(false);
+  const NavIcon = folded ? PanelLeftOpen : PanelLeftClose;
 
   useEffect(() => {
     document.title = `${title} — FreightFlow`;
@@ -58,51 +84,83 @@ function Workspace({ pathname }: { pathname: string }) {
     pathname.startsWith("/alerts/rules/") ||
     pathname.startsWith("/site-selection");
 
+  const navigation = (close?: () => void) => (
+    <aside className={s.sidebar}>
+      {close && (
+        <div className={s.closeNav}>
+          <IconButton label="Закрыть меню" onPress={close}>
+            <X size={20} />
+          </IconButton>
+        </div>
+      )}
+      <Link to="/dashboard" className={s.brand} onClick={close}>
+        <span className={s.brandMark} aria-hidden>
+          FF
+        </span>
+        <span className={s.brandText}>FreightFlow</span>
+      </Link>
+      <nav className={s.nav} aria-label="Разделы">
+        {navGroups.map((g) => {
+          const items = g.items.filter((it) => can(user, it.permission));
+          if (items.length === 0) {
+            return null;
+          }
+          return (
+            <div key={g.title}>
+              <div className={s.groupTitle}>{g.title}</div>
+              {items.map((it) => (
+                <Link key={it.to} to={it.to} className={s.navLink} onClick={close} title={it.title}>
+                  <it.icon size={17} strokeWidth={1.7} aria-hidden />
+                  <span className={s.navLabel}>{it.title}</span>
+                </Link>
+              ))}
+            </div>
+          );
+        })}
+      </nav>
+      <Link to="/profile" className={s.user} onClick={close}>
+        <Avatar name={user.name} />
+        <span className={s.userText}>
+          <span className={s.userName}>{user.name}</span>
+          <span className={s.userRole}>{role}</span>
+        </span>
+      </Link>
+    </aside>
+  );
+
   return (
     <div className={s.app}>
-      {/* Первая по Tab: мимо меню из двух десятков пунктов сразу к содержимому страницы. */}
       <a className={s.skip} href="#content">
         К содержанию
       </a>
-      <aside className={s.sidebar}>
-        <Link to="/dashboard" className={s.brand}>
-          <span className={s.brandMark} aria-hidden>
-            FF
-          </span>
-          <span className={s.brandText}>FreightFlow</span>
-        </Link>
-        <nav className={s.nav} aria-label="Разделы">
-          {navGroups.map((g) => {
-            const items = g.items.filter((it) => can(user, it.permission));
-            if (items.length === 0) {
-              return null;
-            }
-            return (
-              <div key={g.title}>
-                <div className={s.groupTitle}>{g.title}</div>
-                {items.map((it) => (
-                  <Link key={it.to} to={it.to} className={s.navLink} title={it.title}>
-                    <it.icon size={17} strokeWidth={1.7} aria-hidden />
-                    <span className={s.navLabel}>{it.title}</span>
-                  </Link>
-                ))}
-              </div>
-            );
-          })}
-        </nav>
-        <Link to="/profile" className={s.user}>
-          <Avatar name={user.name} />
-          <span className={s.userText}>
-            <span className={s.userName}>{user.name}</span>
-            <span className={s.userRole}>{role}</span>
-          </span>
-        </Link>
-      </aside>
-
+      {!compact && !folded && navigation()}
       <div className={s.main}>
         <header className={s.topbar}>
+          {!compact && (
+            <IconButton
+              label={folded ? "Развернуть меню разделов" : "Свернуть меню разделов"}
+              onPress={() => setFolded(!folded)}
+            >
+              <NavIcon size={19} />
+            </IconButton>
+          )}
+          {compact && (
+            <DialogTrigger>
+              <AriaButton className={s.navTrigger} aria-label="Открыть меню разделов">
+                <MenuIcon size={22} aria-hidden />
+              </AriaButton>
+              <ModalOverlay isDismissable className={s.navOverlay}>
+                <Modal className={s.navModal}>
+                  <Dialog aria-label="Меню разделов" className={s.navDialog}>
+                    {({ close }) => navigation(close)}
+                  </Dialog>
+                </Modal>
+              </ModalOverlay>
+            </DialogTrigger>
+          )}
           <div className={s.crumb}>
-            Москва / <b>{title}</b>
+            {!compact && "Москва / "}
+            <b>{title}</b>
           </div>
           <AriaButton className={s.search} onPress={() => palette.setOpen(true)}>
             <Search size={15} aria-hidden />

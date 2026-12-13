@@ -15260,6 +15260,26 @@ func (s *Server) handleListAuditRequest(args [0]string, argsEscaped bool, w http
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "since",
+					In:   "query",
+				}: params.Since,
+				{
+					Name: "until",
+					In:   "query",
+				}: params.Until,
+				{
+					Name: "failures",
+					In:   "query",
+				}: params.Failures,
+				{
+					Name: "group",
+					In:   "query",
+				}: params.Group,
+				{
 					Name: "actorId",
 					In:   "query",
 				}: params.ActorId,

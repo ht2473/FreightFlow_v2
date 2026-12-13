@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/netip"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -50,15 +51,26 @@ SELECT id, at, actor_id, actor_label, action, entity_type, entity_id, ip, user_a
 WHERE ($1::uuid IS NULL OR actor_id = $1)
   AND ($2::text IS NULL OR action = $2)
   AND ($3::uuid IS NULL OR id < $3)
+  AND ($4::timestamptz IS NULL OR at >= $4)
+  AND ($5::timestamptz IS NULL OR at < $5)
+  AND (NOT $6::boolean OR right(action, 6) = 'failed')
+  AND ($7::text = '' OR split_part(action, '.', 1) = $7)
+  AND ($8::text = '' OR strpos(lower(concat_ws(' ', id::text, actor_label, actor_id::text, entity_type,
+       entity_id, host(ip), action, details->>'email', details->>'run', details->>'source')), lower($8)) > 0)
 ORDER BY id DESC
-LIMIT $4
+LIMIT $9
 `
 
 type ListAuditParams struct {
-	ActorID  *uuid.UUID
-	Action   *string
-	BeforeID *uuid.UUID
-	Lim      int32
+	ActorID      *uuid.UUID
+	Action       *string
+	BeforeID     *uuid.UUID
+	SinceAt      *time.Time
+	UntilAt      *time.Time
+	FailuresOnly bool
+	ActionGroup  string
+	Needle       string
+	Lim          int32
 }
 
 func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]CoreAuditLog, error) {
@@ -66,6 +78,11 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]CoreAud
 		arg.ActorID,
 		arg.Action,
 		arg.BeforeID,
+		arg.SinceAt,
+		arg.UntilAt,
+		arg.FailuresOnly,
+		arg.ActionGroup,
+		arg.Needle,
 		arg.Lim,
 	)
 	if err != nil {

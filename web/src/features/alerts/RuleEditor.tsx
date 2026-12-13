@@ -11,6 +11,7 @@ import { $api, fetchClient, problemMessage, type Schemas } from "@/shared/api/cl
 import { color } from "@/shared/map/dataLayers";
 import { Button, Checkbox, IconButton, Select, Switch, TextField } from "@/shared/ui";
 import { NumberField } from "@/shared/ui/fields";
+import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { PlaceSearch } from "../network/PlaceSearch";
@@ -315,7 +316,7 @@ function RuleEditor() {
 
   return (
     <div className={sc.workspace}>
-      <aside className={sc.panel} aria-label="Правило оповещения">
+      <MapPanel className={sc.panel} label="Правило оповещения">
         <div className={sc.titleRow}>
           <h1 className={sc.title}>{ruleId ? "Правило" : "Новое правило"}</h1>
           <Link to="/alerts" search={{ tab: "rules" }} className={sc.back}>
@@ -573,7 +574,7 @@ function RuleEditor() {
             </Button>
           )}
         </div>
-      </aside>
+      </MapPanel>
       <div className={sc.maps}>
         <MainMap style={style} fit={fit} hint={hint} label="Область правила" onMap={setMap} />
       </div>

@@ -40,8 +40,10 @@ const (
 
 // Deps — зависимости сервиса загрузок.
 type Deps struct {
-	Pool  *pgxpool.Pool
-	Blobs *blob.Store
+	// ServerSources ограничивает ручные и плановые запуски на этом сервере. CLI и каталог данных сохраняются.
+	ServerSources []string
+	Pool          *pgxpool.Pool
+	Blobs         *blob.Store
 	// Jobs ставит запуски в очередь; nil — только синхронные запуски (CLI).
 	Jobs *jobs.Client
 	Log  *slog.Logger
@@ -119,10 +121,15 @@ func (s *Service) Sync(ctx context.Context) error {
 	})
 }
 
+// CanSchedule оставляет внешние источники в справке и отчётах о качестве.
+func (s *Service) CanSchedule(code string) bool {
+	return len(s.d.ServerSources) == 0 || slices.Contains(s.d.ServerSources, code)
+}
+
 // Enqueue создаёт запуск и ставит его в очередь в одной транзакции.
 func (s *Service) Enqueue(ctx context.Context, code string, trigger Trigger, force bool, by *uuid.UUID) (Run, error) {
 	src, ok := s.sources[code]
-	if !ok {
+	if !ok || !s.CanSchedule(code) {
 		return Run{}, ErrUnknownSource
 	}
 	if s.d.Jobs == nil {

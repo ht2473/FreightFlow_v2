@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   Button as AriaButton,
@@ -200,9 +200,14 @@ export function Modal({
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={s.overlay}>
       <AriaModal className={s.modal}>
         <Dialog className={s.dialog}>
-          <Heading slot="title" className={s.dialogTitle}>
-            {title}
-          </Heading>
+          <header className={s.dialogHeader}>
+            <Heading slot="title" className={s.dialogTitle}>
+              {title}
+            </Heading>
+            <IconButton label="Закрыть окно" onPress={() => onOpenChange(false)}>
+              <X size={18} />
+            </IconButton>
+          </header>
           {description && <p className="muted">{description}</p>}
           {children && <div className={s.dialogBody}>{children}</div>}
           {actions && <div className={s.dialogActions}>{actions}</div>}

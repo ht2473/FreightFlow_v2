@@ -116,3 +116,20 @@
 .tooltip[data-placement="right"] .tooltipArrow svg {
   transform: rotate(90deg);
 }
+
+@media (max-width: 900px) {
+  .drawerTitles,
+  .drawerBody {
+    overflow-wrap: anywhere;
+  }
+  .drawerHeader {
+    padding: 12px 12px 10px 14px;
+  }
+  .drawerBody {
+    padding: 0 14px 16px;
+  }
+  .drawerFooter {
+    flex-wrap: wrap;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  }
+}

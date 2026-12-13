@@ -61,7 +61,7 @@ func (w *ScheduleWorker) Work(ctx context.Context, job *river.Job[ScheduleArgs])
 	if err != nil {
 		return err
 	}
-	if !st.Enabled {
+	if !st.Enabled || !w.Service.CanSchedule(job.Args.Source) {
 		return nil
 	}
 	_, err = w.Service.Enqueue(ctx, job.Args.Source, TriggerSchedule, false, nil)
@@ -103,7 +103,7 @@ func Register(reg *jobs.Registry, svc *Service) {
 			}
 			reg.RequireTools(queue, d.Tools...)
 		}
-		if d.Interval == 0 {
+		if d.Interval == 0 || !svc.CanSchedule(d.Code) {
 			continue
 		}
 		reg.Every("ingest.schedule."+d.Code, d.Interval, ScheduleArgs{Source: d.Code},
