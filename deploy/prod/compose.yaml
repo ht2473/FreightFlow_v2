@@ -62,7 +62,8 @@ services:
         aliases: [ff-web-internal]
     mem_limit: 1g
 
-  # Фоновые задачи: загрузки по расписанию, расчёты, отчёты, уведомления.
+  # Фоновые задачи: загрузки по расписанию, расчёты, отчёты, уведомления. Вырезка регионов OSM
+  # (osmium) занимает до 3–4 ГБ: при 2 ГБ обработка уходила в подкачку.
   worker:
     <<: *app
     command: ["worker"]
@@ -70,7 +71,7 @@ services:
       <<: *app-env
       # Одна задача сценария в очереди. Оставляем запас для запросов с карты.
       FF_SCENARIO_MATRIX_WORKERS: "${FF_SCENARIO_MATRIX_WORKERS:-3}"
-    mem_limit: 2g
+    mem_limit: 4g
 
   db:
     build:
