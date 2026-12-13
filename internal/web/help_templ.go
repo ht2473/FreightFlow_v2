@@ -862,19 +862,20 @@ type guideSection struct {
 }
 
 var guide = []guideSection{
-	{"Дашборд", "/dashboard", "Ключевые показатели, ряды с прогнозами, рейтинги и обновления данных. «Настроить» — свой набор виджетов."},
-	{"Карта", "/map", "Подложка и слои: объекты, ограничения, работы на дату, зоны, стоянки, ячейки H3. Выделение области со сводкой, измерение, сохранённые виды, изображение карты с легендой."},
+	{"Дашборд", "/dashboard", "Нажмите «Настроить», чтобы добавить или убрать виджет. Перемещайте карточки стрелками или за верхнюю панель. Порядок сохраняется автоматически. Последнее изменение можно отменить."},
+	{"Карта", "/map", "Для поиска адреса выберите «Что здесь?» и укажите точку. Из карточки можно построить маршрут. Разверните «Работы на дату», чтобы изменить день. На снимке карты легенда и источники расположены под картой."},
+	{"Обстановка", "/operations", "Выберите период планов от 7 до 90 дней. Нажмите «К списку работ» на карточке показателя, чтобы открыть соответствующие записи. Даты работ указаны по Москве."},
 	{"Алерты", "/alerts", "Лента алертов по вашим правилам в реальном времени, подтверждение, назначение, комментарии. Вкладка «Правила» — конструктор: коридор или область рисуются на карте."},
 	{"Объекты", "/facilities", "Реестр с фасетами и фильтрами, выгрузка CSV, XLSX, GeoJSON, GeoPackage; карточка объекта с доступностью, ограничениями и работами рядом, паспорт PDF."},
 	{"Территории", "/territories", "Округа и районы с показателями и местом в рейтинге; профиль территории и сводка PDF."},
 	{"Транспортная сеть", "/network", "Маршрут грузовика с учётом ограничений и зон, изохроны, матрица времени, сетевой анализ: значимость участков, узкие места, критичные элементы."},
 	{"Регулирование", "/regulation", "Правила зон ограничения с основаниями, грузовой каркас, статистика пропусков и спецразрешений."},
-	{"Аналитика", "/analytics", "Каталог показателей с картограммами, сводные индексы с весами, ряды и прогнозы, горячие точки и кластеры."},
-	{"Сценарии", "/scenarios", "Расчёты «что если»: перекрытия, правила зон, новый объект — переключение базы и сценария на одной карте; если цель закрыта правилами зон для выбранного ТС, это указано в итогах; устойчивость сети."},
+	{"Аналитика", "/analytics", "В «Методиках» ищите показатель по названию, коду или формуле. В пространственном анализе выберите «Кластеры объектов» и нажмите номер кластера, чтобы найти его на карте."},
+	{"Сценарии", "/scenarios", "Задайте перекрытие, правила зон или новый объект и нажмите «Рассчитать». Можно уйти со страницы и вернуться через список сценариев. После отмены условия сохраняются. Переключайте «База» и «Сценарий» на одной карте, чтобы сравнить доступность."},
 	{"Оценка локации", "/site-selection", "Подбор мест для нового объекта: критерии по ячейкам H3, исключающие зоны, веса (вручную или МАИ), рейтинг TOPSIS; сохранённая оценка открывается сразу с картой пригодности и кандидатами."},
 	{"Отчёты", "/reports", "Отчёты PDF и XLSX по шаблонам, расписания с рассылкой на почту. Отчёт хранится неделю."},
 	{"API", "/api-docs", "Документация программного доступа, токены, вебхуки."},
-	{"Профиль", "/profile", "Имя, тема, пароль, двухфакторная защита, уведомления (почта, Telegram, вебхуки), токены API."},
+	{"Профиль", "/profile", "Здесь можно изменить имя, тему, пароль и двухфакторную защиту, настроить доставку уведомлений и управлять токенами API. Интервалы в таблицах, анимация и история поиска настраиваются отдельно в каждом браузере."},
 }
 
 func helpGuidePage(p page, current string) templ.Component {
@@ -906,7 +907,7 @@ func helpGuidePage(p page, current string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "<p class=\"help-lead\">FreightFlow — мониторинг и анализ логистической инфраструктуры Москвы на открытых данных. Поиск по всей системе — <kbd>Ctrl</kbd> + <kbd>K</kbd>: объекты, адреса, улицы, районы, правовые акты, работы; запрос вида «склады ЮВАО больше 10 000 м² у МКАД» разбирается в фильтры реестра.</p><div class=\"help-grid\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "<p class=\"help-lead\">FreightFlow — мониторинг и анализ логистической инфраструктуры Москвы на открытых данных. Откройте поиск через лупу или <kbd>Ctrl</kbd> + <kbd>K</kbd>. Введите название раздела, адрес или запрос «склады ЮВАО больше 10 000 м² у МКАД», чтобы перейти к отфильтрованному списку. Краткий обзор можно повторить через меню профиля в разделе «Знакомство с системой».</p><p>Колокольчик открывает уведомления. Во вкладке «Непрочитанные» собраны новые сообщения. Входящие можно перенести в архив, а нужные сообщения вернуть обратно.</p><div class=\"help-grid\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -918,7 +919,7 @@ func helpGuidePage(p page, current string) templ.Component {
 				var templ_7745c5c3_Var45 string
 				templ_7745c5c3_Var45, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(g.Path)).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 250, Col: 40}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 256, Col: 40}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var45)
 				if templ_7745c5c3_Err != nil {
@@ -931,7 +932,7 @@ func helpGuidePage(p page, current string) templ.Component {
 				var templ_7745c5c3_Var46 string
 				templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(g.Title)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 250, Col: 52}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 256, Col: 52}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
 				if templ_7745c5c3_Err != nil {
@@ -944,7 +945,7 @@ func helpGuidePage(p page, current string) templ.Component {
 				var templ_7745c5c3_Var47 string
 				templ_7745c5c3_Var47, templ_7745c5c3_Err = templ.JoinStringErrs(g.Text)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 251, Col: 16}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 257, Col: 16}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var47))
 				if templ_7745c5c3_Err != nil {
@@ -1005,7 +1006,7 @@ func helpAboutPage(p page, current, version string) templ.Component {
 			var templ_7745c5c3_Var50 string
 			templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.JoinStringErrs(version)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 271, Col: 42}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 277, Col: 42}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var50))
 			if templ_7745c5c3_Err != nil {

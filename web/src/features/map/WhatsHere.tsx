@@ -28,7 +28,7 @@ export function WhatsHere({ point, onClose }: { point: [number, number]; onClose
           <dt>Адрес</dt>
           <dd>
             {rev.isError ? (
-              <Button size="sm" aria-label="Копировать координаты" onPress={() => void rev.refetch()}>
+              <Button size="sm" onPress={() => void rev.refetch()}>
                 Повторить поиск
               </Button>
             ) : address ? (
@@ -54,6 +54,7 @@ export function WhatsHere({ point, onClose }: { point: [number, number]; onClose
       <div className={s.drawActions}>
         <Button
           size="sm"
+          aria-label="Копировать координаты"
           onPress={async () => {
             try {
               await navigator.clipboard.writeText(coords);
