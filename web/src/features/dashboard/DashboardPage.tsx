@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Settings2,
   SlidersHorizontal,
+  Undo2,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -50,24 +51,31 @@ function Dashboard() {
   const dash = $api.useQuery("get", "/me/dashboard");
   const metrics = useMetrics();
   const [editing, setEditing] = useState(false);
+  const [undo, setUndo] = useState<Widget[] | null>(null);
   const [adding, setAdding] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["get", "/me/dashboard"] });
   const save = $api.useMutation("put", "/me/dashboard", {
+    scope: { id: "dashboard-save" },
     onError: (e) => {
+      setUndo(null);
       toast.error(problemMessage(e));
       void refresh();
     },
   });
   const reset = $api.useMutation("delete", "/me/dashboard", {
+    scope: { id: "dashboard-save" },
+    onError: (e) => toast.error(problemMessage(e)),
     onSuccess: () => {
       toast.success("Дашборд по умолчанию");
-      void refresh();
+      setUndo(widgets);
+      return refresh();
     },
   });
   const widgets = dash.data?.widgets ?? [];
   // Новый набор сразу записывается в кеш запроса: порядок не откатывается, пока сервер сохраняет;
   // при ошибке набор перечитывается.
-  const store = (next: Widget[]) => {
+  const store = (next: Widget[], canUndo = true) => {
+    setUndo(canUndo ? widgets : null);
     qc.setQueriesData<typeof dash.data>({ queryKey: ["get", "/me/dashboard"] }, (old) =>
       old ? { ...old, widgets: next, own: true } : old,
     );
@@ -82,6 +90,12 @@ function Dashboard() {
     if (w) {
       next.splice(to, 0, w);
       store(next);
+      requestAnimationFrame(() =>
+        document
+          .getElementById(`widget-${widgetKey(w)}`)
+          ?.querySelector('[role="toolbar"]')
+          ?.scrollIntoView({ block: "nearest" }),
+      );
     }
   };
   // Перетаскивание в режиме настройки: откуда взят виджет и над каким он сейчас.
@@ -101,17 +115,35 @@ function Dashboard() {
           <>
             {editing && (
               <>
-                <Button size="sm" onPress={() => setAdding(true)} isDisabled={widgets.length >= 16}>
+                <Button size="sm" onPress={() => setAdding(true)} isDisabled={widgets.length >= 16 || reset.isPending}>
                   <Plus size={14} aria-hidden /> Добавить виджет
                 </Button>
+                {undo && (
+                  <Button size="sm" isDisabled={reset.isPending} onPress={() => store(undo, false)}>
+                    <Undo2 size={14} aria-hidden />
+                    Отменить действие
+                  </Button>
+                )}
                 {dash.data?.own && (
-                  <Button size="sm" variant="ghost" onPress={() => reset.mutate({})}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={reset.isPending || save.isPending}
+                    onPress={() => reset.mutate({})}
+                  >
                     <RotateCcw size={14} aria-hidden /> По умолчанию
                   </Button>
                 )}
               </>
             )}
-            <Button size="sm" variant={editing ? "primary" : undefined} onPress={() => setEditing(!editing)}>
+            <Button
+              size="sm"
+              variant={editing ? "primary" : undefined}
+              onPress={() => {
+                setEditing(!editing);
+                setUndo(null);
+              }}
+            >
               <Settings2 size={14} aria-hidden /> {editing ? "Готово" : "Настроить"}
             </Button>
           </>
@@ -119,17 +151,18 @@ function Dashboard() {
       />
       {editing && (
         <p className={s.hint}>
-          Порядок карточек меняется перетаскиванием или стрелками на панели над карточкой. Изменения сохраняются сразу.
+          Меняйте порядок стрелками или перетаскивайте карточки за верхнюю панель. Изменения сохраняются автоматически.
         </p>
       )}
       {dash.isPending ? (
         <Skeleton height={300} />
       ) : (
-        <div className={`${s.grid}${editing ? ` ${s.editingGrid}` : ""}`}>
+        <div className={s.grid}>
           {widgets.map((w, i) => (
             // biome-ignore lint/a11y/noStaticElementInteractions: перетаскивание мышью дублируется кнопками «раньше/позже»
             <div
               key={widgetKey(w)}
+              id={`widget-${widgetKey(w)}`}
               className={[
                 s.cell,
                 w.kind === "series" ? s.wide : "",
@@ -137,8 +170,12 @@ function Dashboard() {
                 dragFrom === i ? s.dragging : "",
                 dragOver === i && dragFrom !== i ? s.dropTarget : "",
               ].join(" ")}
-              draggable={editing}
+              draggable={editing && !reset.isPending}
               onDragStart={(e) => {
+                if ((e.target as HTMLElement).closest("a,button,input")) {
+                  e.preventDefault();
+                  return;
+                }
                 e.dataTransfer.effectAllowed = "move";
                 e.dataTransfer.setData("text/plain", String(i));
                 setDragFrom(i);
@@ -158,18 +195,44 @@ function Dashboard() {
               }}
               onDragEnd={endDrag}
             >
-              <WidgetCard w={w} />
               {editing && (
                 <EditTools
                   title={widgetTitle(w, metrics.byCode)}
-                  first={i === 0}
-                  last={i === widgets.length - 1}
+                  position={i + 1}
+                  count={widgets.length}
+                  first={i === 0 || reset.isPending}
+                  last={i === widgets.length - 1 || reset.isPending}
+                  busy={reset.isPending}
                   onMove={(d) => move(i, i + d)}
                   onRemove={() => store(widgets.filter((_, j) => j !== i))}
                 />
               )}
+              <WidgetCard w={w} />
             </div>
           ))}
+        </div>
+      )}
+      {editing && (
+        <div className={s.editFooter}>
+          <span role="status">
+            {save.isPending || reset.isPending ? "Сохранение…" : `Виджетов — ${widgets.length} из 16`}
+          </span>
+          {undo && (
+            <Button size="sm" isDisabled={reset.isPending} onPress={() => store(undo, false)}>
+              <Undo2 size={14} aria-hidden />
+              Отменить последнее изменение
+            </Button>
+          )}
+          <Button
+            size="sm"
+            onPress={() => {
+              setEditing(false);
+              setUndo(null);
+              document.getElementById("content")?.scrollTo({ top: 0 });
+            }}
+          >
+            Завершить настройку
+          </Button>
         </div>
       )}
       <div className={s.grid}>
@@ -194,18 +257,21 @@ function Dashboard() {
   );
 }
 
-/**
- * Кнопки виджета в режиме настройки — панелью на верхней кромке карточки, чтобы не теснить
- * заголовок: перетаскивание, сдвиг раньше и позже (с клавиатуры), удаление.
- */
+/** Элементы управления остаются внутри карточки и доступны без перетаскивания. */
 function EditTools({
   title,
+  position,
+  count,
+  busy,
   first,
   last,
   onMove,
   onRemove,
 }: {
   title: string;
+  position: number;
+  count: number;
+  busy: boolean;
   first: boolean;
   last: boolean;
   onMove: (delta: number) => void;
@@ -214,16 +280,17 @@ function EditTools({
   return (
     <div className={s.tools} role="toolbar" aria-label={`Виджет «${title}»`}>
       <span className={s.grip} aria-hidden>
-        <GripVertical size={14} />
+        <GripVertical size={17} /> {position} из {count}
       </span>
       <IconButton label="Переместить раньше" isDisabled={first} onPress={() => onMove(-1)}>
-        <ChevronLeft size={15} />
+        <ChevronLeft size={18} aria-hidden />
       </IconButton>
       <IconButton label="Переместить позже" isDisabled={last} onPress={() => onMove(1)}>
-        <ChevronRight size={15} />
+        <ChevronRight size={18} aria-hidden />
       </IconButton>
-      <IconButton label="Убрать виджет" onPress={onRemove}>
-        <X size={15} />
+      <span aria-hidden className={s.divider} />
+      <IconButton label="Убрать виджет" isDisabled={busy} onPress={onRemove}>
+        <X size={17} aria-hidden />
       </IconButton>
     </div>
   );
