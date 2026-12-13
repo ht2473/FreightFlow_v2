@@ -764,7 +764,7 @@ export function QualityReport() {
       d
         ? [
             {
-              name: "Источники",
+              name: "Качество данных",
               columns: [
                 "Источник",
                 "Лицензия",
@@ -781,9 +781,9 @@ export function QualityReport() {
                 s.license,
                 s.intervalS ? Math.round((s.intervalS / 86400) * 10) / 10 : null,
                 s.lastRunAt ? date(s.lastRunAt) : "",
-                s.lastStatus ? (runStatus[s.lastStatus] ?? s.lastStatus) : "",
-                s.lastSuccess ? date(s.lastSuccess) : "",
-                s.stale ? "да" : "нет",
+                s.lastStatus ? (runStatus[s.lastStatus] ?? s.lastStatus) : "нет запусков",
+                s.lastSuccess ? date(s.lastSuccess) : "—",
+                !s.lastSuccess ? "нет загрузок" : s.stale ? "да" : "нет",
                 s.failedRuns30d,
                 s.checksFailed,
               ]),
@@ -825,7 +825,7 @@ export function QualityReport() {
             />
           </PrintSection>
           <PrintSection title="Источники">
-            <SheetTable sheet={sheets[0] ?? { name: "", columns: [], rows: [] }} limit={60} />
+            <SheetTable sheet={sheets[0] ?? { name: "", columns: [], rows: [] }} show={[0, 4, 5, 6, 7, 8]} limit={60} />
           </PrintSection>
         </>
       )}

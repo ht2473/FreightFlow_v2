@@ -243,7 +243,7 @@ func (s *Service) QualityData(ctx context.Context) (*Quality, error) {
 			ORDER BY coalesce(finished_at, queued_at) DESC LIMIT 1) lr ON true
 		LEFT JOIN LATERAL (SELECT finished_at FROM ingest.run WHERE source_code = s.code
 			AND status IN ('succeeded', 'unchanged') ORDER BY finished_at DESC LIMIT 1) ok ON true
-		WHERE s.enabled ORDER BY s.title`)
+		WHERE s.registered ORDER BY s.title`)
 	if err != nil {
 		return nil, fmt.Errorf("source quality: %w", err)
 	}

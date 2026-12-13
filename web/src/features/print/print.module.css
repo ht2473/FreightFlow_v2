@@ -141,6 +141,24 @@
   .doc {
     max-width: none;
   }
+  .section:has(.table),
+  .sources {
+    break-inside: auto;
+  }
+  .section h2,
+  .sources h2 {
+    break-after: avoid;
+  }
+  .sources li {
+    break-inside: avoid;
+  }
+  .table :is(th, td),
+  .sources li {
+    overflow-wrap: anywhere;
+  }
+  .table thead {
+    display: table-header-group;
+  }
 }
 
 .previewTools {

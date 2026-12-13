@@ -190,3 +190,17 @@ test("Внешние источники доступны для просмотр
   await page.getByRole("button", { name: "Сбросить" }).tap();
   await expect(page.locator("tbody tr").nth(1)).toBeVisible();
 });
+
+test("Отчёт качества охватывает источники с отключённым расписанием", async ({ page }) => {
+  test.skip(!admin.email);
+  await login(page, admin);
+  const list = await page.request.get("/api/v1/data/sources");
+  expect(list.ok()).toBe(true);
+  const all = (await list.json()) as { title: string; code: string }[];
+  const quality = await page.request.get("/api/v1/report-data/quality");
+  expect(quality.ok()).toBe(true);
+  const data = (await quality.json()) as { sources: { code: string }[] };
+  expect(data.sources.map((s) => s.code).sort()).toEqual(all.map((s) => s.code).sort());
+  await page.goto("/print/quality");
+  await expect(page.locator("article tbody tr")).toHaveCount(Math.min(all.length, 60), { timeout: 20000 });
+});
