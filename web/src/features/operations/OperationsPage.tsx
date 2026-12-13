@@ -106,25 +106,25 @@ function Operations() {
     <>
       <PageHeader
         title="Оперативная обстановка"
-        subtitle={`Дорожные работы: идущие и начинающиеся в ближайшие ${days} дней, влияние на сеть и объекты`}
+        subtitle={`Текущие работы и планы на ${days} дней. Влияние на сеть и объекты`}
         actions={
-          <>
+          <div className={s.planTools}>
             <Select
               label="Период планов"
               value={String(days)}
               options={[7, 14, 30, 90].map((n) => ({ id: String(n), label: n + " дней" }))}
               onChange={(v) => change({ days: Number(v) as typeof days })}
             />
-            <Button size="sm" isDisabled={q.isFetching} onPress={() => void q.refetch()}>
+            <Button isDisabled={q.isFetching} onPress={() => void q.refetch()}>
               {q.isFetching ? "Обновление…" : "Обновить"}
             </Button>
-            <Link to="/map" search={{ l: "facilities,facility_areas,rings,road_works" }} className="btn btn-sm">
+            <Link to="/map" search={{ l: "facilities,facility_areas,rings,road_works" }} className="btn">
               <MapIcon size={14} aria-hidden /> На карте
             </Link>
-            <Link to="/reports" search={{ template: "roadworks" }} className="btn btn-sm">
+            <Link to="/reports" search={{ template: "roadworks" }} className="btn">
               <FileText size={14} aria-hidden /> Отчёт
             </Link>
-          </>
+          </div>
         }
       />
       {q.isPending ? (

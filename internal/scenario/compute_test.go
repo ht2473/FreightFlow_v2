@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -403,7 +404,8 @@ func TestRunningCancel(t *testing.T) {
 	route := &blockingRouting{fakeRouting: &fakeRouting{built: time.Now()}, started: make(chan struct{}), stopped: make(chan struct{})}
 	svc := New(pool, client, route, nil)
 	reg := jobs.NewRegistry()
-	jobs.Register(reg, &RunWorker{Service: svc, Log: log})
+	var workerLog bytes.Buffer
+	jobs.Register(reg, &RunWorker{Service: svc, Log: slog.New(slog.NewTextHandler(&workerLog, nil))})
 	worker, err := jobs.NewWorker(pool, log, reg, jobs.Observability{})
 	if err != nil {
 		t.Fatal(err)
@@ -445,5 +447,8 @@ func TestRunningCancel(t *testing.T) {
 	got, err = svc.Get(ctx, uid, sc.ID)
 	if err != nil || got.Status != StatusCancelled || got.Summary != nil {
 		t.Fatalf("late result: %v %v", got, err)
+	}
+	if !bytes.Contains(workerLog.Bytes(), []byte("scenario cancelled")) || bytes.Contains(workerLog.Bytes(), []byte("scenario failed")) {
+		t.Fatalf("unexpected worker log: %s", workerLog.String())
 	}
 }

@@ -179,3 +179,49 @@
     border-radius: var(--r2);
   }
 }
+
+.planTools {
+  display: grid;
+  grid-template-columns: auto repeat(3, max-content);
+  align-items: stretch;
+  gap: 8px;
+  max-width: 100%;
+}
+.planTools > div {
+  display: grid;
+  grid-template-columns: max-content minmax(100px, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.planTools > :global(.btn) {
+  height: auto;
+  min-height: 34px;
+}
+@media (max-width: 1240px) {
+  :global(main) > div:has(> div > .planTools) {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 900px) {
+  .planTools > :global(.btn) {
+    min-height: 44px;
+  }
+}
+@media (max-width: 640px) {
+  div:has(> .planTools),
+  .planTools {
+    width: 100%;
+  }
+  .planTools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .planTools > div {
+    grid-column: 1 / -1;
+  }
+  .planTools > :global(.btn) {
+    padding-inline: 4px;
+    font-size: 13px;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+}

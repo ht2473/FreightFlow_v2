@@ -12,7 +12,7 @@ const ahead = 183;
 
 /** Шкала времени слоя работ: день от сегодняшнего (0 — сегодня). */
 export function WorkDate({ offset, onChange }: { offset: number; onChange: (days: number) => void }) {
-  const [open, toggle] = useMapOverlay();
+  const [open, toggle] = useMapOverlay({ openOnDesktop: true });
   const folded = !open;
   const day = new Date();
   day.setDate(day.getDate() + offset);
