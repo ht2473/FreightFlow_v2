@@ -1,6 +1,7 @@
 import type { MapGeoJSONFeature } from "maplibre-gl";
-import { useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { num } from "@/shared/format";
+import { usePageState } from "@/shared/pageTrail";
 import { EmptyState, TextField } from "@/shared/ui";
 import s from "./map.module.css";
 import { m } from "./messages";
@@ -43,7 +44,16 @@ export function ObjectsPanel({
   selectedId: string | number | undefined;
   onSelect: (o: ObjectItem) => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = usePageState("query", "");
+  const [last, setLast] = usePageState<string | number | undefined>("lastObject", undefined);
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (last === undefined || selectedId !== undefined || !items.some((o) => o.id === last)) return;
+    const item = root.current?.querySelector<HTMLElement>("[data-return]");
+    if (!item) return;
+    item.scrollIntoView({ block: "nearest" });
+    setLast(undefined);
+  }, [items, last, selectedId, setLast]);
   if (!layerOn) {
     return <EmptyState title={m.objectsHidden}>{m.objectsHiddenHint}</EmptyState>;
   }
@@ -55,7 +65,7 @@ export function ObjectsPanel({
     ? items.filter((o) => `${o.name ?? ""} ${o.address ?? ""}`.toLocaleLowerCase("ru").includes(q))
     : items;
   return (
-    <div className={s.objects}>
+    <div ref={root} className={s.objects}>
       <TextField label={m.search} placeholder={m.searchPlaceholder} value={query} onChange={setQuery} type="search" />
       <div className={s.sectionTitle}>
         {m.objectsInView} · <span className="num">{num(list.length)}</span>
@@ -69,7 +79,11 @@ export function ObjectsPanel({
               <button
                 type="button"
                 className={o.id === selectedId ? `${s.objectItem} ${s.objectSelected}` : s.objectItem}
-                onClick={() => onSelect(o)}
+                data-return={last !== undefined && last === o.id ? "" : undefined}
+                onClick={() => {
+                  setLast(o.id);
+                  onSelect(o);
+                }}
               >
                 {/* Без названия — адрес по адресному реестру или OSM. */}
                 <span className={s.objectName}>{o.name ?? o.address ?? m.noName}</span>

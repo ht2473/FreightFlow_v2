@@ -1,7 +1,8 @@
 import type { FeatureCollection, Geometry } from "geojson";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { $api, problemMessage } from "@/shared/api/client";
 import { num } from "@/shared/format";
+import { usePageState } from "@/shared/pageTrail";
 import { Button, Select, Skeleton } from "@/shared/ui";
 import { NumberField } from "@/shared/ui/fields";
 import { SegmentedControl } from "@/shared/ui/navigation";
@@ -25,7 +26,7 @@ const hotClasses = [
 
 /** Горячие точки показателя ячеек (Getis–Ord Gi*) и кластеры объектов (DBSCAN). */
 export function SpatialPanel() {
-  const [mode, setMode] = useState("hotspots");
+  const [mode, setMode] = usePageState("mode", "hotspots");
   return (
     <>
       <SegmentedControl
@@ -60,9 +61,9 @@ export function SpatialPanel() {
 function Hotspots() {
   const metrics = useMetrics();
   const options = (metrics.data ?? []).filter((m) => m.code.startsWith("h3."));
-  const [metric, setMetric] = useState("h3.building_area");
-  const [level, setLevel] = useState<"h3_8" | "h3_9">("h3_8");
-  const [k, setK] = useState(1);
+  const [metric, setMetric] = usePageState("metric", "h3.building_area");
+  const [level, setLevel] = usePageState<"h3_8" | "h3_9">("level", "h3_8");
+  const [k, setK] = usePageState("k", 1);
   const req = useMemo(() => ({ metric, level, k }), [metric, level, k]);
   const q = $api.useQuery("post", "/analytics/hotspots", { body: req }, { placeholderData: (prev) => prev });
   const geo = useMemo<FeatureCollection | undefined>(
@@ -127,11 +128,11 @@ function Hotspots() {
 }
 
 function Clusters() {
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState("id");
-  const [focus, setFocus] = useState<number | null>(null);
-  const [eps, setEps] = useState(500);
-  const [min, setMin] = useState(5);
+  const [query, setQuery] = usePageState("query", "");
+  const [sort, setSort] = usePageState("sort", "id");
+  const [focus, setFocus] = usePageState<number | null>("focus", null);
+  const [eps, setEps] = usePageState("eps", 500);
+  const [min, setMin] = usePageState("min", 5);
   const req = useDebounced(
     useMemo(() => ({ epsM: eps, minPoints: min }), [eps, min]),
     300,

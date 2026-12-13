@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Database, MoreHorizontal, Play } from "lucide-react";
-import { useState } from "react";
 import { Menu, MenuItem, MenuTrigger, Popover, Separator } from "react-aria-components";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { ago, num } from "@/shared/format";
+import { usePageState } from "@/shared/pageTrail";
 import {
   Badge,
   Button,
@@ -75,8 +75,8 @@ function SourceList() {
   const run = (src: Source, force: boolean) => start.mutate({ params: { path: { code: src.code } }, body: { force } });
 
   const list = sources.data ?? [];
-  const [query, setQuery] = useState("");
-  const [mode, setMode] = useState("all");
+  const [query, setQuery] = usePageState("query", "");
+  const [mode, setMode] = usePageState("mode", "all");
   const q = query.toLowerCase().trim();
   const filtered = list.filter(
     (src) =>

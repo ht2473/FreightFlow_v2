@@ -25,6 +25,7 @@ import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { num } from "@/shared/format";
+import { useCloseCard, usePageState } from "@/shared/pageTrail";
 import {
   Badge,
   Button,
@@ -144,18 +145,19 @@ function Registry() {
   const search = useSearch({ from: "/facilities" });
   const navigate = useNavigate({ from: "/facilities" });
   const set = (patch: Partial<FacilitySearch>) =>
-    navigate({ search: (prev: FacilitySearch) => ({ ...prev, ...patch }), replace: true });
+    navigate({ search: (prev: FacilitySearch) => ({ ...prev, ...patch }), replace: !patch.open, resetScroll: false });
+  const closeCard = useCloseCard(() => void set({ open: undefined }));
 
   const me = useMe();
   const compact = useCompact();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [view, setView] = useState("cards");
+  const [view, setView] = usePageState("view", "cards");
   const cards = compact && view === "cards";
   const query = facilityQuery(search);
   const sort = formatSort(parseSort(search.sort));
   const pageKey = JSON.stringify([query, sort]);
   // Курсоры страниц выборки: смещение → курсор (первая страница — без курсора).
-  const [pages, setPages] = useState<{ key: string; offset: number; cursors: Record<number, string> }>({
+  const [pages, setPages] = usePageState<{ key: string; offset: number; cursors: Record<number, string> }>("pages", {
     key: pageKey,
     offset: 0,
     cursors: {},
@@ -364,7 +366,7 @@ function Registry() {
                           return (
                             <td key={cell.id} className={numeric ? `${s.right} num` : undefined}>
                               {cell.column.id === "name" ? (
-                                <button type="button" className={s.rowLink} onClick={() => set({ open: row.id })}>
+                                <button type="button" className={s.rowLink}>
                                   <table.FlexRender cell={cell} />
                                 </button>
                               ) : (
@@ -387,7 +389,7 @@ function Registry() {
           </Section>
         </div>
       </div>
-      <FacilityDrawer id={search.open} onClose={() => set({ open: undefined })} />
+      <FacilityDrawer id={search.open} onClose={closeCard} backLabel="К реестру" onBack={closeCard} />
     </>
   );
 }

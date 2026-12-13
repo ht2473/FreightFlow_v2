@@ -22,6 +22,7 @@ export function Drawer({
   isOpen,
   onOpenChange,
   title,
+  beforeTitle,
   subtitle,
   children,
   footer,
@@ -29,6 +30,7 @@ export function Drawer({
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  beforeTitle?: ReactNode;
   subtitle?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
@@ -39,6 +41,7 @@ export function Drawer({
         <Dialog className={s.drawerDialog}>
           <header className={s.drawerHeader}>
             <div className={s.drawerTitles}>
+              {beforeTitle}
               <Heading slot="title" className={s.drawerTitle}>
                 {title}
               </Heading>

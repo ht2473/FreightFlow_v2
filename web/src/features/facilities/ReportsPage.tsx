@@ -4,8 +4,10 @@ import { useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
+import { usePageState } from "@/shared/pageTrail";
 import { Button, EmptyState, Modal, PageHeader, Section, Skeleton, TextArea, tableClass } from "@/shared/ui";
 import { SegmentedControl } from "@/shared/ui/navigation";
+import { ReturnLink } from "@/shared/ui/ReturnLink";
 import { toast } from "@/shared/ui/toast";
 import s from "./facilities.module.css";
 
@@ -21,7 +23,7 @@ export function ReportsPage() {
 }
 
 function Reports() {
-  const [status, setStatus] = useState<Status>("open");
+  const [status, setStatus] = usePageState<Status>("status", "open");
   const list = $api.useQuery("get", "/facility-reports", { params: { query: { status } } });
   const [closing, setClosing] = useState<{ report: Report; to: "resolved" | "rejected" } | null>(null);
   return (
@@ -29,11 +31,7 @@ function Reports() {
       <PageHeader
         title="Сообщения о неточностях"
         subtitle="Сообщения пользователей о записях реестра: проверьте объект, при необходимости уточните его и закройте сообщение"
-        actions={
-          <Link to="/facilities" className="btn btn-sm">
-            К реестру
-          </Link>
-        }
+        actions={<ReturnLink to="/facilities">К реестру</ReturnLink>}
       />
       <Section
         flush

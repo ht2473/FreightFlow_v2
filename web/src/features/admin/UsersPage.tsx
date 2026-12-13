@@ -10,6 +10,7 @@ import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { ago } from "@/shared/format";
 import { roleTitle } from "@/shared/names";
+import { usePageState } from "@/shared/pageTrail";
 import {
   Badge,
   Button,
@@ -54,11 +55,11 @@ function UserList() {
   const users = $api.useQuery("get", "/admin/users");
   const roles = $api.useQuery("get", "/admin/roles");
   const perms = $api.useQuery("get", "/permissions");
-  const [role, setRole] = useState("all");
-  const [state, setState] = useState("all");
-  const [security, setSecurity] = useState("all");
-  const [sort, setSort] = useState("name");
-  const [query, setQuery] = useState("");
+  const [role, setRole] = usePageState("role", "all");
+  const [state, setState] = usePageState("state", "all");
+  const [security, setSecurity] = usePageState("security", "all");
+  const [sort, setSort] = usePageState("sort", "name");
+  const [query, setQuery] = usePageState("query", "");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["get", "/admin/users"] });

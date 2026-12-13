@@ -1,8 +1,8 @@
 import { Check } from "lucide-react";
-import { useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api } from "@/shared/api/client";
 import { plural } from "@/shared/format";
+import { usePageState } from "@/shared/pageTrail";
 import { cellClass, Modal, PageHeader, Section, Skeleton, tableClass } from "@/shared/ui";
 import s from "./admin.module.css";
 
@@ -16,8 +16,8 @@ export function RolesPage() {
 
 /** Матрица «право × роль» встроенных ролей. */
 function RoleMatrix() {
-  const [selected, setSelected] = useState("");
-  const [needle, setNeedle] = useState("");
+  const [selected, setSelected] = usePageState("selected", "");
+  const [needle, setNeedle] = usePageState("needle", "");
   const roles = $api.useQuery("get", "/admin/roles");
   const perms = $api.useQuery("get", "/permissions", {}, { staleTime: Number.POSITIVE_INFINITY });
 

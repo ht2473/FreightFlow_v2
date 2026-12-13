@@ -3,8 +3,8 @@ import { FileText, Map as MapIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
-import { date, num } from "@/shared/format";
-import { dayNumber } from "@/shared/map/dataLayers";
+import { num } from "@/shared/format";
+import { dayLabel, dayNumber } from "@/shared/map/dataLayers";
 import {
   Badge,
   Button,
@@ -23,6 +23,8 @@ import { KpiTile } from "@/shared/ui/KpiTile";
 import { workKindLabel } from "../facilities/labels";
 import { formatCenter } from "../map/state";
 import s from "./operations.module.css";
+
+const date = (iso: string) => dayLabel(dayNumber(new Date(iso)));
 
 /** Сводка работ — тот же ответ, что у отчёта «Дорожные работы» (/report-data/roadworks). */
 interface Roadworks {

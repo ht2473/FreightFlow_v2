@@ -1,8 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import { ExternalLink, FileText, GitCompare, Map as MapIcon, Maximize2, Route, Timer } from "lucide-react";
+import { Link, useLocation } from "@tanstack/react-router";
+import { ArrowLeft, ExternalLink, FileText, GitCompare, Map as MapIcon, Maximize2, Route, Timer } from "lucide-react";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { date, dateTime, num } from "@/shared/format";
+import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, cellClass, EmptyState, Skeleton, tableClass } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
 import { Drawer } from "@/shared/ui/overlays";
@@ -26,13 +27,25 @@ import {
 type Card = Schemas["FacilityCard"];
 
 /** Ящик карточки объекта: обзор, доступность, ограничения, работы, инфраструктура, источники. */
-export function FacilityDrawer({ id, onClose }: { id: string | undefined; onClose: () => void }) {
+export function FacilityDrawer({
+  id,
+  onClose,
+  backLabel,
+  onBack,
+}: {
+  id: string | undefined;
+  onClose: () => void;
+  backLabel?: string;
+  onBack?: () => void;
+}) {
   const card = $api.useQuery(
     "get",
     "/facilities/{facilityId}",
     { params: { path: { facilityId: id ?? "" } } },
     { enabled: !!id },
   );
+  const [section, setSection] = usePageState("drawerSection", { id, tab: "overview" });
+  const tab = section.id === id ? section.tab : "overview";
   const c = card.data;
   const f = c?.facility;
   return (
@@ -40,6 +53,28 @@ export function FacilityDrawer({ id, onClose }: { id: string | undefined; onClos
       isOpen={!!id}
       onOpenChange={(open) => !open && onClose()}
       title={f ? (f.name ?? f.typeName) : "Объект"}
+      beforeTitle={
+        <div className={s.cardNav}>
+          {onBack && (
+            <button className={s.backLink} type="button" onClick={onBack}>
+              <ArrowLeft size={15} aria-hidden />
+              {backLabel}
+            </button>
+          )}
+          {f && (
+            <Link
+              to="/facilities/$facilityId"
+              state={{ cardTab: tab }}
+              params={{ facilityId: f.id }}
+              aria-label="Открыть карточку полностью"
+              className={s.backLink}
+            >
+              <Maximize2 size={14} aria-hidden />
+              Развернуть
+            </Link>
+          )}
+        </div>
+      }
       subtitle={
         f && (
           <span className={s.drawerTags}>
@@ -57,32 +92,42 @@ export function FacilityDrawer({ id, onClose }: { id: string | undefined; onClos
           {problemMessage(card.error)}
         </div>
       ) : (
-        <>
-          <CardTabs c={c} />
-          <Link to="/facilities/$facilityId" params={{ facilityId: c.facility.id }} className={s.fullLink}>
-            <Maximize2 size={13} aria-hidden /> Открыть карточку полностью
-          </Link>
-        </>
+        <Sections c={c} tab={tab} onChange={(tab) => setSection({ id, tab })} />
       )}
     </Drawer>
   );
 }
 
 /** Вкладки карточки — в ящике и на странице объекта. */
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    cardTab?: string;
+  }
+}
+
 export function CardTabs({ c }: { c: Card }) {
+  const initial = useLocation({ select: (l) => l.state.cardTab });
+  const [tab, setTab] = usePageState(`cardTab:${c.facility.id}`, initial ?? "overview");
+  return <Sections c={c} tab={tab} onChange={setTab} />;
+}
+function Sections({ c, tab, onChange }: { c: Card; tab: string; onChange: (tab: string) => void }) {
   return (
-    <Tabs
-      label="Разделы карточки"
-      items={[
-        { id: "overview", title: "Обзор", content: <Overview c={c} /> },
-        { id: "access", title: "Доступность", content: <Access c={c} /> },
-        { id: "restrictions", title: `Ограничения (${c.restrictions.length})`, content: <Restrictions c={c} /> },
-        { id: "works", title: `Работы (${c.works.length})`, content: <Works c={c} /> },
-        { id: "nearby", title: "Рядом", content: <Nearby c={c} /> },
-        { id: "sources", title: "Источники", content: <Sources c={c} /> },
-        { id: "history", title: "История", content: <History c={c} /> },
-      ]}
-    />
+    <div className={s.sections}>
+      <Tabs
+        selected={tab}
+        onChange={onChange}
+        label="Разделы карточки"
+        items={[
+          { id: "overview", title: "Обзор", content: <Overview c={c} /> },
+          { id: "access", title: "Доступность", content: <Access c={c} /> },
+          { id: "restrictions", title: `Ограничения (${c.restrictions.length})`, content: <Restrictions c={c} /> },
+          { id: "works", title: `Работы (${c.works.length})`, content: <Works c={c} /> },
+          { id: "nearby", title: "Рядом", content: <Nearby c={c} /> },
+          { id: "sources", title: "Источники", content: <Sources c={c} /> },
+          { id: "history", title: "История", content: <History c={c} /> },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -94,7 +139,7 @@ export function Actions({ f }: { f: Schemas["FacilityItem"] }) {
   const name = f.name ?? f.typeName;
   const me = useMe();
   return (
-    <div className={s.actions}>
+    <div className={`${s.actions} ${s.cardActions}`}>
       <Link to="/network" search={{ mode: "route", from, name }} className="btn btn-sm">
         <Route size={14} aria-hidden /> Маршрут отсюда
       </Link>

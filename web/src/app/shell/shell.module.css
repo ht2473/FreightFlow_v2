@@ -606,3 +606,71 @@
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  max-width: 200px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r2);
+  padding: 0 8px;
+  font: inherit;
+  color: var(--acc);
+  cursor: pointer;
+  text-decoration: none;
+  flex: none;
+}
+.back svg {
+  flex: none;
+}
+.back span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.back:hover {
+  background: var(--hover);
+}
+.back:focus-visible {
+  outline: 2px solid var(--acc-ring);
+}
+@media (max-width: 1140px) {
+  .back span {
+    display: none;
+  }
+  .back {
+    width: 36px;
+  }
+}
+@media (max-width: 900px) {
+  .back {
+    width: 44px;
+    height: 44px;
+  }
+  .back svg {
+    width: 20px;
+    height: 20px;
+  }
+  .back + .crumb {
+    white-space: nowrap;
+    padding-left: 0;
+  }
+}
+
+.back + .crumb span {
+  display: none;
+}
+.back + .crumb {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+@media (max-width: 900px) {
+  .back + .crumb {
+    border: 0;
+    padding: 0;
+  }
+}

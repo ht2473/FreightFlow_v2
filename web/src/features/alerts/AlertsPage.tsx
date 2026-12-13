@@ -8,6 +8,7 @@ import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { ago, dateTime } from "@/shared/format";
 import { color } from "@/shared/map/dataLayers";
+import { usePageState } from "@/shared/pageTrail";
 import {
   Badge,
   Button,
@@ -111,13 +112,13 @@ const kindOptions = [
 
 function Feed({ selected }: { selected?: string }) {
   const navigate = useNavigate({ from: "/alerts" });
-  const [status, setStatus] = useState<StatusFilter>("open");
-  const [severity, setSeverity] = useState<Severity[]>([]);
-  const [kind, setKind] = useState<string>("");
-  const [assigned, setAssigned] = useState(false);
-  const [text, setText] = useState("");
+  const [status, setStatus] = usePageState<StatusFilter>("status", "open");
+  const [severity, setSeverity] = usePageState<Severity[]>("severity", []);
+  const [kind, setKind] = usePageState<string>("kind", "");
+  const [assigned, setAssigned] = usePageState("assigned", false);
+  const [text, setText] = usePageState("text", "");
   const q = useDebounced(text.trim(), 300);
-  const [limit, setLimit] = useState(50);
+  const [limit, setLimit] = usePageState("limit", 50);
   const query = {
     status: statusQuery[status],
     severity: severity.length > 0 ? severity : undefined,

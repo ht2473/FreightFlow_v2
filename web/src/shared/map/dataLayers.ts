@@ -395,9 +395,13 @@ export function workDayFilter(day: number): ExpressionSpecification {
   return ["all", ["<=", ["get", "start_day"], day], [">", ["get", "end_day"], day]];
 }
 
-/** Номер дня от 1970-01-01 для даты по местному времени. */
+// Календарный день в том же часовом поясе, что и start_day/end_day в тайлах.
+const moscowDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow" });
 export function dayNumber(d: Date): number {
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+  return Date.parse(moscowDay.format(d)) / 86_400_000;
+}
+export function dayLabel(day: number, locale = "ru-RU") {
+  return new Date(day * 86_400_000).toLocaleDateString(locale, { timeZone: "UTC" });
 }
 
 /** Слои, по которым работают наведение и выбор: точки, контуры и широкие линии. */

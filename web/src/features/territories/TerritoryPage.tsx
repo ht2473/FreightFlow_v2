@@ -11,6 +11,7 @@ import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, color, readPalette } from "@/shared/map/dataLayers";
 import { mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
+import { usePageState } from "@/shared/pageTrail";
 import { PageHeader, Section, Skeleton } from "@/shared/ui";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import f from "../facilities/facilities.module.css";
@@ -48,7 +49,7 @@ function Territory() {
   const p = q.data;
   const okrug = p?.kind === "okrug";
   const me = useMe();
-  const [sort, setSort] = useState(parseSort(undefined));
+  const [sort, setSort] = usePageState("sort", parseSort(undefined));
   return (
     <>
       <PageHeader

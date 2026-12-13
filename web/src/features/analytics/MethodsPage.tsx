@@ -1,10 +1,12 @@
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUp, ChevronDown, Link2 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
+import { usePageState } from "@/shared/pageTrail";
 import { Button, EmptyState, PageHeader, Section, Select, Skeleton, TextField } from "@/shared/ui";
+import { ReturnLink } from "@/shared/ui/ReturnLink";
 import { toast } from "@/shared/ui/toast";
 import s from "./analytics.module.css";
 import { MethodText } from "./MetricHelp";
@@ -27,8 +29,8 @@ function Methods() {
   const indexes = $api.useQuery("get", "/indexes", {}, { staleTime: 60_000 });
   const id = useLocation({ select: (l) => l.hash });
   const navigate = useNavigate({ from: "/analytics/methods" });
-  const [text, setText] = useState("");
-  const [group, setGroup] = useState("all");
+  const [text, setText] = usePageState("text", "");
+  const [group, setGroup] = usePageState("group", "all");
   const controls = useRef<HTMLDivElement>(null);
   const pending = metrics.isPending || indexes.isPending;
   const words = normalize(text).trim().split(/\s+/);
@@ -133,9 +135,9 @@ function Methods() {
         title="Методики показателей"
         subtitle="Формулы, данные и ограничения каждого показателя и индекса"
         actions={
-          <Link className="btn btn-sm" to="/analytics">
+          <ReturnLink to="/analytics">
             <ArrowLeft size={14} aria-hidden />К аналитике
-          </Link>
+          </ReturnLink>
         }
       />
       <div ref={controls} className={s.methodSearch}>

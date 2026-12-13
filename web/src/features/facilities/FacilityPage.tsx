@@ -60,7 +60,7 @@ function Facility() {
                 достоверность {confidenceLevel(f.confidence).label}
               </Badge>
             </div>
-            <CardTabs c={c} />
+            <CardTabs c={c} key={facilityId} />
           </Section>
           <div>
             <MiniMap c={c} />

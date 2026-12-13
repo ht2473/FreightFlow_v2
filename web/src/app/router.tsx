@@ -8,6 +8,7 @@ import { opsSearch } from "@/features/operations/search";
 import { printSearchSchema } from "@/features/print/search";
 import { reportsSearchSchema } from "@/features/reports/search";
 import { territorySearchSchema } from "@/features/territories/search";
+import { trail } from "@/shared/pageTrail";
 import { ErrorPage, PendingPage } from "./ErrorPage";
 import { NotFound } from "./NotFound";
 import { AppShell } from "./shell/AppShell";
@@ -217,6 +218,8 @@ export const router = createRouter({
   defaultPendingMs: 300,
   scrollRestoration: true,
 });
+
+trail.track(router.history);
 
 declare module "@tanstack/react-router" {
   interface Register {

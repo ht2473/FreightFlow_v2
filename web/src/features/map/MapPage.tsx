@@ -13,6 +13,7 @@ import {
   CLUSTER_UNTIL,
   codeOf,
   color,
+  dayLabel,
   dayNumber,
   interactiveLayerIds,
   isClusterLayer,
@@ -25,6 +26,7 @@ import {
 } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
+import { useCloseCard, usePageState } from "@/shared/pageTrail";
 import { Button, IconButton, menuItemClass, popoverClass } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
@@ -98,22 +100,43 @@ function MapWorkspace() {
     };
   }, [map]);
   const [zoom, setZoom] = useState(search.z ?? DEFAULT_VIEW.zoom);
-  const [tab, setTab] = useState("objects");
+  const [tab, setTab] = usePageState("tab", "objects");
   const [selection, setSelection] = useState<Selection | null>(null);
   const [hover, setHover] = useState<{ x: number; y: number; title: string; subtitle: string } | null>(null);
   const [objects, setObjects] = useState<ObjectItem[]>([]);
-  const [here, setHere] = useState<[number, number] | null>(null);
+  const [here, setHere] = usePageState<[number, number] | null>("here", null);
   // Шкала времени работ: смещение в днях от сегодняшнего дня.
-  const workOffset = search.day === undefined ? 0 : Math.min(183, Math.max(-730, search.day - dayNumber(new Date())));
+  const [today, setToday] = useState(() => dayNumber(new Date()));
+  useEffect(() => {
+    // Открытая страница должна перейти на новый день и после сна устройства.
+    const refresh = () => setToday(dayNumber(new Date()));
+    const next = Date.parse(dayLabel(today + 1, "sv-SE") + "T00:00:00+03:00");
+    const timer = window.setTimeout(refresh, Math.max(1, next - Date.now() + 100));
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [today]);
+  const workOffset = search.day === undefined ? 0 : Math.min(183, Math.max(-730, search.day - today));
+  const workDay = today + workOffset;
   const setWorkOffset = (days: number) =>
     void navigate({
-      search: (prev: MapSearch) => ({ ...prev, day: days ? dayNumber(new Date()) + days : undefined }),
+      search: (prev: MapSearch) => ({ ...prev, day: days ? today + days : undefined }),
       replace: true,
     });
   // Рисование: режим инструмента, нарисованное, объект из сводки области.
   const [drawMode, setDrawMode] = useState<DrawMode | null>(null);
-  const [drawn, setDrawn] = useState<Drawn | null>(null);
-  const [areaFacility, setAreaFacility] = useState<string | undefined>();
+  const [drawn, setDrawn] = usePageState<Drawn | null>("drawn", null);
+  const [mobileOpen, setMobileOpen] = usePageState("mobileOpen", false);
+  const [listOrigin, setListOrigin] = usePageState("listOrigin", false);
+  const closeCard = useCloseCard(
+    () =>
+      void navigate({ search: (prev: MapSearch) => ({ ...prev, open: undefined }), replace: true, resetScroll: false }),
+  );
+  useEffect(() => {
+    if (!search.open) setSelection((prev) => (prev && facilityId(prev) ? null : prev));
+  }, [search.open]);
   const drawing = useRef(false);
   drawing.current = drawMode !== null;
   // Замыкающий щелчок рисования не должен выбирать объект под ним.
@@ -140,11 +163,9 @@ function MapWorkspace() {
   // каждом сдвиге карты, и пересборка стиля на каждый сдвиг мешала бы рисованию.
   const { ft, fc, fm } = search;
   const data = useMemo(() => {
-    const day = new Date();
-    day.setDate(day.getDate() + workOffset);
-    const filters = { road_works: workDayFilter(dayNumber(day)), ...facilityFilters({ ft, fc, fm }) };
+    const filters = { road_works: workDayFilter(workDay), ...facilityFilters({ ft, fc, fm }) };
     return buildDataLayers(catalog, layerStates(catalog, visible, opacity, filters), palette, undefined, points);
-  }, [catalog, visible, opacity, palette, workOffset, ft, fc, fm, points]);
+  }, [catalog, visible, opacity, palette, workDay, ft, fc, fm, points]);
   const style = useMemo(() => {
     if (basemap.data === undefined) {
       return null;
@@ -191,6 +212,17 @@ function MapWorkspace() {
     return onStyleReady(map, () => map.setStyle(style, { diff: true }));
   }, [map, style]);
 
+  // Возврат из карточки списка и переход «На карте» могут менять вид без перемонтирования.
+  useEffect(() => {
+    if (!map) return;
+    const center = parseCenter(search.c) ?? DEFAULT_VIEW.center;
+    const zoom = search.z ?? DEFAULT_VIEW.zoom;
+    const current = map.getCenter();
+    if (formatCenter(...center) !== formatCenter(current.lng, current.lat) || Math.abs(map.getZoom() - zoom) > 0.005) {
+      map.jumpTo({ center, zoom });
+    }
+  }, [map, search.c, search.z]);
+
   // Вид карты — в адрес (без записи в историю).
   useEffect(() => {
     if (!map) {
@@ -205,6 +237,9 @@ function MapWorkspace() {
       const c = map.getCenter();
       const z = Math.round(map.getZoom() * 100) / 100;
       setZoom(z);
+      const view = searchRef.current;
+      const center = parseCenter(view.c) ?? DEFAULT_VIEW.center;
+      if (formatCenter(...center) === formatCenter(c.lng, c.lat) && (view.z ?? DEFAULT_VIEW.zoom) === z) return;
       void navigate({ search: (prev: MapSearch) => ({ ...prev, c: formatCenter(c.lng, c.lat), z }), replace: true });
     };
     map.on("moveend", onMove);
@@ -321,7 +356,13 @@ function MapWorkspace() {
         return;
       }
       setHere(null);
-      setSelection({ layer, feature: f, lngLat: [e.lngLat.lng, e.lngLat.lat] });
+      const picked: Selection = { layer, feature: f, lngLat: [e.lngLat.lng, e.lngLat.lat] };
+      setSelection(picked);
+      const open = facilityId(picked);
+      if (open) {
+        setListOrigin(false);
+        void navigate({ search: (prev: MapSearch) => ({ ...prev, open }), resetScroll: false });
+      }
     };
     map.on("mousemove", onMove);
     map.on("mouseout", onLeave);
@@ -331,7 +372,7 @@ function MapWorkspace() {
       map.off("mouseout", onLeave);
       map.off("click", onClick);
     };
-  }, [map]);
+  }, [map, navigate, setListOrigin, setHere, setDrawn]);
 
   // Подсветка выбранного объекта.
   useEffect(() => {
@@ -367,23 +408,20 @@ function MapWorkspace() {
     }
     setSaving(true);
     try {
-      const day = new Date();
-      const dayOfWorks = new Date(day);
-      dayOfWorks.setDate(day.getDate() + workOffset);
       const layers = [...catalog]
         .reverse()
         .filter((l) => visible.has(l.code) && (opacity[l.code] ?? 1) > 0 && map.getZoom() >= l.minzoom);
       const blob = await mapImage(map, {
-        title: `FreightFlow · Карта Москвы · ${day.toLocaleDateString("ru-RU")}`,
+        title: `FreightFlow · Карта Москвы · ${dayLabel(today)}`,
         layers,
-        workDate: layers.some((l) => l.code === "road_works") ? dayOfWorks.toLocaleDateString("ru-RU") : undefined,
+        workDate: layers.some((l) => l.code === "road_works") ? dayLabel(workDay) : undefined,
         palette,
         basemap: Boolean(basemap.data),
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `map-${day.toLocaleDateString("sv-SE")}.png`;
+      a.download = `map-${dayLabel(today, "sv-SE")}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
@@ -440,22 +478,29 @@ function MapWorkspace() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [here, drawn]);
+  }, [here, drawn, setHere, setDrawn]);
   const focusObject = (o: ObjectItem) => {
     clearTools();
     if (!map) {
       return;
     }
-    map.flyTo({ center: o.lngLat, zoom: Math.max(map.getZoom(), 14), duration: 600 });
     const layer = catalog.find((l) => l.code === "facilities");
     if (layer) {
-      setSelection({ layer, feature: o.feature, lngLat: o.lngLat });
+      const picked = { layer, feature: o.feature, lngLat: o.lngLat };
+      const open = facilityId(picked);
+      setListOrigin(true);
+      setSelection(picked);
+      const z = Math.max(map.getZoom(), 14);
+      void navigate({
+        search: (prev: MapSearch) => ({ ...prev, c: formatCenter(...o.lngLat), z, open }),
+        resetScroll: false,
+      });
     }
   };
 
   return (
     <div className={s.workspace}>
-      <MapPanel className={s.panel} label={m.panelTabs} layers>
+      <MapPanel className={s.panel} label={m.panelTabs} layers mobileOpen={mobileOpen} onMobileChange={setMobileOpen}>
         <div className={s.viewsRow}>
           {hasFacilityFilter(search) && (
             <span className={s.registryChip}>
@@ -520,7 +565,7 @@ function MapWorkspace() {
                   items={objects}
                   layerOn={visible.has("facilities")}
                   zoom={zoom}
-                  selectedId={selection?.layer.code === "facilities" ? selection.feature.id : undefined}
+                  selectedId={search.open}
                   onSelect={focusObject}
                 />
               ),
@@ -557,7 +602,7 @@ function MapWorkspace() {
             </Button>
           </div>
         )}
-        {visible.has("road_works") && <WorkDate offset={workOffset} onChange={setWorkOffset} />}
+        {visible.has("road_works") && <WorkDate day={dayLabel(workDay)} offset={workOffset} onChange={setWorkOffset} />}
         <div className={s.rail} data-drawing={!!drawMode}>
           <div className={`${s.float} ${s.zoom}`}>
             <IconButton label={m.zoomIn} onPress={() => map?.zoomIn()}>
@@ -619,6 +664,7 @@ function MapWorkspace() {
                     }
                     const c = map.getCenter();
                     const url = new URL(location.href);
+                    url.searchParams.delete("open");
                     if (here) {
                       url.searchParams.set("pin", formatCenter(...here));
                       url.searchParams.delete("pt");
@@ -676,7 +722,14 @@ function MapWorkspace() {
           </div>
         )}
         {drawn && drawn.mode === "area" && isPolygon(drawn.geometry) && (
-          <AreaSummary polygon={drawn.geometry} onOpen={setAreaFacility} onClose={() => setDrawn(null)} />
+          <AreaSummary
+            polygon={drawn.geometry}
+            onOpen={(open) => {
+              setListOrigin(false);
+              void navigate({ search: (prev: MapSearch) => ({ ...prev, open }), resetScroll: false });
+            }}
+            onClose={() => setDrawn(null)}
+          />
         )}
         <Legend catalog={catalog} visible={visible} palette={palette} />
         <div className={s.attribution}>
@@ -711,13 +764,16 @@ function MapWorkspace() {
           </div>
         )}
       </section>
-      {areaFacility && <FacilityDrawer id={areaFacility} onClose={() => setAreaFacility(undefined)} />}
-      {selection &&
-        (facilityId(selection) ? (
-          <FacilityDrawer id={facilityId(selection)} onClose={() => setSelection(null)} />
-        ) : (
-          <FeatureCard selection={selection} onClose={() => setSelection(null)} />
-        ))}
+      {search.open ? (
+        <FacilityDrawer
+          id={search.open}
+          onClose={closeCard}
+          onBack={closeCard}
+          backLabel={listOrigin ? "К списку объектов" : drawn ? "К выбранной области" : "К карте"}
+        />
+      ) : (
+        selection && !facilityId(selection) && <FeatureCard selection={selection} onClose={() => setSelection(null)} />
+      )}
     </div>
   );
 }

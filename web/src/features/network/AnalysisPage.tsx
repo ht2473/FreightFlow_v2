@@ -5,6 +5,7 @@ import { $api, isProblem, problemMessage, type Schemas } from "@/shared/api/clie
 import { dateTime, num } from "@/shared/format";
 import { cellClass, EmptyState, PageHeader, Section, Skeleton, tableClass } from "@/shared/ui";
 import { KpiTile } from "@/shared/ui/KpiTile";
+import { ReturnLink } from "@/shared/ui/ReturnLink";
 import s from "./analysis.module.css";
 import { accuracyText, damageText, detourText, elementLabel, limitText, mapCenter, segmentsLabel } from "./labels";
 import { ResilienceSection } from "./ResilienceSection";
@@ -33,9 +34,9 @@ function NetworkAnalysis() {
         subtitle="Значимость участков для грузовика 12 т и узкие места по массе и габаритам"
         actions={
           <>
-            <Link to="/network" className="btn btn-sm">
+            <ReturnLink to="/network">
               <Route size={14} aria-hidden /> Маршруты и изохроны
-            </Link>
+            </ReturnLink>
             <Link to="/map" search={{ l: `${centralityLayers},critical_elements`, z: 11 }} className="btn btn-sm">
               <MapIcon size={14} aria-hidden /> На карте
             </Link>

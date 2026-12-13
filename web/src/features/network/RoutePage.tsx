@@ -15,6 +15,7 @@ import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, color, readPalette } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
+import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, Checkbox, IconButton, Select, Switch, TextField } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
@@ -93,23 +94,24 @@ function RouteWorkspace() {
   // Начальная точка и режим — из адреса (переход из карточки объекта).
   const start = useSearch({ from: "/network" });
   const startAt = startPoint(start);
-  const [mode, setMode] = useState<Mode>(start.mode ?? "route");
-  const [minutes, setMinutes] = useState<Set<number>>(new Set([15, 30, 60]));
+  const [mode, setMode] = usePageState<Mode>("mode", start.mode ?? "route");
+  const [minutes, setMinutes] = usePageState<Set<number>>("minutes", new Set([15, 30, 60]));
   const [isoResult, setIsoResult] = useState<IsoResult | null>(null);
   // Сравнение изохрон с другим типовым профилем ТС.
   const isoCompare = $api.useMutation("post", "/routing/isochrone");
-  const [compareCode, setCompareCode] = useState("none");
+  const [compareCode, setCompareCode] = usePageState("compareCode", "none");
   const [compareResult, setCompareResult] = useState<IsoResult | null>(null);
-  const [onlyBlocking, setOnlyBlocking] = useState(true);
+  const [onlyBlocking, setOnlyBlocking] = usePageState("onlyBlocking", true);
 
-  const [points, setPoints] = useState<[number, number][]>(startAt ? [startAt] : []);
+  const [points, setPoints] = usePageState<[number, number][]>("points", startAt ? [startAt] : []);
   // Названия точек, найденных поиском: «долгота,широта» → адрес или объект.
-  const [pointNames, setPointNames] = useState<Record<string, string>>(
+  const [pointNames, setPointNames] = usePageState<Record<string, string>>(
+    "pointNames",
     startAt && start.name ? { [`${startAt[0]},${startAt[1]}`]: start.name } : {},
   );
-  const [focus, setFocus] = useState<[number, number] | null>(startAt);
-  const [profileCode, setProfileCode] = useState<string | null>(null);
-  const [fields, setFields] = useState<Record<keyof Vehicle, string>>({
+  const [focus, setFocus] = usePageState<[number, number] | null>("focus", startAt);
+  const [profileCode, setProfileCode] = usePageState<string | null>("profileCode", null);
+  const [fields, setFields] = usePageState<Record<keyof Vehicle, string>>("fields", {
     grossT: "",
     payloadT: "",
     axleLoadT: "",
@@ -119,8 +121,8 @@ function RouteWorkspace() {
     ecoClass: "",
     hazmat: "",
   });
-  const [passes, setPasses] = useState<Set<string>>(new Set());
-  const [depart, setDepart] = useState(nowLocal);
+  const [passes, setPasses] = usePageState<Set<string>>("passes", new Set());
+  const [depart, setDepart] = usePageState("depart", nowLocal);
   const [result, setResult] = useState<Result | null>(null);
 
   // Профиль по умолчанию — «Грузовик 20 т» или первый в списке.

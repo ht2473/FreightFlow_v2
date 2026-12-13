@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num, plural } from "@/shared/format";
+import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, cellClass, Modal, Skeleton, tableClass } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
@@ -48,7 +49,7 @@ function ScenarioResult() {
   });
   const sc = q.data;
   const done = sc?.status === "done";
-  const [target, setTarget] = useState<TargetKind | null>(null);
+  const [target, setTarget] = usePageState<TargetKind | null>("target", null);
   const kind = target ?? sc?.params.targets[0] ?? "mkad";
   const facilities = $api.useQuery(
     "get",
@@ -64,7 +65,7 @@ function ScenarioResult() {
   );
   const isochrones = $api.useQuery("get", "/scenarios/{scenarioId}/isochrones", path, { enabled: done });
   const closures = $api.useQuery("get", "/scenarios/{scenarioId}/closures", path, { enabled: !!sc });
-  const [showBase, setShowBase] = useState(false);
+  const [showBase, setShowBase] = usePageState("showBase", false);
   const base = done && showBase;
   const palette = usePalette();
   const isoFC = isochrones.data as FeatureCollection | undefined;
@@ -471,7 +472,7 @@ function IsoBlock({ sc }: { sc: Scenario }) {
 const districtRows = 15;
 
 function DistrictsBlock({ rows }: { rows: Schemas["ScenarioDistrict"][] | undefined }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = usePageState("all", false);
   if (!rows?.length) {
     return null;
   }

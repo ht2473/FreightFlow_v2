@@ -34,6 +34,7 @@ import { IconButton, menuItemClass, menuSeparatorClass, popoverClass } from "@/s
 import { ToastRegion } from "@/shared/ui/toast";
 import { useCompact } from "@/shared/useCompact";
 import { useWorkspace } from "@/shared/workspace";
+import { BackControl } from "./BackControl";
 import { CommandPalette, useCommandPalette } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import s from "./shell.module.css";
@@ -173,8 +174,9 @@ function Workspace({ pathname }: { pathname: string }) {
               </ModalOverlay>
             </DialogTrigger>
           )}
+          <BackControl />
           <div className={s.crumb}>
-            {!compact && "Москва / "}
+            {!compact && <span>Москва / </span>}
             <b>{title}</b>
           </div>
           <AriaButton aria-label="Поиск по системе" className={s.search} onPress={() => palette.setOpen(true)}>
