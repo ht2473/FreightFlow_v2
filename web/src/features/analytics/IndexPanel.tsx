@@ -201,7 +201,7 @@ export function IndexPanel({
                 Чувствительность: вес каждой составляющей ±20 %, корреляция Спирмена с исходными рангами
               </h3>
               <div className={s.tableScroll}>
-                <table className={t.table} data-cards="" aria-label="Чувствительность к весам">
+                <table className={`${t.table} ${s.sensitivity}`} data-cards="" aria-label="Чувствительность к весам">
                   <thead>
                     <tr>
                       <th>Составляющая</th>

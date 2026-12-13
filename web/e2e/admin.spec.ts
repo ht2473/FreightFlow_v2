@@ -39,6 +39,7 @@ test("администрирование: пользователь, блокир
   const act = async (item: string, badge: string) => {
     await row.getByRole("button", { name: /^Действия: / }).click();
     await page.getByRole("menuitem", { name: item }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Подтвердить" }).click();
     await expect(row.getByText(badge, { exact: true })).toBeVisible();
   };
   if (await row.getByText("Заблокирован", { exact: true }).isVisible()) {

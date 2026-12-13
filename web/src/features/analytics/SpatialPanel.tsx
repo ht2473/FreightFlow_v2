@@ -2,12 +2,12 @@ import type { FeatureCollection, Geometry } from "geojson";
 import { useMemo, useState } from "react";
 import { $api, problemMessage } from "@/shared/api/client";
 import { num } from "@/shared/format";
-import { Select, Skeleton } from "@/shared/ui";
+import { Button, Select, Skeleton } from "@/shared/ui";
 import { NumberField } from "@/shared/ui/fields";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import { useDebounced } from "@/shared/useDebounced";
 import t from "../facilities/facilities.module.css";
-import { area } from "../facilities/labels";
+
 import s from "./analytics.module.css";
 import { MetricHelp } from "./MetricHelp";
 import { MetricMap } from "./MetricMap";
@@ -112,6 +112,9 @@ function Hotspots() {
 }
 
 function Clusters() {
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("id");
+  const [focus, setFocus] = useState<number | null>(null);
   const [eps, setEps] = useState(500);
   const [min, setMin] = useState(5);
   const req = useDebounced(
@@ -136,6 +139,33 @@ function Clusters() {
       },
     [q.data],
   );
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase().replaceAll("ё", "е");
+    return (q.data?.clusters ?? [])
+      .filter(
+        (c) =>
+          !needle ||
+          String(c.id) === needle.replace(/^№\s*/, "") ||
+          c.names.some((n) => n.toLowerCase().replaceAll("ё", "е").includes(needle)),
+      )
+      .sort(
+        (a, b) =>
+          (sort === "count"
+            ? b.facilities - a.facilities
+            : sort === "area"
+              ? b.buildingAreaM2 - a.buildingAreaM2
+              : 0) || a.id - b.id,
+      );
+  }, [q.data, query, sort]);
+  const active = rows.find((c) => c.id === focus);
+  const highlight = useMemo(() => new Set(active ? [String(active.id)] : []), [active]);
+  const go = (id: string) => {
+    requestAnimationFrame(() => {
+      const node = document.getElementById(id);
+      node?.focus({ preventScroll: true });
+      node?.scrollIntoView({ block: "nearest" });
+    });
+  };
   return (
     <>
       <div className={s.toolbar}>
@@ -146,14 +176,20 @@ function Clusters() {
           minValue={50}
           maxValue={10000}
           step={50}
-          onChange={(v) => setEps(v ?? 500)}
+          onChange={(v) => {
+            setFocus(null);
+            setEps(v ?? 500);
+          }}
         />
         <NumberField
           label="Наименьшее число объектов"
           value={min}
           minValue={2}
           maxValue={100}
-          onChange={(v) => setMin(v ?? 5)}
+          onChange={(v) => {
+            setFocus(null);
+            setMin(v ?? 5);
+          }}
         />
       </div>
       {q.error ? (
@@ -169,30 +205,133 @@ function Clusters() {
               DBSCAN по {num(q.data.total)} объектам: радиус {num(q.data.epsM)} м, не меньше {q.data.minPoints}{" "}
               объектов; кластеров {num(q.data.clusters.length)}, вне кластеров {num(q.data.noise)}.
             </p>
-            <div className={s.tableScroll}>
-              <table className={t.table} aria-label="Кластеры объектов">
-                <thead>
-                  <tr>
-                    <th className={t.right}>№</th>
-                    <th className={t.right}>Объектов</th>
-                    <th className={t.right}>Площадь застройки</th>
-                    <th>Крупнейшие</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {q.data.clusters.map((c) => (
-                    <tr key={c.id}>
-                      <td className={`${t.right} num`}>{c.id}</td>
-                      <td className={`${t.right} num`}>{num(c.facilities)}</td>
-                      <td className={`${t.right} num`}>{area(c.buildingAreaM2)}</td>
-                      <td>{c.names.join("; ")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className={s.clusterTools}>
+              <label className="label">
+                Поиск по таблице
+                <input
+                  type="search"
+                  className="input"
+                  placeholder="Номер или название из списка"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setFocus(null);
+                  }}
+                />
+              </label>
+              <Select
+                label="Сортировка"
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { id: "id", label: "По номеру" },
+                  { id: "count", label: "Больше объектов" },
+                  { id: "area", label: "Больше площадь" },
+                ]}
+              />
             </div>
+            <p className={s.note} role="status">
+              {q.isPlaceholderData
+                ? "Обновляем расчёт…"
+                : !q.data.clusters.length
+                  ? "Кластеров нет. Попробуйте увеличить радиус или уменьшить число объектов."
+                  : rows.length
+                    ? "В таблице " +
+                      rows.length +
+                      " из " +
+                      q.data.clusters.length +
+                      ". Нажмите номер, чтобы увидеть кластер на карте."
+                    : "Совпадений нет."}{" "}
+              {query && (
+                <Button size="sm" onPress={() => setQuery("")}>
+                  Сбросить поиск
+                </Button>
+              )}
+            </p>
+            {rows.length > 0 && (
+              <div className={s.clusters}>
+                <table className={t.table} aria-label="Кластеры объектов">
+                  <thead>
+                    <tr>
+                      <th scope="col">Кластер</th>
+                      <th scope="col" className={t.right}>
+                        Объектов
+                      </th>
+                      <th scope="col" className={t.right}>
+                        Застройка, м²
+                      </th>
+                      <th scope="col">Крупнейшие объекты</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((c) => (
+                      <tr key={c.id} data-current={active?.id === c.id}>
+                        <td>
+                          <button
+                            type="button"
+                            className={s.clusterId}
+                            disabled={q.isPlaceholderData}
+                            id={"cluster-" + c.id}
+                            aria-label={"Кластер " + c.id + " на карте"}
+                            onClick={() => {
+                              setFocus(c.id);
+                              go("cluster-map");
+                            }}
+                          >
+                            № {c.id}
+                          </button>
+                        </td>
+                        <td className={`${t.right} num`} data-label="Объектов">
+                          {num(c.facilities)}
+                        </td>
+                        <td className={`${t.right} num`} data-label="Застройка, м²">
+                          {num(c.buildingAreaM2)}
+                        </td>
+                        <td data-label="Крупнейшие объекты">
+                          <div className={s.names}>
+                            {c.names.length
+                              ? [...new Set(c.names)].map((name) => {
+                                  const n = c.names.filter((x) => x === name).length;
+                                  return (
+                                    <span key={name}>
+                                      {name || "Без названия"}
+                                      {n > 1 ? " × " + n : ""}
+                                    </span>
+                                  );
+                                })
+                              : "—"}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-          <MetricMap geo={geo} label="Кластеры объектов" format={(v) => `${num(v)} объектов`} />
+          <div id="cluster-map" tabIndex={-1} className={s.clusterMap}>
+            {active && (
+              <div className={s.clusterActions}>
+                <b>Кластер № {active.id}</b>
+                <Button size="sm" onPress={() => go("cluster-" + active.id)}>
+                  К строке
+                </Button>
+                <Button size="sm" onPress={() => setFocus(null)}>
+                  Весь город
+                </Button>
+              </div>
+            )}
+            <MetricMap
+              geo={geo}
+              label="Кластеры объектов"
+              highlight={highlight}
+              focus={active?.center ?? null}
+              format={(v) => num(v)}
+            />
+            {q.data.clusters.length > 0 && (
+              <p className={s.note}>Цвет показывает число объектов в кластере. Поиск меняет только таблицу.</p>
+            )}
+          </div>
         </div>
       )}
     </>

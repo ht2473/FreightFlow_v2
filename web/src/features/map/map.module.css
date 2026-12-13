@@ -793,3 +793,19 @@
     right: 112px;
   }
 }
+
+.zoom,
+.tools,
+.exportTool {
+  overflow: hidden;
+}
+.zoom > button,
+.tools > button,
+.exportTool > button {
+  border-radius: 0;
+}
+.zoom > button:focus-visible,
+.tools > button:focus-visible,
+.exportTool > button:focus-visible {
+  outline-offset: -3px;
+}

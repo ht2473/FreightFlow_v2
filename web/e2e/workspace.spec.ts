@@ -32,6 +32,7 @@ for (const width of [390, 1440]) {
     test("Права роли и переход от пользователя к аудиту", async ({ page }) => {
       test.skip(!admin.email);
       await login(page, admin, "/admin/roles");
+      if (new URL(page.url()).pathname === "/setup-2fa") await page.goto("/admin/roles");
       await page
         .getByRole("button", { name: /Права роли/ })
         .first()

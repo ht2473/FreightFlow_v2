@@ -320,7 +320,7 @@ function Registry() {
               </ul>
             ) : (
               <div className={s.scroll}>
-                <table className={s.table} aria-label="Реестр объектов" aria-rowcount={total}>
+                <table className={`${s.table} ${s.registry}`} aria-label="Реестр объектов" aria-rowcount={total}>
                   <thead>
                     {table.getHeaderGroups().map((g) => (
                       <tr key={g.id}>

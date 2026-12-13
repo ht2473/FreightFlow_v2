@@ -150,7 +150,7 @@
   white-space: nowrap;
 }
 
-.table tbody tr {
+.registry tbody tr {
   cursor: pointer;
 }
 
@@ -197,7 +197,7 @@
   font-weight: 500;
 }
 
-.table td:first-child {
+.registry td:first-child {
   min-width: 240px;
   max-width: 420px;
 }

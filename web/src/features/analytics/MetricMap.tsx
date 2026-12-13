@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { FeatureCollection } from "geojson";
 import type { ExpressionSpecification, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import { Marker } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { basemapStyle } from "@/shared/map/basemap";
 import { color, readPalette } from "@/shared/map/dataLayers";
@@ -53,6 +54,7 @@ export function MetricMap({
   label,
   format,
   highlight,
+  focus,
   onSelect,
   classes,
 }: {
@@ -63,6 +65,7 @@ export function MetricMap({
   classes?: { value: number; color: string; label: string }[];
   /** Подсвеченные объекты (обводка): например, значимые ячейки. */
   highlight?: Set<string>;
+  focus?: { lon: number; lat: number } | null;
   onSelect?: (entity: string) => void;
 }) {
   const theme = useResolvedTheme();
@@ -158,6 +161,17 @@ export function MetricMap({
     return onStyleReady(map, () => map.setStyle(style, { diff: true }));
   }, [map, style]);
 
+  useEffect(() => {
+    if (!map || focus === undefined) return;
+    map.easeTo({ center: focus ? [focus.lon, focus.lat] : DEFAULT_VIEW.center, zoom: focus ? 13 : 8.6, duration: 350 });
+    if (!focus) return;
+    const marker = new Marker({ color: color(palette, "crit"), scale: 0.72 })
+      .setLngLat([focus.lon, focus.lat])
+      .addTo(map);
+    return () => {
+      marker.remove();
+    };
+  }, [map, focus, palette]);
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
   useEffect(() => {
@@ -210,14 +224,16 @@ export function MetricMap({
   return (
     <div className={s.mapWrap}>
       <section ref={hostRef} className={s.map} aria-label={label} />
-      <ul className={s.legend} aria-label="Легенда картограммы">
-        {legend.map((l) => (
-          <li key={l.text}>
-            <i style={{ background: l.color }} aria-hidden />
-            {l.text}
-          </li>
-        ))}
-      </ul>
+      {values.length > 0 && (
+        <ul className={s.legend} aria-label="Легенда картограммы">
+          {legend.map((l) => (
+            <li key={l.text}>
+              <i style={{ background: l.color }} aria-hidden />
+              {l.text}
+            </li>
+          ))}
+        </ul>
+      )}
       {hover && (
         <div className={s.tip} style={{ left: hover.x + 12, top: hover.y + 12 }} aria-hidden>
           <b>{hover.f.label}</b>
