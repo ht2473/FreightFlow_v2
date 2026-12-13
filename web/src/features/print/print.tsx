@@ -2,7 +2,6 @@ import type { FeatureCollection } from "geojson";
 import type { LayerSpecification } from "maplibre-gl";
 import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { problemMessage } from "@/shared/api/client";
-import { dateTime } from "@/shared/format";
 import { basemapStyle } from "@/shared/map/basemap";
 import { color, readPalette } from "@/shared/map/dataLayers";
 import { MapLibreMap } from "@/shared/map/instance";
@@ -116,7 +115,18 @@ export function PrintDoc({
           <div className={s.brand}>FreightFlow</div>
           <h1 className={s.title}>{title}</h1>
           {subtitle && <p className={s.subtitle}>{subtitle}</p>}
-          <p className={s.meta}>Сформирован {dateTime(new Date().toISOString())}</p>
+          <p className={s.meta}>
+            Сформирован{" "}
+            {new Date().toLocaleString("ru-RU", {
+              timeZone: "Europe/Moscow",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}{" "}
+            МСК
+          </p>
         </header>
         {failed ? (
           <p role="alert">{problemMessage(error)}</p>

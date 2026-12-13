@@ -152,7 +152,10 @@
   .sources li {
     break-inside: avoid;
   }
-  .table :is(th, td),
+  .table :is(th, td) {
+    overflow-wrap: break-word;
+  }
+  .table td:first-child,
   .sources li {
     overflow-wrap: anywhere;
   }

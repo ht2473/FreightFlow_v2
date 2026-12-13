@@ -783,7 +783,7 @@ export function QualityReport() {
                 s.lastRunAt ? date(s.lastRunAt) : "",
                 s.lastStatus ? (runStatus[s.lastStatus] ?? s.lastStatus) : "нет запусков",
                 s.lastSuccess ? date(s.lastSuccess) : "—",
-                !s.lastSuccess ? "нет загрузок" : s.stale ? "да" : "нет",
+                !s.lastSuccess ? "—" : s.stale ? "да" : "нет",
                 s.failedRuns30d,
                 s.checksFailed,
               ]),
