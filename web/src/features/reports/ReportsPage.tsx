@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { CalendarClock, Download, Eye, FileText, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Download, Eye, FileText, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
@@ -12,7 +12,6 @@ import {
   Button,
   cellClass,
   EmptyState,
-  IconButton,
   Modal,
   PageHeader,
   Section,
@@ -22,6 +21,7 @@ import {
   TextArea,
   tableClass,
 } from "@/shared/ui";
+import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import { NumberField } from "@/shared/ui/fields";
 import { SegmentedControl, Tabs } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
@@ -133,6 +133,12 @@ function ReportList({ highlight }: { highlight?: string }) {
   if (list.isPending) {
     return <Skeleton height={80} />;
   }
+  if (list.error)
+    return (
+      <div role="alert">
+        {problemMessage(list.error)} <Button onPress={() => void list.refetch()}>Повторить</Button>
+      </div>
+    );
   if ((list.data ?? []).length === 0) {
     return (
       <EmptyState icon={<FileText size={20} strokeWidth={1.7} />} title="Отчётов пока нет">
@@ -142,6 +148,11 @@ function ReportList({ highlight }: { highlight?: string }) {
   }
   return (
     <Section flush>
+      {remove.error && (
+        <div role="alert" className="notice notice-error">
+          {problemMessage(remove.error)}
+        </div>
+      )}
       <table data-cards="" className={tableClass} aria-label="Отчёты">
         <thead>
           <tr>
@@ -192,12 +203,12 @@ function ReportList({ highlight }: { highlight?: string }) {
                   >
                     <Eye size={14} aria-hidden />
                   </a>
-                  <IconButton
+                  <ConfirmDelete
                     label={`Удалить «${r.title}»`}
-                    onPress={() => remove.mutate({ params: { path: { reportId: r.id } } })}
-                  >
-                    <Trash2 size={15} />
-                  </IconButton>
+                    description="Файл и запись об отчёте будут удалены. Расписание сохранится."
+                    pending={remove.isPending}
+                    onConfirm={() => remove.mutate({ params: { path: { reportId: r.id } } })}
+                  />
                 </span>
               </td>
             </tr>
@@ -285,6 +296,20 @@ function ParamFields({
               />
             );
           case "scenarioId":
+            if (scenarios.error)
+              return (
+                <p key={p.name} role="alert">
+                  {problemMessage(scenarios.error)} <Button onPress={() => void scenarios.refetch()}>Повторить</Button>
+                </p>
+              );
+            if (!scenarios.data?.some((s) => s.status === "done"))
+              return (
+                <p key={p.name} role="status">
+                  {scenarios.isPending
+                    ? "Загружаем сценарии…"
+                    : "Сначала завершите расчёт в разделе «Сценарии» или выберите другой шаблон."}
+                </p>
+              );
             return (
               <Select
                 key={p.name}
@@ -297,6 +322,20 @@ function ParamFields({
               />
             );
           case "siteRunId":
+            if (runs.error)
+              return (
+                <p key={p.name} role="alert">
+                  {problemMessage(runs.error)} <Button onPress={() => void runs.refetch()}>Повторить</Button>
+                </p>
+              );
+            if (!runs.data?.length)
+              return (
+                <p key={p.name} role="status">
+                  {runs.isPending
+                    ? "Загружаем оценки…"
+                    : "Сначала сохраните результат в разделе «Оценка локации» или выберите другой шаблон."}
+                </p>
+              );
             return (
               <Select
                 key={p.name}
@@ -447,16 +486,14 @@ function Schedules() {
       title="Расписания"
       description={
         mailReady
-          ? "В выбранный час по Москве получателям придёт письмо с файлом."
-          : "Рассылка недоступна, пока на сервере не настроена почта. Нажмите «Сформировать отчёт» и скачайте файл во вкладке «Мои отчёты»."
+          ? "Отчёты появятся во вкладке «Мои отчёты» в выбранный час по Москве. Можно указать адреса для рассылки."
+          : "Отчёты появятся во вкладке «Мои отчёты» в выбранный час по Москве. Рассылка недоступна, пока не настроена почта."
       }
       flush
       actions={
-        mailReady && (
-          <Button size="sm" onPress={() => setAdding(true)}>
-            <CalendarClock size={14} aria-hidden /> Новое расписание
-          </Button>
-        )
+        <Button size="sm" onPress={() => setAdding(true)}>
+          <CalendarClock size={14} aria-hidden /> Новое расписание
+        </Button>
       }
     >
       {list.isPending ? (
@@ -466,11 +503,9 @@ function Schedules() {
           {problemMessage(list.error)} <Button onPress={() => void list.refetch()}>Повторить</Button>
         </div>
       ) : (list.data ?? []).length === 0 ? (
-        mailReady && (
-          <EmptyState icon={<CalendarClock size={20} strokeWidth={1.7} />} title="Расписаний нет">
-            <p>Например, сводка по округу каждый понедельник в 8:00 — руководителю на почту.</p>
-          </EmptyState>
-        )
+        <EmptyState icon={<CalendarClock size={20} strokeWidth={1.7} />} title="Расписаний нет">
+          <p>Например, можно готовить сводку по округу каждый понедельник в 8:00.</p>
+        </EmptyState>
       ) : (
         <table data-cards="" className={tableClass} aria-label="Расписания отчётов">
           <thead>
@@ -511,12 +546,12 @@ function Schedules() {
                   </Switch>
                 </td>
                 <td className={cellClass.right}>
-                  <IconButton
+                  <ConfirmDelete
                     label={`Удалить расписание «${sc.title}»`}
-                    onPress={() => remove.mutate({ params: { path: { scheduleId: sc.id } } })}
-                  >
-                    <Trash2 size={15} />
-                  </IconButton>
+                    description="Новые отчёты по этому расписанию создаваться не будут. Готовые файлы останутся доступны до конца срока хранения."
+                    pending={remove.isPending}
+                    onConfirm={() => remove.mutate({ params: { path: { scheduleId: sc.id } } })}
+                  />
                 </td>
               </tr>
             ))}
@@ -528,14 +563,22 @@ function Schedules() {
           {problemMessage(update.error ?? remove.error)}
         </div>
       )}
-      {adding && <CreateSchedule onClose={() => setAdding(false)} onSaved={refresh} />}
+      {adding && <CreateSchedule mailReady={mailReady} onClose={() => setAdding(false)} onSaved={refresh} />}
     </Section>
   );
 }
 
 const hours = Array.from({ length: 24 }, (_, h) => ({ id: String(h), label: `${String(h).padStart(2, "0")}:00` }));
 
-function CreateSchedule({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+function CreateSchedule({
+  mailReady,
+  onClose,
+  onSaved,
+}: {
+  mailReady: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const templates = $api.useQuery("get", "/report-templates", {}, { staleTime: 300_000 });
   const [code, setCode] = useState<string | null>(null);
   const [format, setFormat] = useState<Format>("pdf");
@@ -643,12 +686,16 @@ function CreateSchedule({ onClose, onSaved }: { onClose: () => void; onSaved: ()
           />
         )}
         <Select label="Час (по Москве)" value={hour} onChange={setHour} options={hours} />
-        <TextArea
-          label="Получатели письма (через запятую, до 10)"
-          value={recipients}
-          onChange={setRecipients}
-          placeholder="boss@example.com, ops@example.com"
-        />
+        {mailReady ? (
+          <TextArea
+            label="Получатели письма (через запятую, до 10)"
+            value={recipients}
+            onChange={setRecipients}
+            placeholder="boss@example.com, ops@example.com"
+          />
+        ) : (
+          <p className="muted">Файл сохранится в «Моих отчётах» без отправки по почте.</p>
+        )}
         <Switch isSelected={enabled} onChange={setEnabled}>
           Расписание включено
         </Switch>

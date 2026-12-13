@@ -253,7 +253,7 @@ function RouteWorkspace() {
           ]}
         />
         {(status.error || status.data?.available === false) && (
-          <div className="notice notice-error" role="status">
+          <div className="notice notice-error" role="status" style={{ flexWrap: "wrap" }}>
             Расчёт маршрутов временно недоступен. Выбранные точки останутся на карте.
             <Button size="sm" isDisabled={status.isFetching} onPress={() => void status.refetch()}>
               {status.isFetching ? "Проверяем…" : "Проверить снова"}

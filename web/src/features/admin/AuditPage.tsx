@@ -60,11 +60,11 @@ const actor = (r: AuditRecord) =>
 const empty = { group: "all", action: "all", query: "", since: "", until: "", failures: false };
 function day(value: string, next = false) {
   if (!value) return undefined;
-  return new Date(Date.parse(value + "T00:00:00+03:00") + (next ? 86400000 : 0)).toISOString();
+  return new Date(Date.parse(`${value}T00:00:00+03:00`) + (next ? 86400000 : 0)).toISOString();
 }
 function csvCell(value: string) {
-  const text = /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
-  return '"' + text.replaceAll('"', '""') + '"';
+  const text = /^[\s]*[=+@-]/.test(value) ? `'${value}` : value;
+  return `"${text.replaceAll('"', '""')}"`;
 }
 
 function AuditLog() {
@@ -104,7 +104,7 @@ function AuditLog() {
   const actions = [
     { id: "all", label: "Все действия" },
     ...auditActions
-      .filter((a) => filters.group === "all" || a.startsWith(filters.group + "."))
+      .filter((a) => filters.group === "all" || a.startsWith(`${filters.group}.`))
       .map((id) => ({ id, label: actionTitle(id) })),
   ];
   async function download() {
@@ -141,7 +141,7 @@ function AuditLog() {
       );
       const a = document.createElement("a");
       a.href = url;
-      a.download = "audit-" + new Date().toISOString().slice(0, 10) + ".csv";
+      a.download = `audit-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch {
@@ -300,7 +300,7 @@ function AuditLog() {
                     </button>
                   </td>
                   <td data-label="Объект" className={s.muted}>
-                    {r.entityType ? r.entityType + " " + r.entityId.slice(0, 8) : "—"}
+                    {r.entityType ? `${r.entityType} ${r.entityId.slice(0, 8)}` : "—"}
                   </td>
                   <td data-label="IP" className={s.mono}>
                     {r.ip || "—"}
@@ -322,7 +322,7 @@ function AuditLog() {
         isOpen={!!selected}
         onOpenChange={(open) => !open && setSelected(null)}
         title={selected ? actionTitle(selected.action) : ""}
-        description={selected ? stamp(selected.at) + " МСК" : undefined}
+        description={selected ? `${stamp(selected.at)} МСК` : undefined}
         actions={
           <>
             {selected?.entityId && (
@@ -350,7 +350,7 @@ function AuditLog() {
             <dt>Код</dt>
             <dd className={s.mono}>{selected.action}</dd>
             <dt>Объект</dt>
-            <dd className={s.mono}>{selected.entityType ? selected.entityType + " / " + selected.entityId : "—"}</dd>
+            <dd className={s.mono}>{selected.entityType ? `${selected.entityType} / ${selected.entityId}` : "—"}</dd>
             <dt>IP</dt>
             <dd>{selected.ip ?? "—"}</dd>
             <dt>Браузер</dt>

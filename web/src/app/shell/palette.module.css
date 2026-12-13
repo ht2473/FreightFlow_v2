@@ -21,7 +21,16 @@
 }
 
 .dialog {
+  position: relative;
   outline: none;
+}
+.close {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  height: 44px;
+  display: flex;
+  align-items: center;
 }
 
 .field {
@@ -29,7 +38,7 @@
   align-items: center;
   gap: 10px;
   height: 48px;
-  padding: 0 16px;
+  padding: 0 56px 0 16px;
   border-bottom: 1px solid var(--line);
   color: var(--tx2);
 }

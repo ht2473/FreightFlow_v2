@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Clock, Search, User } from "lucide-react";
+import { ArrowRight, Clock, Search, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Autocomplete,
@@ -17,6 +17,7 @@ import { type NavItem, navGroups } from "@/app/nav";
 import { $api } from "@/shared/api/client";
 import { can, type Me } from "@/shared/auth";
 import { groupHits, type Hit, kindIcons, kindTitles, loadRecent, pushRecent, type Recent } from "@/shared/search";
+import { IconButton } from "@/shared/ui";
 import { useDebounced } from "@/shared/useDebounced";
 import s from "./palette.module.css";
 import { useOpenHit } from "./useOpenHit";
@@ -106,6 +107,11 @@ export function CommandPalette({
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={s.overlay}>
       <Modal className={s.modal}>
         <Dialog className={s.dialog} aria-label="Палитра команд">
+          <div className={s.close}>
+            <IconButton label="Закрыть поиск" onPress={close}>
+              <X size={18} />
+            </IconButton>
+          </div>
           <Autocomplete inputValue={text} onInputChange={setText}>
             <SearchField aria-label="Команда или раздел" className={s.field} autoFocus>
               <Search size={16} aria-hidden />

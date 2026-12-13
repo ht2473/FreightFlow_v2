@@ -553,7 +553,17 @@ function ScenarioBuilder() {
             {problemMessage(create.error)}
           </div>
         )}
-        {!changes && <p className={s.muted}>Задайте перекрытие, новый объект или изменение правил зон.</p>}
+        {!canRun && !create.isPending && (
+          <p className={s.muted} role="status">
+            {!name.trim()
+              ? "Введите название в начале формы."
+              : !profile
+                ? "Выберите профиль транспорта."
+                : !changes
+                  ? "Задайте перекрытие, новый объект или изменение правил зон."
+                  : "Выберите хотя бы одну цель доступности."}
+          </p>
+        )}
         <Button variant="primary" onPress={run} isDisabled={!canRun}>
           <Play size={15} aria-hidden /> {create.isPending ? "Ставим в расчёт…" : "Рассчитать"}
         </Button>

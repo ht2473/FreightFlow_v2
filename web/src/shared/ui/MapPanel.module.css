@@ -49,6 +49,10 @@
 
   .wrap > aside {
     position: absolute;
+    /* Отдельная поверхность для прокрутки. Иначе Chromium пропускает отрисовку
+       части WebGL-карты над открытой панелью. */
+    isolation: isolate;
+    opacity: 0.999;
     inset: auto 0 100%;
     width: 100%;
     max-height: none;

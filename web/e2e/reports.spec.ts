@@ -158,6 +158,7 @@ test("раздел отчётов: заказ из профиля района, 
       .first()
       .getByRole("button", { name: /^Удалить расписание/ })
       .click();
+    await page.getByRole("dialog").getByRole("button", { name: "Удалить", exact: true }).click();
     await expect(rows).toHaveCount(n - 1);
   }
   expect(errors).toEqual([]);

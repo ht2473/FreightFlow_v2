@@ -33,6 +33,9 @@ test("Панели карты сохраняют вкладку и освобо�
 test("Из меню в отчёты, выход из формы без создания", async ({ page }) => {
   test.skip(!analyst.email);
   await login(page, analyst, "/dashboard");
+  await page.getByRole("button", { name: /Поиск по системе/ }).tap();
+  await page.getByRole("button", { name: "Закрыть поиск" }).tap();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Открыть меню разделов" }).tap();
   await page.getByRole("dialog").getByRole("link", { name: "Отчёты" }).tap();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -46,6 +49,8 @@ test("Аудит на 320 px: детали, поиск без результат
   test.skip(!admin.email);
   await page.setViewportSize({ width: 320, height: 640 });
   await login(page, admin, "/admin/audit");
+  // На стенде администратору после входа предлагают настроить второй фактор.
+  if (new URL(page.url()).pathname === "/setup-2fa") await page.goto("/admin/audit");
   const events = page.locator("main table tbody button");
   await events.first().tap();
   await expect(page.getByRole("dialog")).toBeVisible();

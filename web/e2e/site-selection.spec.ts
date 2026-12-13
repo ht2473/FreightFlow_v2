@@ -44,6 +44,7 @@ test("оценка локации: критерии, TOPSIS, МАИ, сравн�
   await page.getByRole("button", { name: "Сохранить" }).click();
   await expect(page.getByText("Оценка сохранена")).toBeVisible();
   await page.getByRole("button", { name: "Удалить сохранённую" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Удалить", exact: true }).click();
   await expect(page.getByText("Оценка удалена")).toBeVisible();
   expect(errors).toEqual([]);
 });

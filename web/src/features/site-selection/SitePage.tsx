@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { Feature, FeatureCollection } from "geojson";
-import { ArrowDown, ArrowUp, Play, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Play, Save } from "lucide-react";
 import type { LayerSpecification, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
@@ -8,6 +8,7 @@ import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num } from "@/shared/format";
 import { color } from "@/shared/map/dataLayers";
 import { Badge, Button, Checkbox, cellClass, IconButton, Select, TextField, tableClass } from "@/shared/ui";
+import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import { NumberField } from "@/shared/ui/fields";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
@@ -424,13 +425,16 @@ function SiteSelection() {
                 <Save size={14} aria-hidden /> Сохранить
               </Button>
               {runId && (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onPress={() =>
+                <ConfirmDelete
+                  withText
+                  label="Удалить сохранённую"
+                  pending={del.isPending}
+                  description={`Оценка «${runs.data?.find((r) => r.id === runId)?.name ?? name}» исчезнет из списка. Текущие параметры останутся в форме.`}
+                  onConfirm={() =>
                     del.mutate(
                       { params: { path: { runId } } },
                       {
+                        onError: (e) => toast.error(problemMessage(e)),
                         onSuccess: () => {
                           setRunId(null);
                           toast.success("Оценка удалена");
@@ -439,9 +443,7 @@ function SiteSelection() {
                       },
                     )
                   }
-                >
-                  <Trash2 size={14} aria-hidden /> Удалить сохранённую
-                </Button>
+                />
               )}
             </div>
           </section>
