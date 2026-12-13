@@ -30,6 +30,11 @@ export function lineLength(coords: number[][]): number {
   return m;
 }
 
+/** Расстояние измерения: «850 м», «12,4 км». */
+export function distanceText(m: number): string {
+  return m < 1000 ? `${num(Math.round(m))} м` : `${num(m / 1000, 2)} км`;
+}
+
 // Контур с пересечениями нельзя однозначно использовать для перекрытия дорог.
 export function simpleRing(vertices: Vertex[]) {
   const cross = (a: Vertex, b: Vertex, c: Vertex) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -154,7 +159,7 @@ export function Sketch({
   const projected = points.map((v) => map.project(v));
   const path = projected.map((p) => p.x + "," + p.y).join(" ");
   const metres = lineLength(points);
-  const length = metres < 1000 ? num(metres) + " м" : num(metres / 1000, 2) + " км";
+  const length = distanceText(metres);
   return (
     <>
       <svg aria-hidden className={s.sketch}>

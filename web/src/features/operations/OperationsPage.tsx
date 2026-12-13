@@ -36,6 +36,8 @@ interface Roadworks {
 }
 
 interface Work {
+  sourceId?: string;
+  lastSeen?: string;
   id: string;
   title: string;
   kind: "repair" | "emergency" | "closure";
@@ -84,7 +86,10 @@ function Operations() {
       (w) =>
         (filter === "all" ||
           (filter === "closure" ? w.closure : filter === "emergency" ? w.kind === "emergency" : w.state === filter)) &&
-        (!needle || `${w.title} ${w.place} ${w.district} ${workKindLabel[w.kind]}`.toLowerCase().includes(needle)),
+        (!needle ||
+          `${w.sourceId ?? ""} ${w.title} ${w.place} ${w.district} ${workKindLabel[w.kind]}`
+            .toLowerCase()
+            .includes(needle)),
     );
     if (sort === "near") rows.sort((a, b) => b.facilities - a.facilities);
     if (sort === "impact") rows.sort((a, b) => b.impactKm - a.impactKm);
@@ -174,7 +179,7 @@ function Operations() {
           )}
           <Section
             title="Работы"
-            description="Приоритет получают текущие работы, перекрытия и аварии. Затронутая сеть — суммарная длина участков в зоне работ. Фильтры ниже меняют только список."
+            description="Статус указан на дату загрузки. У записей по одному адресу могут быть разные номера. Затронутая сеть — суммарная длина участков в зоне работ. Фильтры ниже меняют только список."
             flush
           >
             <div id="work-list" className={s.filters}>
@@ -186,7 +191,7 @@ function Operations() {
               />
               <TextField
                 label="Поиск"
-                placeholder="Улица, район, вид работ"
+                placeholder="Адрес, район, вид или номер"
                 value={text}
                 onChange={(v) => change({ q: v || undefined })}
                 maxLength={200}
@@ -280,6 +285,12 @@ function WorkRow({ w }: { w: Work }) {
       <td>
         <div className={s.title}>{w.title}</div>
         {w.place && <div className={s.muted}>{w.place}</div>}
+        {w.sourceId && (
+          <div className={s.muted}>
+            Запись № {w.sourceId}
+            {w.lastSeen && ` · данные от ${date(w.lastSeen)}`}
+          </div>
+        )}
       </td>
       <td>
         <div className={s.badges}>
@@ -293,7 +304,13 @@ function WorkRow({ w }: { w: Work }) {
       <td data-label="Сроки" className={s.nowrap}>
         <div>{w.state === "active" ? "идёт" : "начнётся"}</div>
         <div className={s.muted}>
-          {w.start || w.end ? `${w.start ? date(w.start) : "…"} – ${w.end ? date(w.end) : "…"}` : "сроки не указаны"}
+          {w.start && w.end
+            ? `${date(w.start)} – ${date(w.end)}`
+            : w.start
+              ? `с ${date(w.start)}, окончание не указано`
+              : w.end
+                ? `по ${date(w.end)}`
+                : "сроки не указаны"}
         </div>
       </td>
       <td data-label="Объектов в 500 м" className={`${cellClass.right} num`}>

@@ -33,7 +33,7 @@ import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { ViewsMenu } from "@/shared/ViewsMenu";
 import { FacilityDrawer } from "../facilities/FacilityDrawer";
 import { AreaSummary } from "./AreaSummary";
-import { AreaTool, type DrawMode, type Drawn, isPolygon, lineLength } from "./AreaTool";
+import { AreaTool, type DrawMode, type Drawn, distanceText, isPolygon, lineLength } from "./AreaTool";
 import { mapImage } from "./exportImage";
 import { FeatureCard, type Selection } from "./FeatureCard";
 import { LayersPanel } from "./LayersPanel";
@@ -752,11 +752,6 @@ function facilityId(sel: Selection): string | undefined {
   return (sel.layer.code === "facilities" || sel.layer.code === "facility_areas") && typeof id === "string"
     ? id
     : undefined;
-}
-
-/** Расстояние измерения: «850 м», «12,4 км». */
-function distanceText(m: number): string {
-  return m < 1000 ? `${num(Math.round(m))} м` : `${num(m / 1000, m < 10_000 ? 2 : 1)} км`;
 }
 
 /** Точки объектов — GeoJSON со свойствами тех же имён, что в тайлах слоя (для общего отбора). */

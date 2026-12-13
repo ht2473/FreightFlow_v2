@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"freightflow/internal/operations"
 	"freightflow/internal/platform/paging"
 )
 
@@ -313,8 +314,8 @@ func (s *Service) restrictions(ctx context.Context, id uuid.UUID) ([]Restriction
 
 func (s *Service) works(ctx context.Context, id uuid.UUID) ([]Work, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT w.id, w.title, w.kind, w.state, w.closure, coalesce(w.actual_start, w.planned_start),
-		       coalesce(w.actual_end, w.planned_end), rf.distance_m::float8
+		SELECT w.id, w.title, w.kind, w.state, w.closure, `+operations.WorkStartSQL+`,
+		       `+operations.WorkEndSQL+`, rf.distance_m::float8
 		FROM operations.road_work_facility rf
 		JOIN operations.road_work w ON w.id = rf.work_id
 		WHERE rf.facility_id = $1 AND w.state IN ('planned', 'active')

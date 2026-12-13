@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"freightflow/internal/operations"
 )
 
 // territoryClause — условие «геометрия g в границе территории $1 (или весь город, если $1 NULL)».
@@ -142,6 +144,8 @@ type Work struct {
 	Facilities int             `json:"facilities"`
 	ImpactKm   float64         `json:"impactKm"`
 	Geometry   json.RawMessage `json:"geometry,omitempty"`
+	SourceID   string          `json:"sourceId"`
+	LastSeen   time.Time       `json:"lastSeen"`
 }
 
 // Roadworks — дорожные работы на территории: идущие и начинающиеся в ближайшие дни.
@@ -171,14 +175,14 @@ func (s *Service) RoadworksData(ctx context.Context, territoryID *uuid.UUID, day
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT w.id, w.kind, w.title, coalesce(w.place, ''), coalesce(w.district, ''), w.state, w.closure,
-			coalesce(w.actual_start, w.planned_start)::timestamptz, coalesce(w.actual_end, w.planned_end)::timestamptz,
+			`+operations.WorkStartSQL+`, `+operations.WorkEndSQL+`,
 			(SELECT count(*) FROM operations.road_work_facility f WHERE f.work_id = w.id)::int,
 			coalesce((SELECT sum(i.length_m) FROM operations.road_work_impact i WHERE i.work_id = w.id), 0) / 1000,
-			ST_AsGeoJSON(w.geom, 5)::json
+			ST_AsGeoJSON(w.geom, 5)::json, w.mos_global_id::text AS source_id, w.last_seen_at AS last_seen
 		FROM operations.road_work w
 		WHERE w.geom IS NOT NULL AND `+inTerritory("w.geom")+`
-		  AND (w.state = 'active' OR w.state = 'planned' AND coalesce(w.planned_start, current_date) <= current_date + $2::int)
-		ORDER BY w.state = 'active' DESC, w.closure DESC, w.kind = 'emergency' DESC, 10 DESC, w.planned_start
+		  AND (w.state = 'active' OR w.state = 'planned' AND coalesce(`+operations.WorkStartSQL+`, current_date) <= current_date + $2::int)
+		ORDER BY w.state = 'active' DESC, w.closure DESC, w.kind = 'emergency' DESC, 10 DESC, w.planned_start, w.id
 		LIMIT 500`, territoryID, days)
 	if err != nil {
 		return nil, fmt.Errorf("road works: %w", err)
