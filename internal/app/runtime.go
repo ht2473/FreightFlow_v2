@@ -144,7 +144,7 @@ func newModules(ctx context.Context, env *Env, rt *runtime) (*modules, error) {
 	})
 	return &modules{
 		identity: ids, ingest: ing, facilities: facilities,
-		reports: reports, scenarios: scenario.New(rt.pool, inserter, routes, analytics.New(rt.pool)),
+		reports: reports, scenarios: scenario.New(rt.pool, inserter, routes, analytics.New(rt.pool)).WithMatrixWorkers(cfg.ScenarioMatrixWorkers),
 		alerts: alerts, notify: notifier, mailer: mailer,
 		inserter: inserter,
 	}, nil

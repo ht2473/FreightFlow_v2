@@ -43,9 +43,15 @@ type Service struct {
 	workers int
 }
 
-// matrixWorkers — параллельных запросов матриц: служба обслуживает 4 потока (compose), больше —
-// очередь внутри службы без выигрыша.
-const matrixWorkers = 4
+// На небольшом сервере оставляем второй поток маршрутизации интерактивным запросам.
+const matrixWorkers = 1
+
+// WithMatrixWorkers задаёт число запросов к Valhalla для одного расчёта до запуска обработчиков.
+func (s *Service) WithMatrixWorkers(n int) *Service {
+	clone := *s
+	clone.workers = min(4, max(matrixWorkers, n))
+	return &clone
+}
 
 // New создаёт сервис; client может быть nil в процессе без постановки задач, a — без оценки
 // локации.

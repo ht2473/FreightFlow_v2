@@ -41,8 +41,9 @@ type Config struct {
 	MosDataAPIKey  string   `env:"FF_MOSDATA_API_KEY"`
 	RuCAFile       string   `env:"FF_RU_CA_FILE"`
 
-	ValhallaURL string `env:"FF_VALHALLA_URL" envDefault:"http://localhost:8002"`
-	PDFCDPURL   string `env:"FF_PDF_CDP_URL" envDefault:"ws://localhost:9222"`
+	ScenarioMatrixWorkers int    `env:"FF_SCENARIO_MATRIX_WORKERS" envDefault:"1"`
+	ValhallaURL           string `env:"FF_VALHALLA_URL" envDefault:"http://localhost:8002"`
+	PDFCDPURL             string `env:"FF_PDF_CDP_URL" envDefault:"ws://localhost:9222"`
 	// PrintBaseURL — адрес приложения, как его видит служба pdf (страницы печати отчётов);
 	// пусто — http://host.docker.internal:<порт> в разработке, http://app:8080 в рабочем режиме.
 	PrintBaseURL string `env:"FF_PRINT_BASE_URL"`

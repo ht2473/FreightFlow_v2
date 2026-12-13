@@ -44,8 +44,8 @@ var queueWorkers = map[string]int{
 	QueueOSM:           1,
 	QueueGIS:           1,
 	QueueRouting:       1,
-	// Сценарии пользователя — отдельно от часового сетевого анализа в routing.
-	QueueScenario:    2,
+	// Один полный сценарий на процесс. Следующий ждёт в River, а не в очереди Valhalla.
+	QueueScenario:    1,
 	QueueAnalytics:   2,
 	QueueSearch:      1,
 	QueueReports:     2,
