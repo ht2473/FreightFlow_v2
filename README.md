@@ -12,7 +12,9 @@
 где дорожные работы затронут маршрут и что изменится, если перекрыть мост или открыть новый терминал.
 Система объединяет реестр объектов, карту, расчёты транспортной доступности и отчёты.
 
-![Настройка оценки локации на карте Москвы](.github/assets/pc-site-selection-light.png)
+**Интерфейс [FreightFlow 1.1.0](https://github.com/ht2473/FreightFlow_v2/releases/tag/v1.1.0)**
+
+![Дашборд с показателями Москвы и прогнозами](.github/assets/dashboard.webp)
 
 ## С чего начать
 
@@ -36,13 +38,11 @@
   или стрелками. Изменения сохраняются сразу, последнее действие можно отменить.
 
 <details>
-<summary>Дашборд, поиск и реестр в версии 1.0</summary>
-
-![Дашборд с показателями Москвы и прогнозами](.github/assets/dashboard.webp)
+<summary>Поиск, реестр и карточка объекта</summary>
 
 ![Результаты поиска и фильтры для перехода в реестр](.github/assets/search.webp)
 
-| Реестр и фильтры | Карточка логистического центра |
+| Реестр и фильтры | Карточка грузового терминала |
 | --- | --- |
 | [![Реестр](.github/assets/registry.webp)](.github/assets/registry.webp) | [![Карточка](.github/assets/facility.webp)](.github/assets/facility.webp) |
 
@@ -62,13 +62,11 @@ Valhalla строит маршруты и изохроны, вычисляет �
 найти критичные мосты и участки, где проезд ограничен габаритами автомобиля.
 
 <details>
-<summary>Карта в двух темах и расчёт маршрута в версии 1.0</summary>
+<summary>Карта объектов и расчёт маршрута грузовика</summary>
 
-| Светлая тема | Тёмная тема |
-| --- | --- |
-| [![Объекты на карте](.github/assets/map.webp)](.github/assets/map.webp) | [![Карта в тёмной теме](.github/assets/map-dark.webp)](.github/assets/map-dark.webp) |
+![Группы логистических объектов на карте Москвы](.github/assets/map.webp)
 
-![Маршрут грузовика и ограничения на пути](.github/assets/route.webp)
+![Маршрут грузовика из Печатников и сравнение с поездкой без ограничений](.github/assets/route.webp)
 
 </details>
 
@@ -88,11 +86,11 @@ Valhalla строит маршруты и изохроны, вычисляет �
 прокручивайте столбцы по горизонтали. Названия строк останутся на месте.
 
 <p align="center">
-  <img src=".github/assets/mobile-network-light.png" width="30%" alt="Построение маршрута открывается под картой">
+  <a href=".github/assets/mobile-map.webp"><img src=".github/assets/mobile-map.webp" width="30%" alt="Объекты на карте Москвы"></a>
   &nbsp;&nbsp;
-  <img src=".github/assets/mobile-analytics-dark.png" width="30%" alt="Рейтинг и картограмма со свёрнутой легендой">
+  <a href=".github/assets/mobile-site-selection.webp"><img src=".github/assets/mobile-site-selection.webp" width="30%" alt="Кандидаты на карте пригодности в тёмной теме"></a>
   &nbsp;&nbsp;
-  <img src=".github/assets/mobile-site-selection-light.png" width="30%" alt="Оценка локации со свёрнутой панелью">
+  <a href=".github/assets/mobile-network.webp"><img src=".github/assets/mobile-network.webp" width="30%" alt="Сравнение маршрутов со свёрнутой панелью"></a>
 </p>
 
 ## Аналитика и сценарии
@@ -120,15 +118,15 @@ Valhalla строит маршруты и изохроны, вычисляет �
 сравнить кандидатов, вклад критериев и чувствительность к весам.
 
 <details>
-<summary>Индекс, прогноз, перекрытие моста и оценка локации в версии 1.0</summary>
+<summary>Картограмма, прогноз, сценарий нового терминала и оценка локации</summary>
 
-| Индекс привлекательности | Прогноз дорожных работ |
+| Население по округам | Прогноз дорожных работ |
 | --- | --- |
-| [![Индекс по районам](.github/assets/analytics-dark.webp)](.github/assets/analytics-dark.webp) | [![Ряд и прогноз](.github/assets/forecast.webp)](.github/assets/forecast.webp) |
+| [![Рейтинг округов по численности населения и картограмма](.github/assets/analytics-dark.webp)](.github/assets/analytics-dark.webp) | [![Ряд и прогноз](.github/assets/forecast.webp)](.github/assets/forecast.webp) |
 
-![Сценарий перекрытия моста и изменения доступности](.github/assets/scenario.webp)
+![Зона охвата нового терминала в Бирюлёве за 15 и 30 минут](.github/assets/scenario.webp)
 
-![Подбор площадки с учётом исключающих зон](.github/assets/site-selection.webp)
+![Распределительный центр последней мили — пригодность ячеек и лучшие площадки](.github/assets/site-selection.webp)
 
 </details>
 
@@ -159,16 +157,18 @@ Valhalla строит маршруты и изохроны, вычисляет �
   параметры запроса, схему ответа и пример проверки подписи вебхука.
 
 <details>
-<summary>Правила алертов и предпросмотр отчёта в версии 1.0</summary>
+<summary>Правила алертов, готовые отчёты и права пользователей</summary>
 
 ![Правила мониторинга](.github/assets/alerts.webp)
 
-![Сводка дорожных работ с картой и графиком](.github/assets/reports.webp)
+![Готовые отчёты в PDF и XLSX](.github/assets/reports.webp)
+
+![Роли и матрица прав в разделе администрирования](.github/assets/roles.webp)
 
 </details>
 
-Снимки сделаны на отдельном стенде с демонстрационной учётной записью. Числа отражают состояние
-данных на момент съёмки. Доступные разделы зависят от прав пользователя.
+Снимки сделаны в версии 1.1.0 на отдельном стенде под демонстрационной учётной записью
+администратора. Показатели относятся к данным стенда. Набор разделов зависит от роли пользователя.
 
 ## Архитектура
 
