@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { FeatureCollection } from "geojson";
 import { $api, problemMessage } from "@/shared/api/client";
 import { EmptyState, Select, Skeleton } from "@/shared/ui";
@@ -38,7 +39,7 @@ export function MetricsPanel({
     { enabled: !!code && mapLevels.includes(level) },
   );
   const open = useTerritoryOpen(level);
-  const { shown, more } = useRows(values.data?.values ?? []);
+  const { shown, more, mapId, jump } = useRows(values.data?.values ?? []);
   const fmt = (v: number) => metricValue(v, def);
 
   return (
@@ -72,6 +73,7 @@ export function MetricsPanel({
       ) : (
         <div className={mapLevels.includes(level) ? s.layout : undefined}>
           <div className={s.tableScroll}>
+            {mapLevels.includes(level) && geo.data ? jump : null}
             <table className={`${t.table} ${s.ranking}`} aria-label={`Рейтинг: ${def?.title ?? ""}`}>
               <thead>
                 <tr>
@@ -87,7 +89,19 @@ export function MetricsPanel({
                 {shown.map((v) => (
                   <tr key={v.entity}>
                     <td className={`${t.right} num`}>{v.rank}</td>
-                    <td>{v.label}</td>
+                    <td>
+                      {open ? (
+                        <Link
+                          className={s.territoryLink}
+                          to="/territories/$territoryId"
+                          params={{ territoryId: v.entity }}
+                        >
+                          {v.label}
+                        </Link>
+                      ) : (
+                        v.label
+                      )}
+                    </td>
                     <td className={`${t.right} num`}>{metricValue(v.value, def, false)}</td>
                   </tr>
                 ))}
@@ -98,6 +112,7 @@ export function MetricsPanel({
           {mapLevels.includes(level) &&
             (geo.data ? (
               <MetricMap
+                id={mapId}
                 geo={geo.data as unknown as FeatureCollection}
                 label={`Картограмма: ${def?.title ?? ""}`}
                 format={fmt}

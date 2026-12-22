@@ -5,6 +5,7 @@ import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { dateTime, num } from "@/shared/format";
 import { Button, cellClass, EmptyState, Section, Skeleton, tableClass } from "@/shared/ui";
+import { RowsToggle } from "@/shared/ui/RowsToggle";
 import { toast } from "@/shared/ui/toast";
 import s from "./analysis.module.css";
 import { mapCenter } from "./labels";
@@ -94,7 +95,7 @@ export function ResilienceSection() {
         </EmptyState>
       ) : (
         <>
-          <table className={tableClass}>
+          <table className={tableClass} data-cards="" aria-label="Устойчивость сети">
             <thead>
               <tr>
                 <th className={cellClass.right}>Место</th>
@@ -109,13 +110,17 @@ export function ResilienceSection() {
             <tbody>
               {(all ? list : list.slice(0, rows)).map((el) => (
                 <tr key={el.elementId}>
-                  <td className={`${cellClass.right} num`}>{num(el.rank)}</td>
+                  <td data-label="Место" className={`${cellClass.right} num`}>
+                    {num(el.rank)}
+                  </td>
                   <td>
                     {el.name || "Без названия"}
                     <div className={s.kind}>{el.kind === "bridge" ? "мост, путепровод" : "участок дороги"}</div>
                   </td>
-                  <td className={`${cellClass.right} num`}>{num(el.damage)}</td>
-                  <td className={s.kind}>
+                  <td data-label="Ущерб, объекто-мин" className={`${cellClass.right} num`}>
+                    {num(el.damage)}
+                  </td>
+                  <td data-label="По целям" className={s.kind}>
                     {el.byTarget
                       .filter((t) => t.damage > 0)
                       .map(
@@ -123,10 +128,12 @@ export function ResilienceSection() {
                       )
                       .join("; ") || "объезд без потерь"}
                   </td>
-                  <td className={`${cellClass.right} num`}>
+                  <td data-label="Затронуто" className={`${cellClass.right} num`}>
                     {num(el.affected)} из {num(el.candidates)}
                   </td>
-                  <td className={`${cellClass.right} num`}>{num(el.criticalityRank)}</td>
+                  <td data-label="Рейтинг критичности" className={`${cellClass.right} num`}>
+                    {num(el.criticalityRank)}
+                  </td>
                   <td className={cellClass.right}>
                     <span className={s.rowActions}>
                       <Link
@@ -155,9 +162,7 @@ export function ResilienceSection() {
           </table>
           {list.length > rows && (
             <div className={s.accuracy}>
-              <Button size="sm" variant="ghost" onPress={() => setAll(!all)}>
-                {all ? `Первые ${rows}` : `Показать все ${list.length}`}
-              </Button>
+              <RowsToggle total={list.length} first={rows} all={all} onChange={setAll} />
             </div>
           )}
         </>

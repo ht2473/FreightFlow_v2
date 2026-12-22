@@ -56,13 +56,13 @@ function RoleMatrix() {
             <button
               type="button"
               className={s.roleCount}
-              aria-label={`Права роли «${r.name}»`}
               onClick={() => {
                 setNeedle("");
                 setSelected(r.code);
               }}
             >
-              {plural(r.permissions.length, "право", "права", "прав")} →
+              {plural(r.permissions.length, "право", "права", "прав")} <span aria-hidden>→</span>
+              <span className="visually-hidden"> · Права роли «{r.name}»</span>
             </button>
           </div>
         ))}
@@ -109,7 +109,7 @@ function RoleMatrix() {
           // Широкая таблица прокручивается сама; область доступна с клавиатуры (стрелки прокрутки).
           // biome-ignore lint/a11y/noNoninteractiveTabindex: прокручиваемая область должна получать фокус
           <section className={s.scrollX} aria-label="Матрица прав по ролям" tabIndex={0}>
-            <table className={tableClass}>
+            <table className={tableClass} aria-label="Права по ролям" data-matrix="">
               <thead>
                 <tr>
                   <th>Право</th>

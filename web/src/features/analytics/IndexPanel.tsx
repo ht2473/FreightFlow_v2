@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import type { Feature, FeatureCollection } from "geojson";
 import { useEffect, useMemo, useState } from "react";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
@@ -73,7 +74,7 @@ export function IndexPanel({
     return { ...fc, features };
   }, [geo.data, res.data]);
   const open = useTerritoryOpen(level);
-  const { shown, more } = useRows(res.data?.scores ?? []);
+  const { shown, more, mapId, jump } = useRows(res.data?.scores ?? []);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["get", "/indexes"] });
   const save = $api.useMutation("put", "/indexes/{code}/config", {
@@ -229,6 +230,7 @@ export function IndexPanel({
                 </table>
               </div>
               <div className={s.tableScroll}>
+                {map ? jump : null}
                 <table className={`${t.table} ${s.ranking}`} aria-label={`Рейтинг: ${ix?.title ?? ""}`}>
                   <thead>
                     <tr>
@@ -242,7 +244,17 @@ export function IndexPanel({
                       <tr key={x.entity}>
                         <td className={`${t.right} num`}>{x.rank}</td>
                         <td title={x.parts.map((p) => `${title(p.ref)}: ${num(p.normalized * 100)}`).join("; ")}>
-                          {x.label}
+                          {open ? (
+                            <Link
+                              className={s.territoryLink}
+                              to="/territories/$territoryId"
+                              params={{ territoryId: x.entity }}
+                            >
+                              {x.label}
+                            </Link>
+                          ) : (
+                            x.label
+                          )}
                         </td>
                         <td className={`${t.right} num`}>{num(x.score, 1)}</td>
                       </tr>
@@ -258,7 +270,13 @@ export function IndexPanel({
           )}
         </div>
         {map ? (
-          <MetricMap geo={map} label={`Картограмма: ${ix?.title ?? ""}`} format={(v) => num(v, 1)} onSelect={open} />
+          <MetricMap
+            id={mapId}
+            geo={map}
+            label={`Картограмма: ${ix?.title ?? ""}`}
+            format={(v) => num(v, 1)}
+            onSelect={open}
+          />
         ) : (
           <Skeleton height={520} />
         )}

@@ -126,7 +126,7 @@
 }
 
 .table th {
-  padding: 8px 10px;
+  padding: 9px 12px;
   background: var(--n2);
   border-bottom: 1px solid var(--line);
   color: var(--tx2);
@@ -137,7 +137,7 @@
 }
 
 .table td {
-  padding: 8px 10px;
+  padding: var(--table-cell-y, 10px) 12px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
@@ -154,7 +154,7 @@
   cursor: pointer;
 }
 
-.table tbody tr:hover {
+.table tbody tr:is(:hover, :focus-within) {
   background: var(--hover);
 }
 
@@ -536,4 +536,17 @@
   .cardActions {
     display: flex;
   }
+}
+
+.registry th button {
+  min-height: 32px;
+}
+.registry th {
+  padding-block: 4px;
+}
+.registry th:not([aria-sort]) svg {
+  opacity: 0.65;
+}
+.registry th[aria-sort] button {
+  color: var(--acc-tx);
 }

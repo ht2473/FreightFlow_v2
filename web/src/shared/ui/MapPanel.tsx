@@ -17,6 +17,7 @@ export function MapPanel({
   className,
   children,
   layers = false,
+  defaultMobileOpen = !layers,
   mobileOpen,
   onMobileChange,
 }: {
@@ -24,11 +25,12 @@ export function MapPanel({
   className: string | undefined;
   children: ReactNode;
   layers?: boolean;
+  defaultMobileOpen?: boolean;
   mobileOpen?: boolean;
   onMobileChange?: (value: boolean) => void;
 }) {
   const compact = useCompact();
-  const mobile = useState(!layers);
+  const mobile = useState(defaultMobileOpen);
   const desktop = useState(true);
   const [open, setOpen] = compact
     ? mobileOpen !== undefined && onMobileChange

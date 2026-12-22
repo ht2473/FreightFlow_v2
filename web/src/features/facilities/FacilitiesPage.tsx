@@ -12,6 +12,7 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Columns3,
   GitCompare,
   Map as MapIcon,
@@ -344,6 +345,7 @@ function Registry() {
                                   onClick={h.column.getToggleSortingHandler()}
                                 >
                                   <table.FlexRender header={h} />
+                                  {!sorted && <ArrowUpDown size={13} aria-hidden />}
                                   {sorted === "asc" && <ArrowUp size={13} aria-hidden />}
                                   {sorted === "desc" && <ArrowDown size={13} aria-hidden />}
                                 </button>

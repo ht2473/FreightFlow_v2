@@ -151,8 +151,9 @@ function Compare() {
         </Section>
       ) : (
         <Section flush>
-          <div className={s.scroll}>
-            <table className={`${tableClass} ${s.compare}`}>
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: прокрутка сравнения с клавиатуры */}
+          <section className={s.scroll} aria-label="Сравнение объектов" tabIndex={0}>
+            <table data-matrix="" aria-label="Показатели выбранных объектов" className={`${tableClass} ${s.compare}`}>
               <thead>
                 <tr>
                   <th aria-label="Показатель" />
@@ -185,7 +186,7 @@ function Compare() {
                 })}
               </tbody>
             </table>
-          </div>
+          </section>
         </Section>
       )}
     </>

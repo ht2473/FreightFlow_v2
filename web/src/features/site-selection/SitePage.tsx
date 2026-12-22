@@ -195,7 +195,7 @@ function SiteSelection() {
 
   return (
     <div className={s.workspace}>
-      <MapPanel className={s.panel} label="Оценка локации">
+      <MapPanel defaultMobileOpen={false} className={s.panel} label="Оценка локации">
         <div className={s.titleRow}>
           <h1 className={s.title}>Оценка локации</h1>
         </div>
@@ -554,7 +554,7 @@ function ResultBlock({
             )}
           </p>
         )}
-        <table className={tableClass}>
+        <table className={tableClass} data-cards="" aria-label="Устойчивость критериев">
           <thead>
             <tr>
               <th scope="col">Критерий</th>
@@ -577,8 +577,10 @@ function ResultBlock({
                       <span className={s.itemNote}>нет данных у {num((result.missing[i] ?? 0) * 100, 1)} % ячеек</span>
                     )}
                   </td>
-                  <td className={`${cellClass.right} num`}>{num((result.weights[i] ?? 0) * 100, 1)} %</td>
-                  <td className={`${cellClass.right} num`}>
+                  <td data-label="Вес" className={`${cellClass.right} num`}>
+                    {num((result.weights[i] ?? 0) * 100, 1)} %
+                  </td>
+                  <td data-label="Устойчивость" className={`${cellClass.right} num`}>
                     {sens ? `ρ ${num(sens.spearman, 3)} · ${num(sens.topKept * 100)} %` : "—"}
                   </td>
                 </tr>
@@ -655,8 +657,9 @@ function ResultBlock({
       {compare.length > 0 && (
         <section className={s.block}>
           <h2>Сравнение кандидатов</h2>
-          <div className={site.comparison}>
-            <table className={tableClass}>
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: прокрутка сравнения с клавиатуры */}
+          <section className={site.comparison} tabIndex={0} aria-label="Сравнение ячеек">
+            <table className={tableClass} data-matrix="" aria-label="Показатели выбранных ячеек">
               <thead>
                 <tr>
                   <th scope="col">Критерий</th>
@@ -701,7 +704,7 @@ function ResultBlock({
                 </tr>
               </tbody>
             </table>
-          </div>
+          </section>
           <details className={s.muted}>
             <summary className="disclosure learn">
               <span>Даты и источники показателей</span>

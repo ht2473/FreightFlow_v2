@@ -74,12 +74,18 @@ test("клавиатура: дашборд — настройка и перес�
   await expect(toolbars).toHaveCount(0);
 });
 
-test("клавиатура: алерты — выбор алерта в ленте", async ({ page }) => {
+test("клавиатура: выбор алерта или переход к правилам из пустой ленты", async ({ page }) => {
   await login(page, analyst, "/alerts");
   const feed = page.getByRole("list", { name: "Алерты" });
-  const empty = page.getByText("Алертов нет");
+  const empty = page.getByText("Нет открытых алертов", { exact: true });
   await expect(feed.or(empty)).toBeVisible({ timeout: 15_000 });
-  test.skip(await empty.isVisible(), "алертов нет");
+  if (await empty.isVisible()) {
+    await page.getByRole("link", { name: "Мои правила" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/tab=rules/);
+    await expect(page.getByRole("tab", { name: "Правила" })).toHaveAttribute("aria-selected", "true");
+    return;
+  }
   await feed.getByRole("button").first().focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/alert=/);

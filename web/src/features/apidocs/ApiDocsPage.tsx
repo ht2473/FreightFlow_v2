@@ -144,7 +144,7 @@ function SchemaTable({ spec, schema }: { spec: Spec; schema?: SchemaObj }) {
     return <p className={s.note}>{sc.description ?? typeText(sc)}</p>;
   }
   return (
-    <table className={s.table}>
+    <table className={s.table} aria-label="Поля схемы">
       <thead>
         <tr>
           <th scope="col">Поле</th>
@@ -214,7 +214,7 @@ function OperationDetails({ spec, method, path, op }: OperationProps) {
       {params.length > 0 && (
         <>
           <h4>Параметры</h4>
-          <table className={s.table}>
+          <table className={s.table} aria-label="Параметры запроса">
             <thead>
               <tr>
                 <th scope="col">Имя</th>

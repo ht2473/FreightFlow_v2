@@ -241,6 +241,12 @@
   font-size: 13px;
 }
 
+.noticeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .notice span {
   color: var(--tx2);
 }

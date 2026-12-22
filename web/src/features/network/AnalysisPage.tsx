@@ -119,7 +119,7 @@ function Streets({ a }: { a: Analysis }) {
       {a.topStreets.length === 0 ? (
         <EmptyState title="Значимых участков нет" />
       ) : (
-        <table className={tableClass}>
+        <table className={tableClass} data-cards="" aria-label="Значимые улицы">
           <thead>
             <tr>
               <th className={cellClass.right}>Место</th>
@@ -132,10 +132,16 @@ function Streets({ a }: { a: Analysis }) {
           <tbody>
             {a.topStreets.map((r) => (
               <tr key={r.name}>
-                <td className={`${cellClass.right} num`}>{num(r.rank)}</td>
+                <td data-label="Место" className={`${cellClass.right} num`}>
+                  {num(r.rank)}
+                </td>
                 <td>{r.name}</td>
-                <td className={`${cellClass.right} num`}>{num(r.share, 2)}</td>
-                <td className={`${cellClass.right} num`}>{num(r.topKm, 1)}</td>
+                <td data-label="Доля путей, %" className={`${cellClass.right} num`}>
+                  {num(r.share, 2)}
+                </td>
+                <td data-label="В верхних 5 %, км" className={`${cellClass.right} num`}>
+                  {num(r.topKm, 1)}
+                </td>
                 <td className={cellClass.right}>
                   <Link
                     to="/map"
@@ -173,7 +179,7 @@ function Critical({ a }: { a: Analysis }) {
           Закрытие ни одного моста или значимого участка не увеличивает время доступа объектов к МКАД.
         </EmptyState>
       ) : (
-        <table className={tableClass}>
+        <table className={tableClass} data-cards="" aria-label="Критичные элементы">
           <thead>
             <tr>
               <th className={cellClass.right}>Место</th>
@@ -189,16 +195,28 @@ function Critical({ a }: { a: Analysis }) {
           <tbody>
             {a.critical.map((el) => (
               <tr key={el.id}>
-                <td className={`${cellClass.right} num`}>{num(el.rank)}</td>
+                <td data-label="Место" className={`${cellClass.right} num`}>
+                  {num(el.rank)}
+                </td>
                 <td>
                   {el.name || "Без названия"}
                   <div className={s.kind}>{elementLabel(el.kind, el.same)}</div>
                 </td>
-                <td className={`${cellClass.right} num`}>{num(el.graph.facilities)}</td>
-                <td className={`${cellClass.right} num`}>{num(el.graph.minutes)}</td>
-                <td className={`${cellClass.right} num`}>{num(el.graph.maxDelay, 1)}</td>
-                <td className={`${cellClass.right} num`}>{num(el.graph.disconnected)}</td>
-                <td>{el.valhalla ? damageText(el.valhalla) : <span className={s.kind}>не проверялся</span>}</td>
+                <td data-label="Объектов" className={`${cellClass.right} num`}>
+                  {num(el.graph.facilities)}
+                </td>
+                <td data-label="Рост, объекто-мин" className={`${cellClass.right} num`}>
+                  {num(el.graph.minutes)}
+                </td>
+                <td data-label="Наибольший, мин" className={`${cellClass.right} num`}>
+                  {num(el.graph.maxDelay, 1)}
+                </td>
+                <td data-label="Без доступа" className={`${cellClass.right} num`}>
+                  {num(el.graph.disconnected)}
+                </td>
+                <td data-label="Проверка матрицами">
+                  {el.valhalla ? damageText(el.valhalla) : <span className={s.kind}>не проверялся</span>}
+                </td>
                 <td className={cellClass.right}>
                   <Link
                     to="/map"
@@ -233,7 +251,7 @@ function Bottlenecks({ a }: { a: Analysis }) {
       {a.bottlenecks.length === 0 ? (
         <EmptyState title="Узких мест нет">Ограничения массы и габаритов не закрывают значимых путей.</EmptyState>
       ) : (
-        <table className={tableClass}>
+        <table className={tableClass} data-cards="" aria-label="Узкие места">
           <thead>
             <tr>
               <th>Улица</th>
@@ -251,10 +269,16 @@ function Bottlenecks({ a }: { a: Analysis }) {
                   {b.name || "Без названия"}
                   {b.segments > 1 && <div className={s.kind}>{segmentsLabel(b.segments)}</div>}
                 </td>
-                <td>{limitText(b.kind, b.value)}</td>
-                <td className={`${cellClass.right} num`}>{num(b.freeRank)}</td>
-                <td className={`${cellClass.right} num`}>{num(b.freeShare, 2)}</td>
-                <td className={`${cellClass.right} num`}>{detourText(b.detourMinutes)}</td>
+                <td data-label="Ограничение">{limitText(b.kind, b.value)}</td>
+                <td data-label="Место без ограничения" className={`${cellClass.right} num`}>
+                  {num(b.freeRank)}
+                </td>
+                <td data-label="Доля путей, %" className={`${cellClass.right} num`}>
+                  {num(b.freeShare, 2)}
+                </td>
+                <td data-label="Объезд" className={`${cellClass.right} num`}>
+                  {detourText(b.detourMinutes)}
+                </td>
                 <td className={cellClass.right}>
                   <Link
                     to="/map"

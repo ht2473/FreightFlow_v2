@@ -688,3 +688,25 @@
   margin: 8px 0;
   max-width: 80ch;
 }
+.territoryLink {
+  color: var(--acc-tx);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+.territoryLink:is(:hover, :focus-visible) {
+  text-decoration-color: currentColor;
+}
+button.mapJump {
+  display: none;
+}
+@media (max-width: 1200px) {
+  button.mapJump {
+    display: inline-flex;
+    margin-bottom: 12px;
+    min-height: var(--control-height);
+  }
+  .map[id] {
+    scroll-margin-block-start: 12px;
+  }
+}

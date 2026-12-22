@@ -148,7 +148,7 @@ function SourceList() {
             Измените запрос или сбросьте фильтры.
           </EmptyState>
         ) : (
-          <table data-cards="" className={`${tableClass} ${s.sources}`}>
+          <table data-cards="" aria-label="Источники данных" className={`${tableClass} ${s.sources}`}>
             <thead>
               <tr>
                 <th>Источник</th>

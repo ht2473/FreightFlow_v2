@@ -59,7 +59,7 @@ export function TokensSection({ me }: { me: Me }) {
           При выпуске выберите права и срок действия.
         </EmptyState>
       ) : (
-        <table className={tableClass}>
+        <table className={tableClass} data-cards="" aria-label="Токены API">
           <thead>
             <tr>
               <th>Название</th>
@@ -77,10 +77,10 @@ export function TokensSection({ me }: { me: Me }) {
                   <div className={s.strong}>{t.name}</div>
                   <code className={s.muted}>{t.prefix}…</code>
                 </td>
-                <td>{t.scopes.length}</td>
-                <td>{date(t.createdAt)}</td>
-                <td>{t.expiresAt ? date(t.expiresAt) : "Бессрочно"}</td>
-                <td>{t.lastUsedAt ? ago(t.lastUsedAt) : "—"}</td>
+                <td data-label="Права">{t.scopes.length}</td>
+                <td data-label="Создан">{date(t.createdAt)}</td>
+                <td data-label="Действует до">{t.expiresAt ? date(t.expiresAt) : "Бессрочно"}</td>
+                <td data-label="Использован">{t.lastUsedAt ? ago(t.lastUsedAt) : "—"}</td>
                 <td className={cellClass.right}>
                   <Button size="sm" variant="ghost" onPress={() => setRevoking(t)}>
                     Отозвать

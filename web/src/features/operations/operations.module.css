@@ -108,7 +108,7 @@
   vertical-align: middle;
   white-space: normal;
   overflow-wrap: anywhere;
-  padding: 12px;
+  padding: var(--table-cell-y, 10px) 12px;
 }
 .scroll table td.nowrap {
   min-width: 135px;

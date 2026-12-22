@@ -496,3 +496,15 @@
   margin-top: 1px;
   color: var(--acc-tx);
 }
+.scrollX {
+  max-height: 72dvh;
+  scroll-padding-top: 85px;
+}
+.scrollX table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.scrollX table thead tr th:first-child {
+  z-index: 3;
+}

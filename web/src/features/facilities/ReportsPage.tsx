@@ -60,7 +60,7 @@ function Reports() {
         ) : list.data.length === 0 ? (
           <EmptyState illustration="replies" title={status === "open" ? "Открытых сообщений нет" : "Сообщений нет"} />
         ) : (
-          <table className={tableClass}>
+          <table className={tableClass} data-cards="" aria-label="Сообщения об объектах">
             <thead>
               <tr>
                 <th>Объект</th>
@@ -77,11 +77,11 @@ function Reports() {
                       {r.facilityName}
                     </Link>
                   </td>
-                  <td>
+                  <td data-label="Сообщение">
                     {r.message}
                     {r.resolution && <div className={s.muted}>{r.resolution}</div>}
                   </td>
-                  <td className={s.muted}>
+                  <td data-label="Автор, дата" className={s.muted}>
                     {r.author ?? "—"}, {dateTime(r.createdAt)}
                   </td>
                   <td>

@@ -636,8 +636,9 @@
   }
 }
 
-.app[data-density="relaxed"] main table tbody tr td {
-  padding-block: 16px;
+.app[data-density="relaxed"] {
+  --table-cell-y: 16px;
+  --table-card-gap: 14px;
 }
 .app[data-reduce-motion="true"] *,
 .app[data-reduce-motion="true"] *::before,

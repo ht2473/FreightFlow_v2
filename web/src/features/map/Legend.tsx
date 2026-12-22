@@ -1,8 +1,8 @@
 import { ChevronDown } from "lucide-react";
 import { color, type MapLayer, type Palette } from "@/shared/map/dataLayers";
+import { useMapOverlay } from "@/shared/map/useMapOverlay";
 import s from "./map.module.css";
 import { m } from "./messages";
-import { useMapOverlay } from "./useMapOverlay";
 
 /** Легенда включённых слоёв: значок по геометрии, категории, правила размера и пунктира. */
 export function Legend({ catalog, visible, palette }: { catalog: MapLayer[]; visible: Set<string>; palette: Palette }) {

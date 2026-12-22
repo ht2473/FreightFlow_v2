@@ -58,7 +58,7 @@ export function RulesList() {
           <p>Правило следит за работами на маршруте, ограничениями, доступностью объектов или источниками.</p>
         </EmptyState>
       ) : (
-        <table className={tableClass} aria-label="Правила оповещений">
+        <table className={tableClass} aria-label="Правила оповещений" data-cards="">
           <thead>
             <tr>
               <th>Правило</th>
@@ -113,14 +113,14 @@ function RuleRow({ rule: r, own }: { rule: AlertRule; own: boolean }) {
         {r.checkError && <div className={s.error}>Проверка не удалась: {r.checkError}</div>}
         {error && <div className={s.error}>{problemMessage(error)}</div>}
       </td>
-      <td>
+      <td data-label="Вид и область">
         <div>{kindTitle[r.kind]}</div>
         <div className="muted">{scopeSummary(r)}</div>
       </td>
-      <td>
+      <td data-label="Важность">
         <Badge tone={severityTone[r.severity]}>{severityTitle[r.severity]}</Badge>
       </td>
-      <td>
+      <td data-label="Каналы">
         <span className={s.channels}>
           {r.channels.map((c) => (
             <Badge key={c} plain>
@@ -129,9 +129,11 @@ function RuleRow({ rule: r, own }: { rule: AlertRule; own: boolean }) {
           ))}
         </span>
       </td>
-      <td className={cellClass.right}>{r.openAlerts}</td>
-      <td>{r.checkedAt ? ago(r.checkedAt) : "ещё нет"}</td>
-      <td>
+      <td data-label="Открытых алертов" className={cellClass.right}>
+        {r.openAlerts}
+      </td>
+      <td data-label="Проверено">{r.checkedAt ? ago(r.checkedAt) : "ещё нет"}</td>
+      <td data-label="Включено">
         <Switch
           aria-label={`Правило «${r.name}» включено`}
           isSelected={r.enabled}

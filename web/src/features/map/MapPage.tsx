@@ -86,6 +86,7 @@ function MapWorkspace() {
   const theme = useResolvedTheme();
   const catalogQuery = $api.useQuery("get", "/layers", {}, { staleTime: 60_000 });
   const basemap = useBasemapAvailable();
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
   const opacity = useOpacity((st) => st.opacity);
 
   const hostRef = useRef<HTMLDivElement>(null);
@@ -730,9 +731,14 @@ function MapWorkspace() {
             {slow ? "Карта загружается дольше обычного" : "Загрузка карты…"}
           </div>
         )}
-        {basemap.data === false && !drawMode && !drawn && !here && (
+        {basemap.data === false && !noticeDismissed && !drawMode && !drawn && !here && (
           <div className={`${s.float} ${s.notice}`} role="status">
-            <b>{m.noBasemap}</b>
+            <div className={s.noticeHead}>
+              <b>{m.noBasemap}</b>
+              <IconButton label="Скрыть сообщение о подложке" onPress={() => setNoticeDismissed(true)}>
+                <X size={16} aria-hidden />
+              </IconButton>
+            </div>
             <span>{m.noBasemapHint}</span>
             <Button size="sm" isDisabled={basemap.isFetching} onPress={() => void basemap.refetch()}>
               Повторить загрузку

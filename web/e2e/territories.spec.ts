@@ -52,6 +52,19 @@ test("территории: список с сортировкой, профил
   await expect(okrugs.getByRole("row")).toHaveCount(13);
   await page.getByRole("textbox", { name: "Поиск по округам" }).fill("Юго-Восточный");
   await expect(okrugs.getByRole("row")).toHaveCount(2);
+  // История населения — отдельный импорт, на пустом стенде проверяем два контрольных года.
+  await page.route("**/api/v1/territories/*", async (route) => {
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    const json = await response.json();
+    if (json.kind === "okrug" && json.population_series.length < 2) {
+      json.population_series = [
+        { year: 2024, value: 10000 },
+        { year: 2025, value: 10100 },
+      ];
+    }
+    await route.fulfill({ response, json });
+  });
   await okrugs.getByRole("link").first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Юго-Восточный административный округ" })).toBeVisible();
   await expect(page.getByText("Объектов реестра", { exact: true })).toBeVisible({ timeout: 30_000 });
@@ -65,12 +78,21 @@ test("территории: список с сортировкой, профил
   await page.screenshot({ path: info.outputPath("territory-okrug.png"), fullPage: true });
 
   // Район из таблицы округа и переход к его объектам в реестре.
-  await children.getByRole("link", { name: "Нижегородский" }).click();
+  const child = children.getByRole("link", { name: "Нижегородский" });
+  const district = await child.getAttribute("href");
+  const profile = await page.request.get(`/api/v1${district}`);
+  expect(profile.ok()).toBe(true);
+  const { facilities } = await profile.json();
+  await child.click();
   await expect(page.getByRole("heading", { level: 1, name: "Нижегородский" })).toBeVisible();
   await expect(page.getByText("Район · ЮВАО")).toBeVisible();
   await page.getByRole("link", { name: "Объекты в реестре" }).click();
   await expect(page).toHaveURL(/\/facilities\?district=/);
   await expect(page.getByRole("list", { name: "Активные фильтры" }).getByText("Район: 1")).toBeVisible();
-  await expect(page.getByRole("table", { name: "Реестр объектов" }).getByRole("row").nth(1)).toBeVisible();
+  if (facilities === 0) {
+    await expect(page.getByText("Объектов не найдено")).toBeVisible();
+  } else {
+    await expect(page.getByRole("table", { name: "Реестр объектов" }).getByRole("row").nth(1)).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });

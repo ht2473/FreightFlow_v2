@@ -1,9 +1,9 @@
 import { CalendarDays, ChevronDown, ChevronUp } from "lucide-react";
 import { Slider, SliderThumb, SliderTrack } from "react-aria-components";
+import { useMapOverlay } from "@/shared/map/useMapOverlay";
 import { Button } from "@/shared/ui";
 import s from "./map.module.css";
 import { m } from "./messages";
-import { useMapOverlay } from "./useMapOverlay";
 
 /** Диапазон шкалы: два года назад и полгода вперёд от сегодняшнего дня. */
 const back = 730;

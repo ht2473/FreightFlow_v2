@@ -8,6 +8,7 @@ import { basemapStyle } from "@/shared/map/basemap";
 import { color, readPalette } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, useBasemapAvailable } from "@/shared/map/style";
+import { useMapOverlay } from "@/shared/map/useMapOverlay";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import s from "./analytics.module.css";
 import { breaks } from "./breaks";
@@ -36,6 +37,7 @@ export interface ChoroplethFeature {
  * темнее — больше, в тёмной — светлее), подсказка при наведении; onSelect — щелчок по области.
  */
 export function MetricMap({
+  id,
   geo,
   label,
   format,
@@ -44,6 +46,7 @@ export function MetricMap({
   onSelect,
   classes,
 }: {
+  id?: string;
   geo: FeatureCollection;
   label: string;
   format: (v: number) => string;
@@ -58,7 +61,7 @@ export function MetricMap({
   const basemap = useBasemapAvailable();
   const hostRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, toggleLegend] = useMapOverlay(true);
   const legendId = useId();
   const [hover, setHover] = useState<{
     x: number;
@@ -236,15 +239,10 @@ export function MetricMap({
 
   return (
     <div className={s.mapWrap}>
-      <section ref={hostRef} className={s.map} aria-label={label} />
+      <section id={id} tabIndex={-1} ref={hostRef} className={s.map} aria-label={label} />
       {map && values.length > 0 && (
         <div className={s.legend}>
-          <button
-            type="button"
-            aria-controls={legendId}
-            aria-expanded={expanded}
-            onClick={() => setExpanded((v) => !v)}
-          >
+          <button type="button" aria-controls={legendId} aria-expanded={expanded} onClick={toggleLegend}>
             Легенда <ChevronDown size={16} aria-hidden />
           </button>
           <ul id={legendId} hidden={!expanded} aria-label="Легенда картограммы">

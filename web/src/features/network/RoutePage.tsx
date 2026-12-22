@@ -250,7 +250,7 @@ function RouteWorkspace() {
 
   return (
     <div className={s.workspace}>
-      <MapPanel className={s.panel} label="Построение маршрута">
+      <MapPanel defaultMobileOpen={false} className={s.panel} label="Построение маршрута">
         <div className={s.titleRow}>
           <h1 className={s.title}>{mode === "route" ? "Маршрут грузовика" : "Изохроны доступности"}</h1>
           <Link to="/network/analysis" className={s.sectionLink}>

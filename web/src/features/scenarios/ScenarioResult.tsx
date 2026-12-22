@@ -9,6 +9,7 @@ import { dateTime, num, plural } from "@/shared/format";
 import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, Modal, Skeleton } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
+import { RowsToggle } from "@/shared/ui/RowsToggle";
 import { Panorama } from "@/shared/ui/Scene";
 
 import { zoneName } from "../network/labels";
@@ -517,9 +518,7 @@ function DistrictsBlock({ rows }: { rows: Schemas["ScenarioDistrict"][] | undefi
         ))}
       </ul>
       {rows.length > districtRows && (
-        <Button size="sm" variant="ghost" onPress={() => setAll(!all)}>
-          {all ? `Первые ${districtRows}` : `Показать все ${rows.length}`}
-        </Button>
+        <RowsToggle total={rows.length} first={districtRows} all={all} onChange={setAll} />
       )}
     </section>
   );

@@ -229,7 +229,7 @@ function UserList() {
             Измените запрос поиска.
           </EmptyState>
         ) : (
-          <table data-cards="" className={tableClass}>
+          <table data-cards="" aria-label="Пользователи" className={tableClass}>
             <thead>
               <tr>
                 <th>Пользователь</th>

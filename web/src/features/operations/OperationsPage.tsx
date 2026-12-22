@@ -1,5 +1,5 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { FileText, Map as MapIcon } from "lucide-react";
+import { ArrowDown, FileText, Map as MapIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
@@ -161,9 +161,9 @@ function Operations() {
                     change({ state: item.state, q: undefined });
                     jump();
                   }}
-                  aria-label={"Показать работы · " + item.label}
+                  aria-label={"К списку работ · " + item.label}
                 >
-                  К списку работ ↓
+                  К списку работ <ArrowDown size={14} aria-hidden />
                 </Button>
               </div>
             ))}

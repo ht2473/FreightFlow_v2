@@ -334,7 +334,7 @@
 }
 
 .table td {
-  padding: 10px 12px;
+  padding: var(--table-cell-y, 10px) 12px;
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -348,7 +348,7 @@
   border-bottom: 0;
 }
 
-.table tbody tr:hover td {
+.table tbody tr:is(:hover, :focus-within) td {
   background: var(--hover);
 }
 
@@ -500,7 +500,7 @@
   .empty {
     padding: 26px 12px;
   }
-  .table {
+  .table:not([data-matrix]) {
     display: block;
     overflow-x: auto;
     max-width: 100%;
@@ -547,7 +547,7 @@
     border: 1px solid var(--line);
     border-radius: var(--r3);
     display: grid;
-    gap: 10px;
+    gap: var(--table-card-gap, 10px);
     padding: 16px 14px;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -578,14 +578,15 @@
   }
   .table[data-cards] td[data-label]::before {
     content: attr(data-label);
+    text-align: left;
     margin-right: auto;
     color: var(--tx2);
     font-weight: 400;
   }
-  .table[data-cards] tr:hover td {
+  .table[data-cards] tr:is(:hover, :focus-within) td {
     background: transparent;
   }
-  .table[data-cards] tr:hover {
+  .table[data-cards] tr:is(:hover, :focus-within) {
     background: var(--hover);
   }
 }
@@ -829,4 +830,61 @@
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--tx2);
+}
+
+/* Сравнения сохраняют оси. Прокрутка принадлежит одной внешней области. */
+.table[data-matrix] {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.table[data-matrix] tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+.table[data-matrix] thead tr th {
+  white-space: normal;
+  background: var(--n2);
+}
+.table[data-matrix] tr > :not(:first-child) {
+  min-width: 116px;
+}
+.table[data-matrix] tr > :is(th, td) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .table[data-matrix] tr > :first-child {
+    width: clamp(105px, 35vw, 170px);
+    min-width: clamp(105px, 35vw, 170px);
+    max-width: clamp(105px, 35vw, 170px);
+    white-space: normal;
+    font-size: 12px;
+  }
+}
+@media (min-width: 901px) {
+  .table[data-cards] th {
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .table[data-cards] td {
+    overflow-wrap: anywhere;
+  }
+}
+
+.rowsToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--tx2);
+}
+@media (max-width: 900px) {
+  .rowsToggle > button {
+    min-height: 44px;
+  }
 }

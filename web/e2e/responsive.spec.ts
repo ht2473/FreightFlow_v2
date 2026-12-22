@@ -8,12 +8,15 @@ test.use({ viewport: { width: 390, height: 776 }, hasTouch: true });
 
 test("Панели карты сохраняют вкладку и освобождают место на ПК и телефоне", async ({ page }) => {
   test.skip(!analyst.email);
-  await login(page, analyst, "/map");
+  await login(page, analyst, "/map?l=road_works,facilities");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const canvas = page.locator("main .maplibregl-canvas").first();
   await expect(canvas).toBeVisible({ timeout: 30000 });
   await expect.poll(() => canvas.evaluate((e) => e.clientWidth)).toBe(390);
+  const closeNotice = button("Скрыть сообщение о подложке");
   const expandDate = page.getByRole("button", { name: /Развернуть шкалу работ/ });
+  await expect(closeNotice.or(expandDate)).toBeVisible();
+  if (await closeNotice.isVisible()) await closeNotice.tap();
   await expect(expandDate).toHaveAttribute("aria-expanded", "false");
   await expect(button("Легенда")).toHaveAttribute("aria-expanded", "false");
   await expandDate.tap();
@@ -28,6 +31,8 @@ test("Панели карты сохраняют вкладку и освобо�
   await button("Объекты и слои").tap();
   await expect(layers).toHaveAttribute("aria-selected", "true");
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(expandDate).toHaveAttribute("aria-expanded", "false");
+  await expandDate.click();
   await expect(button("Свернуть шкалу работ")).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: /Свернуть панель/ }).click();
   await button("Свернуть меню разделов").click();
@@ -98,13 +103,17 @@ for (const width of [320, 1366]) {
     await exit();
     await page.goto("/map");
     await expect(page.locator("main canvas.maplibregl-canvas").first()).toBeVisible({ timeout: 30000 });
-    for (const [start, stop] of [
-      ["Измерить расстояние", "Отменить измерение"],
-      ["Выделить область", "Отменить выделение области"],
-    ] as const) {
-      await btn(start).tap({ timeout: 10000 });
-      await btn(stop).tap({ timeout: 10000 });
-      await expect(btn(start)).toBeVisible();
+    for (const start of ["Измерить расстояние", "Выделить область"]) {
+      if (width <= 600) {
+        await btn("Действия с картой").tap();
+        await page.getByRole("menuitem", { name: start }).tap();
+      } else {
+        await btn(start).tap();
+      }
+      const tool = page.getByRole("region", { name: "Выбор на карте" });
+      await tool.getByRole("button", { name: "Отмена" }).tap();
+      await expect(tool).toHaveCount(0);
+      await expect(btn(width <= 600 ? "Действия с картой" : start)).toBeVisible();
     }
     await page.goto("/print/quality");
     await page.getByRole("link", { name: /К отчётам/ }).tap({ timeout: 20000 });
@@ -132,6 +141,25 @@ test("Выход из администрирования и карточек б�
 
 test("График, справка, выгрузка и поиск методик на узких и широких экранах", async ({ page }) => {
   test.skip(!analyst.email);
+  // Без импорта городских рядов на стенде нет истории для прогноза.
+  await page.route("**/metrics/city.works_active/series?*", async (route) => {
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    const json = await response.json();
+    if (!json.forecast) {
+      json.points = [
+        { period: "2025-01-01", value: 7 },
+        { period: "2025-02-01", value: 8 },
+      ];
+      json.forecast = {
+        model: "regression",
+        holdout: 2,
+        points: [{ period: "2025-03-01", value: 9, lo80: 7, hi80: 11 }],
+        scores: [{ model: "regression", mase: 0.71, points: 2 }],
+      };
+    }
+    await route.fulfill({ response, json });
+  });
   await login(page, analyst, "/analytics?tab=series&sm=city.works_active");
   const graph = page.getByRole("img", { name: /Идущие дорожные работы: ряд и прогноз/ });
   const help = page.getByRole("button", { name: /^Методика:/ }).first();
@@ -282,22 +310,73 @@ test("Обстановка — панель действий помещаетс�
   }
 });
 
-test("Без WebGL 2 остаются доступны таблица аналитики и панель карты",async ({page})=>{
- test.skip(!analyst.email);
- await page.addInitScript(()=>{
-   HTMLCanvasElement.prototype.getContext=new Proxy(HTMLCanvasElement.prototype.getContext,{
-     apply(target,canvas,args){
-       return args[0]==="webgl2"?null:Reflect.apply(target,canvas,args);
-     }
-   });
- });
- await login(page,analyst,"/analytics");
- const unavailable=page.getByText("Карта недоступна",{exact:true});
- await expect(unavailable).toBeVisible();
- await expect(page.locator("main table").first()).toBeVisible();
- await page.setViewportSize({width:1440,height:840});
- await page.goto("/map");
- await expect(unavailable).toBeVisible();
- await expect(page.getByText("Загрузка карты…",{exact:true})).toBeHidden();
- await expect(page.getByText("Поиск объекта",{exact:true}).first()).toBeVisible();
+test("Без WebGL 2 остаются доступны таблица аналитики и панель карты", async ({ page }) => {
+  test.skip(!analyst.email);
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(target, canvas, args) {
+        return args[0] === "webgl2" ? null : Reflect.apply(target, canvas, args);
+      },
+    });
+  });
+  await login(page, analyst, "/analytics");
+  const unavailable = page.getByText("Карта недоступна", { exact: true });
+  await expect(unavailable).toBeVisible();
+  await expect(page.locator("main table").first()).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 840 });
+  await page.goto("/map");
+  await expect(unavailable).toBeVisible();
+  await expect(page.getByText("Загрузка карты…", { exact: true })).toBeHidden();
+  await expect(page.getByText("Поиск объекта", { exact: true }).first()).toBeVisible();
+});
+
+test("Панели маршрута, оценки и легенда не перекрывают карту телефона при входе", async ({ page }) => {
+  test.skip(!analyst.email);
+  await login(page, analyst, "/network");
+  for (const [path, name] of [
+    ["/network", "Построение маршрута"],
+    ["/site-selection", "Оценка локации"],
+    ["/analytics", "Легенда"],
+  ] as const) {
+    await page.setViewportSize({ width: 390, height: 776 });
+    if (path !== "/network") await page.goto(path);
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    const id = await button.getAttribute("aria-controls");
+    const panel = page.locator(`[id="${id}"]`);
+    await expect(panel).toBeHidden();
+    await button.tap();
+    await expect(panel).toBeVisible();
+    if (path === "/network") await page.getByLabel("Масса (РММ), т", { exact: true }).fill("15");
+    await page.getByRole("button", { name: path === "/analytics" ? name : "К карте", exact: true }).tap();
+    await expect(panel).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(panel).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 776 });
+    await expect(panel).toBeHidden();
+    await button.tap();
+    if (path === "/network") await expect(page.getByLabel("Масса (РММ), т", { exact: true })).toHaveValue("15");
+  }
+});
+
+test("Из рейтинга на телефоне можно перейти к карте и открыть территорию", async ({ page }) => {
+  test.skip(!analyst.email);
+  await login(page, analyst, "/analytics");
+  const table = page.getByRole("table", { name: /^Рейтинг:/ });
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(10);
+  const more = page.getByRole("button", { name: /Показать все/ });
+  await more.tap();
+  await expect.poll(() => rows.count()).toBeGreaterThan(10);
+  await page.getByRole("button", { name: "Первые 10" }).tap();
+  await expect(rows).toHaveCount(10);
+  await page.getByRole("button", { name: "К картограмме" }).tap();
+  const map = page.getByRole("region", { name: /^Картограмма:/ });
+  await expect(map).toBeInViewport();
+  await expect(map).toBeFocused();
+  const first = table.getByRole("link").first();
+  const path = await first.getAttribute("href");
+  await first.tap();
+  await expect(page).toHaveURL(new URL(path ?? "", page.url()).href);
+  await expect(page.getByText("Объектов реестра", { exact: true })).toBeVisible();
 });

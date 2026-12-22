@@ -4,9 +4,10 @@ import { useMemo } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, type Schemas } from "@/shared/api/client";
 import { ago, date, num } from "@/shared/format";
-import { Badge, cellClass, EmptyState, Section, Skeleton, tableClass } from "@/shared/ui";
+import { Badge, EmptyState, Section, Skeleton, tableClass } from "@/shared/ui";
 import { Chart, type ChartSeries } from "@/shared/ui/Chart";
 import { KpiTile } from "@/shared/ui/KpiTile";
+import { SummaryTable } from "@/shared/ui/SummaryTable";
 import { Checkpoint } from "./Checkpoint";
 import {
   conflictLabel,
@@ -239,28 +240,17 @@ function CargoFrame({ frame }: { frame: Schemas["CargoFrame"] }) {
             />
             <KpiTile label="Протяжённость участков" value={frame.lengthKm} unit="км" source={source} />
           </div>
-          <div className={s.tableScroll}>
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  <th>Округ</th>
-                  <th className={cellClass.right}>Строк</th>
-                  <th className={cellClass.right}>Найдено</th>
-                  <th className={cellClass.right}>Участки, км</th>
-                </tr>
-              </thead>
-              <tbody>
-                {frame.okrugs.map((k) => (
-                  <tr key={k.okrug}>
-                    <td>{k.okrug}</td>
-                    <td className={`${cellClass.right} num`}>{num(k.streets)}</td>
-                    <td className={`${cellClass.right} num`}>{num(k.matched)}</td>
-                    <td className={`${cellClass.right} num`}>{num(k.lengthKm, 1)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <SummaryTable
+            label="Грузовой каркас по округам"
+            rows={frame.okrugs}
+            rowKey={(t) => t.okrug}
+            columns={[
+              { title: "Округ", value: (t) => t.okrug },
+              { title: "Строк", value: (t) => t.streets, numeric: true },
+              { title: "Найдено", value: (t) => t.matched, numeric: true },
+              { title: "Участки, км", value: (t) => t.lengthKm, numeric: true, digits: 1 },
+            ]}
+          />
           <p className={s.muted}>
             Строк с участком улицы: {num(frame.partial)}; на карте они показаны пунктиром. Перечень обновлён{" "}
             {ago(frame.updatedAt)}.
@@ -296,7 +286,7 @@ function Signs() {
           <div className={s.kpis} data-kpi-grid="">
             <KpiTile label="Знаков ограничений" value={d.restrictionSigns} source={source} />
             <KpiTile
-              label="Привязано к участкам"
+              label="Привязано с учётом неоднозначных"
               value={Math.round((100 * (d.matched + d.ambiguous)) / d.restrictionSigns)}
               unit="%"
               source={source}
@@ -304,58 +294,34 @@ function Signs() {
             />
             <KpiTile label="Ограничений из знаков" value={d.restrictions} source={source} />
           </div>
-          <div className={s.charts}>
+          <div className={s.breakdown}>
             <div>
               <h3 className={s.chartTitle}>Виды знаков</h3>
-              <div className={s.tableScroll}>
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Знак</th>
-                      <th className={cellClass.right}>Всего</th>
-                      <th className={cellClass.right}>Привязано</th>
-                      <th className={cellClass.right}>Неоднозначно</th>
-                      <th className={cellClass.right}>Нет</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.types.map((t) => (
-                      <tr key={t.code}>
-                        <td>
-                          <span className="num">{t.code}</span> {t.name}
-                        </td>
-                        <td className={`${cellClass.right} num`}>{num(t.count)}</td>
-                        <td className={`${cellClass.right} num`}>{num(t.matched)}</td>
-                        <td className={`${cellClass.right} num`}>{num(t.ambiguous)}</td>
-                        <td className={`${cellClass.right} num`}>{num(t.unmatched)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <SummaryTable
+                label="Виды знаков"
+                rows={d.types}
+                rowKey={(t) => String(t.code)}
+                columns={[
+                  { title: "Знак", value: (t) => `${t.code} ${t.name}` },
+                  { title: "Всего", value: (t) => t.count, numeric: true },
+                  { title: "Привязано", value: (t) => t.matched, numeric: true },
+                  { title: "Неоднозначно", value: (t) => t.ambiguous, numeric: true },
+                  { title: "Без привязки", value: (t) => t.unmatched, numeric: true },
+                ]}
+              />
             </div>
             <div>
-              <h3 className={s.chartTitle}>Расхождения с OSM, участков</h3>
-              <div className={s.tableScroll}>
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Расхождение</th>
-                      <th>Ограничение</th>
-                      <th className={cellClass.right}>Участков</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.conflicts.map((c) => (
-                      <tr key={`${c.type}-${c.kind}`}>
-                        <td>{conflictLabel[c.type]}</td>
-                        <td>{restrictionKind[c.kind] ?? c.kind}</td>
-                        <td className={`${cellClass.right} num`}>{num(c.segments)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <h3 className={s.chartTitle}>Расхождения с OSM</h3>
+              <SummaryTable
+                label="Расхождения с OSM"
+                rows={d.conflicts}
+                rowKey={(t) => `${t.type}-${t.kind}`}
+                columns={[
+                  { title: "Расхождение", value: (t) => conflictLabel[t.type] },
+                  { title: "Ограничение", value: (t) => restrictionKind[t.kind] ?? t.kind },
+                  { title: "Участков", value: (t) => t.segments, numeric: true },
+                ]}
+              />
               <p className={s.muted}>
                 Знак подтверждает ограничение, а его значение (масса, высота) берётся из OSM: в реестре знаков значений
                 нет.
@@ -480,19 +446,21 @@ function Permits() {
           </div>
           <div>
             <h3 className={s.chartTitle}>Превышенные параметры</h3>
-            <div className={s.tableScroll}>
-              <table className={tableClass}>
-                <tbody>
-                  {d.exceeded.map((t) => (
-                    <tr key={t.name}>
-                      <td>{t.name}</td>
-                      <td className={`${cellClass.right} num`}>{num(t.count)}</td>
-                      <td className={`${cellClass.right} num`}>{num(d.total ? (100 * t.count) / d.total : null)} %</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SummaryTable
+              label="Превышенные параметры"
+              rows={d.exceeded}
+              rowKey={(t) => t.name}
+              columns={[
+                { title: "Параметр", value: (t) => t.name },
+                { title: "Разрешений", value: (t) => t.count, numeric: true },
+                {
+                  title: "Доля, %",
+                  value: (t) => (d.total ? (100 * t.count) / d.total : null),
+                  numeric: true,
+                  digits: 1,
+                },
+              ]}
+            />
             <p className={s.muted}>
               Всего разрешений: {num(d.total)}; одно разрешение может превышать несколько параметров. Допустимая масса
               зависит от числа осей — разрез по массе ориентировочный.
@@ -509,7 +477,7 @@ function Documents({ docs, pages }: { docs: Doc[]; pages: Schemas["OfficialPage"
   return (
     <Section title="Правовые основания и официальные страницы" flush>
       <div className={s.tableScroll}>
-        <table className={tableClass}>
+        <table className={tableClass} data-cards="" aria-label="Правовые основания">
           <thead>
             <tr>
               <th>Документ</th>
@@ -541,11 +509,13 @@ function Documents({ docs, pages }: { docs: Doc[]; pages: Schemas["OfficialPage"
                     </div>
                     {d.summary && <div className={s.docSummary}>{d.summary}</div>}
                   </td>
-                  <td className={s.muted}>{d.authority}</td>
-                  <td>
+                  <td data-label="Орган" className={s.muted}>
+                    {d.authority}
+                  </td>
+                  <td data-label="Статус">
                     <Badge tone={st.tone}>{st.label}</Badge>
                   </td>
-                  <td>
+                  <td data-label="Сверка">
                     {d.verifiedOn ? date(d.verifiedOn) : "—"}
                     {p && (
                       <div className={s.muted}>

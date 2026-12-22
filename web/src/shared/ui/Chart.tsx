@@ -309,7 +309,7 @@ export function Chart({
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Скачать изображение графика"
+            aria-label="Скачать изображение графика · PNG"
             onPress={() => {
               if (chartRef.current) savePng(chartRef.current, exportName, label, active);
             }}
@@ -319,7 +319,7 @@ export function Chart({
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Скачать данные графика"
+            aria-label="Скачать данные графика · CSV"
             onPress={() => {
               const blob = new Blob([chartCsv(labels, series, band)], { type: "text/csv;charset=utf-8" });
               const url = URL.createObjectURL(blob);

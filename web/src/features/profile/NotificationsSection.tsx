@@ -266,7 +266,7 @@ function WebhooksSection() {
           <p>Подключите диспетчерскую, чат или трекер задач.</p>
         </EmptyState>
       ) : (
-        <table className={tableClass} aria-label="Вебхуки">
+        <table className={tableClass} aria-label="Вебхуки" data-cards="">
           <thead>
             <tr>
               <th>Вебхук</th>
@@ -284,7 +284,7 @@ function WebhooksSection() {
                   <div>{w.name}</div>
                   <div className="muted">{w.url}</div>
                 </td>
-                <td>
+                <td data-label="Последняя доставка">
                   {w.lastStatus ? (
                     <>
                       <Badge tone={deliveryTone[w.lastStatus]}>{deliveryTitle[w.lastStatus]}</Badge> {ago(w.lastAt)}
@@ -293,7 +293,7 @@ function WebhooksSection() {
                     "ещё не было"
                   )}
                 </td>
-                <td>
+                <td data-label="Включён">
                   <Switch
                     aria-label={`Вебхук «${w.name}» включён`}
                     isSelected={w.enabled}
@@ -408,7 +408,7 @@ function DeliveryLog({ id }: { id: string }) {
     return <p className="muted">Доставок ещё не было.</p>;
   }
   return (
-    <table className={tableClass} aria-label="Доставки вебхука">
+    <table className={tableClass} aria-label="Доставки вебхука" data-cards="">
       <thead>
         <tr>
           <th>Событие</th>
@@ -421,12 +421,14 @@ function DeliveryLog({ id }: { id: string }) {
         {(list.data ?? []).map((d) => (
           <tr key={d.id}>
             <td>{d.event}</td>
-            <td>
+            <td data-label="Статус">
               <Badge tone={deliveryTone[d.status]}>{deliveryTitle[d.status]}</Badge>
               {d.lastError && <div className="muted">{d.lastError}</div>}
             </td>
-            <td className={cellClass.right}>{d.responseCode ?? "—"}</td>
-            <td>{dateTime(d.sentAt ?? d.createdAt)}</td>
+            <td data-label="Ответ" className={cellClass.right}>
+              {d.responseCode ?? "—"}
+            </td>
+            <td data-label="Когда">{dateTime(d.sentAt ?? d.createdAt)}</td>
           </tr>
         ))}
       </tbody>

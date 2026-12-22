@@ -323,7 +323,7 @@ function Access({ c }: { c: Card }) {
   );
   return (
     <div className={s.stack}>
-      <table className={tableClass}>
+      <table className={tableClass} aria-label="Время в пути, мин" data-cards="">
         <thead>
           <tr>
             <th>Профиль ТС</th>
@@ -341,7 +341,7 @@ function Access({ c }: { c: Card }) {
               {targets.map((t) => {
                 const a = c.access.find((x) => x.profile === code && x.target === t);
                 return (
-                  <td key={t} className={`${cellClass.right} num`}>
+                  <td key={t} data-label={targetShort[t]} className={`${cellClass.right} num`}>
                     {a?.minutes !== undefined ? num(a.minutes) : "нет пути"}
                   </td>
                 );
