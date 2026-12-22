@@ -25,6 +25,7 @@ func BenchmarkDeltaRows(b *testing.B) {
 		consume(b, deltaRows(id, ents, targets, results, &variant{}, &variant{}))
 	}
 }
+
 func consume(b *testing.B, s pgx.CopyFromSource) {
 	var count int
 	for s.Next() {

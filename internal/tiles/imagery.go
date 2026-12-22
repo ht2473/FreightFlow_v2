@@ -26,8 +26,13 @@ func (h *Handler) imagery(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	name := filepath.Join(h.d.Basemap.dataDir, "imagery", edition, fmt.Sprintf("%d/%d/%d.webp", z, x, y))
-	f, err := os.Open(name)
+	root, err := os.OpenRoot(filepath.Join(h.d.Basemap.dataDir, "imagery"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer root.Close()
+	f, err := root.Open(fmt.Sprintf("%s/%d/%d/%d.webp", edition, z, x, y))
 	if err != nil {
 		http.NotFound(w, r)
 		return

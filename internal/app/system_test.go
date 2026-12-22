@@ -25,6 +25,7 @@ func TestPanelPermissions(t *testing.T) {
 		t.Fatal("print session")
 	}
 }
+
 func TestProbeRecovery(t *testing.T) {
 	panel := new(systemPanel)
 	p := probe{At: time.Now(), Database: true, Routing: true}

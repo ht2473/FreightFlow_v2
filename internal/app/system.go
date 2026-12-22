@@ -34,22 +34,26 @@ type systemPanel struct {
 	last      probe
 	incidents []incident
 }
+
 type probe struct {
 	At                        time.Time
 	Graph                     int64
 	Database, Routing, Worker bool
 	Delayed                   int
 }
+
 type incident struct {
 	Component                           string
 	Since                               time.Time
 	Recovered, Acknowledged, MutedUntil *time.Time
 }
+
 type failedJob struct {
 	ID   int64
 	Kind string
 	At   time.Time
 }
+
 type systemInfo struct {
 	Version        string
 	Start          time.Time
@@ -73,6 +77,7 @@ func (s *systemPanel) monitor(ctx context.Context) error {
 		}
 	}
 }
+
 func (s *systemPanel) check(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
 	defer cancel()
