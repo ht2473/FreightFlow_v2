@@ -1,6 +1,6 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection } from "geojson";
-import { BellRing, MousePointerClick, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { LayerSpecification } from "maplibre-gl";
 import { useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
@@ -128,6 +128,15 @@ function Feed({ selected }: { selected?: string }) {
   };
   const list = $api.useQuery("get", "/alerts", { params: { query } }, { placeholderData: (prev) => prev });
   const items = list.data?.items ?? [];
+  const filtered = !!(text.trim() || q || kind || assigned || severity.length || status !== "open");
+  const resetFilters = () => {
+    setStatus("open");
+    setText("");
+    setKind("");
+    setAssigned(false);
+    setSeverity([]);
+    setLimit(50);
+  };
   const open = (id: string) => void navigate({ search: { alert: id } });
 
   return (
@@ -156,8 +165,8 @@ function Feed({ selected }: { selected?: string }) {
           </Checkbox>
         </CheckGroup>
       </div>
-      <div className={s.feed}>
-        <Section title="Лента" flush={false}>
+      <div className={s.feed} data-single={!selected && !items.length}>
+        <Section title={items.length ? "Лента" : undefined}>
           {list.isPending ? (
             <Skeleton height={120} />
           ) : list.error ? (
@@ -165,8 +174,26 @@ function Feed({ selected }: { selected?: string }) {
               {problemMessage(list.error)}
             </div>
           ) : items.length === 0 ? (
-            <EmptyState icon={<BellRing size={20} strokeWidth={1.7} />} title="Алертов нет">
-              <p>Алерты появятся, когда правила найдут изменения в данных.</p>
+            <EmptyState
+              illustration={filtered ? "search" : "alerts"}
+              title={filtered ? "Совпадений нет" : "Нет открытых алертов"}
+              action={
+                filtered ? (
+                  <Button size="sm" onPress={resetFilters}>
+                    Сбросить фильтры
+                  </Button>
+                ) : (
+                  <Link className="btn btn-sm" to="/alerts" search={{ tab: "rules" }}>
+                    Мои правила
+                  </Link>
+                )
+              }
+            >
+              <p>
+                {filtered
+                  ? "Измените отбор или вернитесь к открытым алертам."
+                  : "Здесь появятся изменения, которые отследят ваши правила."}
+              </p>
             </EmptyState>
           ) : (
             <>
@@ -187,10 +214,10 @@ function Feed({ selected }: { selected?: string }) {
         </Section>
         {selected ? (
           <AlertDetail id={selected} />
-        ) : (
-          <Section title="Алерт">
-            <EmptyState icon={<MousePointerClick size={20} strokeWidth={1.7} />} title="Алерт не выбран">
-              <p>Выберите алерт в ленте: место на карте, подробности, действия и журнал.</p>
+        ) : !items.length ? null : (
+          <Section>
+            <EmptyState illustration="selection" title="Выберите алерт">
+              <p>Откроются карта, подробности и журнал действий.</p>
             </EmptyState>
           </Section>
         )}

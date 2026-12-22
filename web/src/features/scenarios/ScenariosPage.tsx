@@ -27,6 +27,7 @@ function ScenarioList() {
   return (
     <>
       <PageHeader
+        illustration="junction"
         title="Сценарии"
         actions={
           <>
@@ -48,6 +49,7 @@ function ScenarioList() {
           </div>
         ) : list.data.length === 0 ? (
           <EmptyState
+            illustration="scenarios"
             icon={<FlaskConical size={22} />}
             title="Сценариев пока нет"
             action={

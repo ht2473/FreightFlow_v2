@@ -65,7 +65,7 @@ function SearchResults() {
         </Button>
       </form>
       {!q ? (
-        <EmptyState title="Введите запрос">
+        <EmptyState illustration="search" title="Введите запрос">
           Запрос с типом объекта, округом или районом, площадью и расстоянием до МКАД превращается в фильтры реестра.
         </EmptyState>
       ) : result.isPending ? (
@@ -82,7 +82,9 @@ function SearchResults() {
             {r.parsed.chips.length > 0 && <Filters r={r} />}
             {r.facilities && <Facilities r={r} onFocus={setFocus} />}
             {r.hits.length === 0 && !r.facilities ? (
-              <EmptyState title="Ничего не найдено">Проверьте написание или упростите запрос.</EmptyState>
+              <EmptyState illustration="search" title="Ничего не найдено">
+                Проверьте написание или упростите запрос.
+              </EmptyState>
             ) : (
               groupHits(r.hits).map((g) => {
                 const Icon = kindIcons[g.kind];

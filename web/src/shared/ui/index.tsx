@@ -24,6 +24,7 @@ import {
   type SwitchProps,
   Text,
 } from "react-aria-components";
+import { Scene, type SceneKind } from "./Scene";
 import s from "./ui.module.css";
 
 type Variant = "default" | "primary" | "ghost" | "danger";
@@ -230,7 +231,7 @@ export function EmptyState({
   children,
   action,
 }: {
-  illustration?: boolean;
+  illustration?: boolean | SceneKind;
   icon?: ReactNode;
   title: string;
   children?: ReactNode;
@@ -238,7 +239,11 @@ export function EmptyState({
 }) {
   return (
     <div className={s.empty} data-art={illustration}>
-      {icon && <div className={s.emptyIcon}>{icon}</div>}
+      {typeof illustration === "string" ? (
+        <Scene kind={illustration} />
+      ) : (
+        icon && <div className={s.emptyIcon}>{icon}</div>
+      )}
       <div className={s.emptyTitle}>{title}</div>
       {children && <div>{children}</div>}
       {action && <div className={s.emptyAction}>{action}</div>}
@@ -253,7 +258,7 @@ export function PageHeader({
   actions,
   illustration,
 }: {
-  illustration?: boolean;
+  illustration?: boolean | SceneKind;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
@@ -264,6 +269,11 @@ export function PageHeader({
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>
+      {typeof illustration === "string" && (
+        <div className={s.headerArt}>
+          <Scene kind={illustration} />
+        </div>
+      )}
       {actions && <div className={s.pageActions}>{actions}</div>}
     </div>
   );

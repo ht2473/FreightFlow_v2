@@ -26,6 +26,7 @@ function Analytics() {
   return (
     <>
       <PageHeader
+        illustration="metrics"
         title="Аналитика"
         actions={
           <Link to="/analytics/methods" className="btn btn-sm">

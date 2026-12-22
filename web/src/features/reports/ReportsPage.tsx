@@ -513,7 +513,7 @@ function Schedules() {
           {problemMessage(list.error)} <Button onPress={() => void list.refetch()}>Повторить</Button>
         </div>
       ) : (list.data ?? []).length === 0 ? (
-        <EmptyState icon={<CalendarClock size={20} strokeWidth={1.7} />} title="Расписаний нет">
+        <EmptyState illustration="plan" icon={<CalendarClock size={20} strokeWidth={1.7} />} title="Расписаний нет">
           <p>Например, можно готовить сводку по округу каждый понедельник в 8:00.</p>
         </EmptyState>
       ) : (

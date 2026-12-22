@@ -30,6 +30,7 @@ function NetworkAnalysis() {
   return (
     <>
       <PageHeader
+        illustration="bridge"
         title="Анализ сети"
         subtitle="Критичность участков для грузовика 12 т и ограничения проезда"
         actions={

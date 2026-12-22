@@ -198,3 +198,6 @@
 .feed > * {
   margin-top: 0;
 }
+.feed[data-single="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}

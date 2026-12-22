@@ -216,6 +216,7 @@ function Registry() {
   return (
     <>
       <PageHeader
+        illustration="depots"
         title="Объекты"
         actions={
           <>

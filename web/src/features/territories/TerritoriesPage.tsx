@@ -138,7 +138,7 @@ function Territories() {
 
   return (
     <>
-      <PageHeader title="Территории" illustration />
+      <PageHeader illustration="districts" title="Территории" />
       <Section>
         <div className={s.toolbar}>
           <SegmentedControl

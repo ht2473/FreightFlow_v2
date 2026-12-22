@@ -42,7 +42,7 @@ function Regulation() {
   const o = overview.data;
   return (
     <>
-      <PageHeader title="Регулирование" illustration />
+      <PageHeader illustration="gate" title="Регулирование" />
       {overview.isError ? (
         <div role="alert" className="notice notice-error">
           Не удалось загрузить правила. Обновите страницу.

@@ -257,7 +257,7 @@ function WebhooksSection() {
       {list.isPending ? (
         <Skeleton height={60} />
       ) : (list.data ?? []).length === 0 ? (
-        <EmptyState icon={<WebhookIcon size={20} strokeWidth={1.7} />} title="Вебхуков нет">
+        <EmptyState illustration="rules" icon={<WebhookIcon size={20} strokeWidth={1.7} />} title="Вебхуков нет">
           <p>Вебхук передаёт алерты во внешнюю систему: диспетчерскую, чат, трекер задач.</p>
         </EmptyState>
       ) : (

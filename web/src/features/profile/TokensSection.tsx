@@ -54,7 +54,7 @@ export function TokensSection({ me }: { me: Me }) {
           <Skeleton height={32} />
         </div>
       ) : active.length === 0 ? (
-        <EmptyState icon={<KeyRound size={20} strokeWidth={1.7} />} title="Токенов нет">
+        <EmptyState illustration="access" icon={<KeyRound size={20} strokeWidth={1.7} />} title="Токенов нет">
           Выпустите токен, чтобы обращаться к API из скриптов и внешних систем.
         </EmptyState>
       ) : (

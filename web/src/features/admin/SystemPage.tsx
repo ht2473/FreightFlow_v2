@@ -141,6 +141,7 @@ function System() {
   return (
     <>
       <PageHeader
+        illustration="server"
         title="Система"
         subtitle={`Сборка ${d.Version} · запуск ${dateTime(d.Start)}`}
         actions={

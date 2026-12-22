@@ -107,6 +107,7 @@ function Operations() {
   return (
     <>
       <PageHeader
+        illustration="works"
         title="Оперативная обстановка"
         subtitle={`Текущие работы и планы на ${days} дней. Влияние на сеть и объекты`}
         actions={
@@ -221,7 +222,9 @@ function Operations() {
               </span>
             </div>
             {shown.length === 0 ? (
-              <EmptyState title="Работ не найдено">Измените фильтр или запрос.</EmptyState>
+              <EmptyState illustration="works" title="Работ не найдено">
+                Измените фильтр или запрос.
+              </EmptyState>
             ) : (
               <div className={s.scroll}>
                 <table className={tableClass} aria-label="Дорожные работы">

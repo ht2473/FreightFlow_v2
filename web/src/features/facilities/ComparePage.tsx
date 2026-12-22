@@ -131,7 +131,11 @@ function Compare() {
       <PageHeader title="Сравнение объектов" subtitle="Лучшие значения выделены" />
       {ids.length < 2 ? (
         <Section>
-          <EmptyState icon={<GitCompare size={20} />} title="Выберите от двух до четырёх объектов">
+          <EmptyState
+            illustration="depots"
+            icon={<GitCompare size={20} />}
+            title="Выберите от двух до четырёх объектов"
+          >
             В карточке объекта нажмите «Сравнить». <Link to="/facilities">Перейти к реестру</Link>
           </EmptyState>
         </Section>

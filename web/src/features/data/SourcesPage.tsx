@@ -137,11 +137,17 @@ function SourceList() {
             {problemMessage(sources.error)}
           </div>
         ) : list.length === 0 ? (
-          <EmptyState icon={<Database size={20} strokeWidth={1.7} />} title="Источники не подключены">
+          <EmptyState
+            illustration="sources"
+            icon={<Database size={20} strokeWidth={1.7} />}
+            title="Источники не подключены"
+          >
             Загрузчики появляются в приложении вместе с поддержкой источника.
           </EmptyState>
         ) : filtered.length === 0 ? (
-          <EmptyState title="Источники не найдены">Измените запрос или сбросьте фильтры.</EmptyState>
+          <EmptyState illustration="sources" title="Источники не найдены">
+            Измените запрос или сбросьте фильтры.
+          </EmptyState>
         ) : (
           <table data-cards="" className={`${tableClass} ${s.sources}`}>
             <thead>

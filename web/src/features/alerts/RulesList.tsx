@@ -46,6 +46,7 @@ export function RulesList() {
         </div>
       ) : (list.data ?? []).length === 0 ? (
         <EmptyState
+          illustration="rules"
           icon={<ListChecks size={20} strokeWidth={1.7} />}
           title="Правил пока нет"
           action={

@@ -630,13 +630,13 @@
   }
 }
 @media (min-width: 640px) and (min-height: 600px) {
-  .empty:is(:has(.emptyAction), [data-art="true"]) .emptyIcon {
+  .empty[data-art="true"] .emptyIcon {
     background: var(--report-art) center / contain no-repeat;
     width: 116px;
     height: 80px;
     border-radius: 0;
   }
-  .empty:is(:has(.emptyAction), [data-art="true"]) .emptyIcon svg {
+  .empty[data-art="true"] .emptyIcon svg {
     display: none;
   }
 }
@@ -655,13 +655,13 @@
   }
 }
 @media (min-width: 700px) {
-  .empty:is(:has(.emptyAction), [data-art="true"]) {
+  .empty[data-art="true"] {
     background:
       linear-gradient(to bottom, transparent 0, var(--panel) 46%),
       url("../../styles/lanes.svg") center 4px / 100% auto no-repeat;
     border-radius: var(--r3);
   }
-  .empty:is(:has(.emptyAction), [data-art="true"]) .emptyIcon {
+  .empty[data-art="true"] .emptyIcon {
     filter: drop-shadow(0 3px 8px var(--panel));
   }
   .pageHeader[data-illustration="true"]::before {
@@ -670,5 +670,65 @@
       linear-gradient(90deg, var(--canvas), transparent 30%, transparent 70%, var(--canvas)),
       url("../../styles/lanes.svg") center / cover;
     width: clamp(170px, 19vw, 285px);
+  }
+}
+.scene {
+  --scene-sky: color-mix(in srgb, var(--panel), #909ef8 22%);
+  --scene-edge: color-mix(in srgb, var(--panel), #797fc9 56%);
+  display: block;
+  width: min(230px, 100%);
+  height: auto;
+  margin: 0 auto 10px;
+}
+.empty:has(.scene) {
+  max-width: none;
+  padding: clamp(20px, 4vw, 48px) 16px;
+  background:
+    radial-gradient(ellipse at 50% 42%, var(--panel) 8%, transparent 60%),
+    linear-gradient(transparent, var(--panel) 70%),
+    url("../../styles/lanes.svg") center top / max(560px, 85%) auto no-repeat,
+    linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--panel), #a1a1ff 9%),
+      var(--panel),
+      color-mix(in srgb, var(--panel), #66c5bc 9%)
+    );
+  border-radius: var(--r3);
+}
+.empty:has(.scene) > div {
+  max-width: 510px;
+  margin-inline: auto;
+}
+.headerArt {
+  display: none;
+}
+@media (min-width: 1280px) and (min-height: 640px) {
+  .headerArt {
+    display: block;
+    flex: 0 1 235px;
+    min-width: 0;
+    overflow: hidden;
+    margin-right: auto;
+    align-self: center;
+    background:
+      linear-gradient(90deg, var(--canvas), transparent 35% 65%, var(--canvas)),
+      url("../../styles/lanes.svg") center / cover;
+  }
+  .headerArt .scene {
+    height: 42px;
+    width: 100%;
+    margin: 0;
+  }
+  .pageHeader:has(.headerArt) > :first-child {
+    flex-shrink: 0;
+    max-width: 52%;
+  }
+}
+@media (max-width: 600px), (max-height: 520px) {
+  .empty .scene {
+    width: 140px;
+  }
+  .empty:has(.scene) {
+    padding: 20px 10px;
   }
 }
