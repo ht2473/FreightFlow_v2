@@ -170,13 +170,12 @@
    восстановления и второго фактора сохраняют компактное расположение. */
 @media (max-width: 899px) and (min-height: 700px) {
   .auth-page:has(form[action="/login"]) {
-    --city-height: clamp(480px, calc(190svh - 836px), 810px);
+    --city-height: clamp(max(480px, 60vw), calc(190svh - 836px), 810px);
     padding-top: calc(var(--city-height) * 0.38);
   }
   .auth-page:has(form[action="/login"])::before {
     background-size: auto var(--city-height);
-    background-position: min(calc(50% + var(--city-height) * 0.33), calc(var(--city-height) * 0.84 - 50%))
-      calc(var(--city-height) * -0.25);
+    background-position: min(0px, calc(50% + var(--city-height) * 0.33)) calc(var(--city-height) * -0.25);
     mask-image: linear-gradient(black calc(var(--city-height) * 0.32), transparent calc(var(--city-height) * 0.6));
     opacity: 1;
   }
