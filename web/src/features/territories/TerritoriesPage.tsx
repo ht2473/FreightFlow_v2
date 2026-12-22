@@ -178,7 +178,9 @@ function Territories() {
         ) : list.isPending ? (
           <Skeleton height={240} />
         ) : rows.length === 0 ? (
-          <EmptyState title="Территорий не найдено">Измените запрос.</EmptyState>
+          <EmptyState illustration="atlas" title="Территорий не найдено">
+            Измените запрос.
+          </EmptyState>
         ) : (
           <>
             <TerritoryTable

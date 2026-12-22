@@ -197,9 +197,9 @@
   height: auto;
   min-height: 34px;
 }
-@media (max-width: 1240px) {
-  :global(main) > div:has(> div > .planTools) {
-    flex-wrap: wrap;
+@media (max-width: 1480px) {
+  div:has(> .planTools) {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 900px) {

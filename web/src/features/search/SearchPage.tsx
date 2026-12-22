@@ -43,7 +43,7 @@ function SearchResults() {
 
   return (
     <>
-      <PageHeader title="Поиск" />
+      <PageHeader illustration="locator" title="Поиск" />
       <form
         className={s.form}
         onSubmit={(e) => {

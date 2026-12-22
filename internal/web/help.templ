@@ -51,7 +51,36 @@ templ helpLayout(p page, current string) {
 					</ul>
 				</nav>
 				<main id="content" class="help-main">
-					<h1>{ p.Title }</h1>
+					if current == "/help/about" {
+						<h1>{ p.Title }</h1>
+					} else {
+						<div class="help-heading">
+							<h1>{ p.Title }</h1>
+							<svg data-help-scene={ current } aria-hidden="true" viewBox="0 0 170 86" stroke-linecap="round" stroke-linejoin="round" fill="none">
+								<path d="M5 53L85 17L165 53L85 84Z" fill="var(--acc-soft)"></path>
+								switch current {
+									case "/help/guide":
+										<path d="M85 70L39 49V13L85 32L131 13V49Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
+										<path d="M85 32V70M51 29L72 38M51 38L72 47M97 38L118 29" stroke="currentColor" stroke-width="3"></path>
+										<path d="M105 23L119 17V42L112 39L105 48Z" fill="#4ab7ae"></path>
+									case "/help/methods":
+										<ellipse cx="85" cy="58" rx="45" ry="15" stroke="#4ab7ae" stroke-width="3" stroke-dasharray="4 5"></ellipse>
+										<path d="M50 64L85 15L121 64M85 6V16" stroke="currentColor" stroke-width="6"></path>
+										<path d="M60 38H110" stroke="#4ab7ae" stroke-width="4"></path>
+										<circle cx="85" cy="16" r="8" fill="var(--panel)" stroke="currentColor" stroke-width="4"></circle>
+									case "/help/sources":
+										<path d="M39 54L85 32L131 54L85 76Z" fill="currentColor"></path>
+										<path d="M39 40L85 18L131 40L85 62Z" fill="#4ab7ae" stroke="var(--canvas)" stroke-width="3"></path>
+										<path d="M39 26L85 5L131 26L85 48Z" fill="var(--panel)" stroke="currentColor" stroke-width="3"></path>
+										<path d="M66 26L77 31L102 20" stroke="#4ab7ae" stroke-width="4"></path>
+									default:
+										<path d="M49 55V18L70 9V46ZM73 66V21L96 11V56Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
+										<path d="M99 23L114 16L132 55L117 62Z" fill="#4ab7ae"></path>
+										<path d="M55 29L64 25M80 34L89 30" stroke="currentColor" stroke-width="3"></path>
+								}
+							</svg>
+						</div>
+					}
 					if current != "/help/about" {
 						<div class="help-find" hidden>
 							<label for="help-q" class="visually-hidden">Поиск на странице</label>
@@ -278,7 +307,7 @@ var guide = []guideGroup{
 	{"Начало работы", []guideSection{
 		{"Поиск", "/search", "Найти адрес, объект или раздел", "Откройте поиск через лупу или Ctrl + K. Попробуйте запрос «склады ЮВАО больше 10 000 м² у МКАД». Выберите результат, чтобы перейти к отфильтрованному списку.", identity.PermMapView},
 		{"Профиль", "/profile", "Изменить тему, плотность таблиц и анимацию", "Здесь же можно сменить пароль, подключить второй фактор и выбрать каналы уведомлений. Интервалы в таблицах, анимация и история поиска сохраняются в этом браузере. В меню профиля доступно «Знакомство с системой».", ""},
-		{"Уведомления", "", "Разобрать входящие сообщения", "Нажмите колокольчик. Вкладка «Непрочитанные» показывает новые сообщения. Отправьте обработанные сообщения в архив. Их можно вернуть во входящие.", ""},
+		{"Уведомления", "", "Разобрать входящие сообщения", "Нажмите колокольчик. Вкладка «Непрочитанные» показывает новые сообщения. «Все в архив» отмечает входящие прочитанными. В архиве их можно вернуть. Корзина удаляет одно сообщение, а «Очистить архив» — весь архив после подтверждения. Удалённые сообщения нельзя восстановить. Отчёты и алерты сохраняются.", ""},
 	}},
 	{"Мониторинг", []guideSection{
 		{"Дашборд", "/dashboard", "Настроить карточки и их порядок", "Нажмите «Настроить». Добавьте виджеты и переместите их стрелками или за верхнюю панель. Порядок сохранится автоматически. Последнее изменение можно отменить.", identity.PermAnalyticsView},

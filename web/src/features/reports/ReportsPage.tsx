@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { CalendarClock, Download, Eye, FileText, Plus } from "lucide-react";
+import { CalendarClock, Download, Eye, FileSpreadsheet, FileText, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
@@ -79,6 +79,7 @@ function Reports() {
   return (
     <>
       <PageHeader
+        illustration={tab === "schedules" ? "timetable" : "exports"}
         title="Отчёты"
         subtitle="PDF и XLSX"
         actions={
@@ -190,7 +191,12 @@ function ReportList({ highlight }: { highlight?: string }) {
                 </div>
                 {r.error && <div className={s.error}>{r.error}</div>}
               </td>
-              <td data-label="Формат">{r.format.toUpperCase()}</td>
+              <td data-label="Формат">
+                <span className={s.format}>
+                  {r.format === "pdf" ? <FileText size={16} aria-hidden /> : <FileSpreadsheet size={16} aria-hidden />}
+                  {r.format.toUpperCase()}
+                </span>
+              </td>
               <td data-label="Статус">
                 <Badge tone={statusTone[r.status]}>{statusTitle[r.status]}</Badge>
               </td>

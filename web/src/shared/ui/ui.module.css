@@ -629,7 +629,7 @@
     transform: translateY(3px);
   }
 }
-@media (min-width: 640px) and (min-height: 600px) {
+@media screen {
   .empty[data-art="true"] .emptyIcon {
     background: var(--report-art) center / contain no-repeat;
     width: 116px;
@@ -638,20 +638,6 @@
   }
   .empty[data-art="true"] .emptyIcon svg {
     display: none;
-  }
-}
-@media (min-width: 1280px) {
-  .pageHeader[data-illustration="true"]::before {
-    content: "";
-    background: var(--freight-art) center / contain no-repeat;
-    width: 158px;
-    height: 42px;
-    align-self: center;
-    order: 1;
-    margin-right: auto;
-  }
-  .pageHeader[data-illustration="true"] .pageActions {
-    order: 2;
   }
 }
 @media (min-width: 700px) {
@@ -663,13 +649,6 @@
   }
   .empty[data-art="true"] .emptyIcon {
     filter: drop-shadow(0 3px 8px var(--panel));
-  }
-  .pageHeader[data-illustration="true"]::before {
-    background:
-      var(--freight-art) center / contain no-repeat,
-      linear-gradient(90deg, var(--canvas), transparent 30%, transparent 70%, var(--canvas)),
-      url("../../styles/lanes.svg") center / cover;
-    width: clamp(170px, 19vw, 285px);
   }
 }
 .scene {
@@ -699,27 +678,93 @@
   max-width: 510px;
   margin-inline: auto;
 }
-.headerArt {
-  display: none;
+
+.pageHeader:has(.headerArt) {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(110px, 1fr) minmax(0, auto);
+  align-items: center;
+  background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--acc-soft) 64%, transparent), transparent);
 }
-@media (min-width: 1280px) and (min-height: 640px) {
+.pageHeader:has(.headerArt) > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pageHeader:has(.headerArt) > .pageActions {
+  min-width: 0;
+  justify-content: flex-end;
+}
+.headerArt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: inline-size;
+  min-width: 0;
+  pointer-events: none;
+}
+.panorama {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: min(100%, 560px);
+  height: clamp(56px, 5vw, 76px);
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse closest-side, var(--acc-soft), transparent);
+}
+.headerArt .scene {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.headerArt .freight {
+  width: 100%;
+  height: 100%;
+  background: var(--freight-art) center / contain no-repeat;
+}
+@media (max-width: 1180px) {
+  .pageHeader:has(.headerArt) {
+    grid-template-columns: minmax(0, 1fr) clamp(86px, 28vw, 260px);
+    gap: 10px 12px;
+  }
+  .pageHeader:has(.headerArt) > .pageActions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .panorama {
+    height: clamp(46px, 13vw, 62px);
+  }
+}
+@media (max-width: 600px) {
+  .pageHeader:has(.headerArt) {
+    background: radial-gradient(ellipse closest-side at 74% 30%, var(--acc-soft), transparent);
+  }
+}
+@container (min-width: 240px) {
+  .panorama::before,
+  .panorama::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: calc(50% - clamp(50px, 4.7vw, 68px));
+    inset-block: 6%;
+    background: url("../../styles/lanes.svg") center / auto 100% no-repeat;
+    mask-image: radial-gradient(ellipse closest-side, #0009, transparent);
+  }
+  .panorama::before {
+    left: 0;
+  }
+  .panorama::after {
+    right: 0;
+    transform: rotate(180deg);
+  }
+}
+@media print {
+  .pageHeader:has(.headerArt) {
+    display: flex;
+  }
   .headerArt {
-    display: block;
-    flex: 0 1 174px;
-    min-width: 0;
-    overflow: hidden;
-    margin-right: auto;
-    align-self: center;
-    background: radial-gradient(ellipse at center, var(--acc-soft), transparent 72%);
-  }
-  .headerArt .scene {
-    height: 56px;
-    width: 100%;
-    margin: 0;
-  }
-  .pageHeader:has(.headerArt) > :first-child {
-    flex-shrink: 0;
-    max-width: 52%;
+    display: none;
   }
 }
 @media (max-width: 600px), (max-height: 520px) {

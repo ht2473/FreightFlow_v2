@@ -132,6 +132,7 @@ function Methods() {
   return (
     <>
       <PageHeader
+        illustration="formula"
         title="Методики показателей"
         subtitle="Формулы и ограничения показателей"
         actions={
@@ -188,7 +189,9 @@ function Methods() {
             </p>
           )}
           {count === 0 && !metrics.error && !indexes.error && (
-            <EmptyState title="Методики не найдены">Проверьте запрос или сбросьте фильтры.</EmptyState>
+            <EmptyState illustration="handbook" title="Методики не найдены">
+              Проверьте запрос или сбросьте фильтры.
+            </EmptyState>
           )}
           {ixList.length > 0 && (
             <Section title={`Сводные индексы (${ixList.length})`}>

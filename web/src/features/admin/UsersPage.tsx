@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal, Search, Users } from "lucide-react";
+import { MoreHorizontal, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Input, Menu, MenuItem, MenuTrigger, Popover, SearchField, Separator } from "react-aria-components";
 import { Controller, useForm } from "react-hook-form";
@@ -145,6 +145,7 @@ function UserList() {
   return (
     <>
       <PageHeader
+        illustration="team"
         title="Пользователи"
         actions={
           <>
@@ -224,7 +225,7 @@ function UserList() {
             Не удалось загрузить пользователей. <Button onPress={() => void users.refetch()}>Повторить</Button>
           </div>
         ) : filtered.length === 0 ? (
-          <EmptyState icon={<Users size={20} strokeWidth={1.7} />} title="Никого не найдено">
+          <EmptyState illustration="roster" title="Никого не найдено">
             Измените запрос поиска.
           </EmptyState>
         ) : (

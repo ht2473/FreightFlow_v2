@@ -29,6 +29,7 @@ function Reports() {
   return (
     <>
       <PageHeader
+        illustration="inbox"
         title="Сообщения о неточностях"
         subtitle="Проверка замечаний к реестру"
         actions={<ReturnLink to="/facilities">К реестру</ReturnLink>}
@@ -57,7 +58,7 @@ function Reports() {
             {problemMessage(list.error)}
           </div>
         ) : list.data.length === 0 ? (
-          <EmptyState title={status === "open" ? "Открытых сообщений нет" : "Сообщений нет"} />
+          <EmptyState illustration="replies" title={status === "open" ? "Открытых сообщений нет" : "Сообщений нет"} />
         ) : (
           <table className={tableClass}>
             <thead>

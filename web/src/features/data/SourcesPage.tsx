@@ -90,7 +90,7 @@ function SourceList() {
 
   return (
     <>
-      <PageHeader title="Источники данных" />
+      <PageHeader illustration="pipeline" title="Источники данных" />
       <div className={s.filters}>
         <TextField
           type="search"

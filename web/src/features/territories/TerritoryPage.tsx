@@ -53,6 +53,7 @@ function Territory() {
   return (
     <>
       <PageHeader
+        illustration="borough"
         title={p?.name ?? "Территория"}
         subtitle={p ? (okrug ? "Административный округ Москвы" : `Район · ${p.parentName ?? ""}`) : undefined}
         actions={

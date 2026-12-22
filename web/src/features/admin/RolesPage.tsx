@@ -1,10 +1,28 @@
-import { Check } from "lucide-react";
+import { ChartNoAxesCombined, Check, Database, Eye, type LucideIcon, Radio, ShieldCheck } from "lucide-react";
 import { Guard } from "@/app/Guard";
 import { $api } from "@/shared/api/client";
 import { plural } from "@/shared/format";
 import { usePageState } from "@/shared/pageTrail";
 import { cellClass, Modal, PageHeader, Section, Skeleton, tableClass } from "@/shared/ui";
 import s from "./admin.module.css";
+
+const roleIcons: Record<string, LucideIcon> = {
+  admin: ShieldCheck,
+  analyst: ChartNoAxesCombined,
+  operator: Radio,
+  viewer: Eye,
+  data_steward: Database,
+};
+
+function RoleLabel({ code, name }: { code: string; name: string }) {
+  const Icon = roleIcons[code];
+  return (
+    <div className={s.roleLabel}>
+      {Icon && <Icon aria-hidden size={17} strokeWidth={1.7} />}
+      <span>{name}</span>
+    </div>
+  );
+}
 
 export function RolesPage() {
   return (
@@ -29,11 +47,11 @@ function RoleMatrix() {
   );
   return (
     <>
-      <PageHeader title="Роли и права" subtitle="Роли назначаются в разделе «Пользователи»" />
+      <PageHeader illustration="policy" title="Роли и права" subtitle="Роли назначаются в разделе «Пользователи»" />
       <div className={s.roleCards}>
         {(roles.data ?? []).map((r) => (
           <div key={r.code} className={`card ${s.roleCard}`}>
-            <div className={s.strong}>{r.name}</div>
+            <RoleLabel code={r.code} name={r.name} />
             <div className={s.muted}>{r.description}</div>
             <button
               type="button"

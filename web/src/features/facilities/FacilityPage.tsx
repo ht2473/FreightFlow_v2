@@ -36,6 +36,7 @@ function Facility() {
   return (
     <>
       <PageHeader
+        illustration="parcel"
         title={f ? (f.name ?? f.typeName) : "Объект"}
         subtitle={f ? (f.address ?? f.typeName) : undefined}
         actions={f && <Actions f={f} />}

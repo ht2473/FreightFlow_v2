@@ -50,7 +50,7 @@ export function ProfilePage() {
   }
   return (
     <div className={s.page}>
-      <PageHeader title="Профиль" subtitle={me.data.email} />
+      <PageHeader illustration="passport" title="Профиль" subtitle={me.data.email} />
       <nav className={s.jump} aria-label="Разделы профиля">
         {[
           ["personal", "Личные данные"],

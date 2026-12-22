@@ -297,7 +297,9 @@ function Registry() {
                 <Skeleton height={36} />
               </div>
             ) : total === 0 ? (
-              <EmptyState title="Объектов не найдено">Измените или сбросьте фильтры.</EmptyState>
+              <EmptyState illustration="vacant" title="Объектов не найдено">
+                Измените или сбросьте фильтры.
+              </EmptyState>
             ) : cards ? (
               <ul className={s.cards} aria-label="Реестр объектов">
                 {table.getRowModel().rows.map((row) => (

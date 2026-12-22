@@ -181,6 +181,7 @@ function AuditLog() {
   return (
     <>
       <PageHeader
+        illustration="ledger"
         title="Журнал аудита"
         subtitle="Московское время"
         actions={

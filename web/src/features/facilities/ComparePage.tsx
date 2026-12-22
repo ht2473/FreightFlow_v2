@@ -128,7 +128,7 @@ function Compare() {
   );
   return (
     <>
-      <PageHeader title="Сравнение объектов" subtitle="Лучшие значения выделены" />
+      <PageHeader illustration="balance" title="Сравнение объектов" subtitle="Лучшие значения выделены" />
       {ids.length < 2 ? (
         <Section>
           <EmptyState

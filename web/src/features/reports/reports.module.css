@@ -29,3 +29,16 @@
     min-width: 0;
   }
 }
+
+.format {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+.format svg {
+  color: var(--acc-tx);
+}
+.format svg:global(.lucide-file-spreadsheet) {
+  color: var(--ok);
+}

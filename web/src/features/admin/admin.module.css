@@ -458,3 +458,16 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+.roleLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.roleLabel svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--acc-tx);
+}

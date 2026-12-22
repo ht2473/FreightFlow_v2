@@ -1,4 +1,5 @@
 import {
+  BookOpenText,
   CalendarDays,
   CheckCheck,
   Cone,
@@ -7,17 +8,26 @@ import {
   Filter,
   FolderSearch,
   KeyRound,
+  MailCheck,
+  Map as MapIcon,
   MapPin,
   RadioTower,
   ScrollText,
   Search,
   SlidersHorizontal,
+  UserRoundSearch,
+  Warehouse,
   Webhook,
   Workflow,
 } from "lucide-react";
 import s from "./ui.module.css";
 
 const subjects = {
+  roster: UserRoundSearch,
+  vacant: Warehouse,
+  handbook: BookOpenText,
+  atlas: MapIcon,
+  replies: MailCheck,
   alerts: RadioTower,
   selection: MapPin,
   rules: CheckCheck,
@@ -43,6 +53,20 @@ export type SceneKind =
   | "metrics"
   | "bridge"
   | "server"
+  | "team"
+  | "ledger"
+  | "policy"
+  | "beacon"
+  | "formula"
+  | "pipeline"
+  | "balance"
+  | "parcel"
+  | "inbox"
+  | "passport"
+  | "timetable"
+  | "exports"
+  | "locator"
+  | "borough"
   | "api"
   | "junction";
 
@@ -76,6 +100,205 @@ function Grove({ x, y }: { x: number; y: number }) {
 
 function City({ kind }: { kind: SceneKind }) {
   switch (kind) {
+    case "timetable":
+      return (
+        <>
+          <path d="M34 110L120 65L254 108L168 155Z" fill={paper} />
+          <rect x="73" y="24" width="125" height="103" rx="13" fill={light} stroke={violet} strokeWidth="6" />
+          <path d="M74 52H196M102 13V34M166 13V34" stroke={violet} strokeWidth="9" />
+          <path d="M96 75h72M96 99h44" stroke={sky} strokeWidth="11" strokeDasharray="4 22" />
+          <circle cx="203" cy="99" r="38" fill={light} stroke={mint} strokeWidth="7" />
+          <path d="M203 78V99L218 109" stroke={violet} strokeWidth="6" fill="none" />
+        </>
+      );
+    case "team":
+      return (
+        <>
+          <path d="M37 99l97-49 124 54-109 52Z" fill={paper} />
+          <path d="M66 91l81 42 86-42" stroke={sky} strokeWidth="5" fill="none" />
+          {[
+            [70, 80, mint],
+            [223, 80, sky],
+            [147, 116, violet],
+          ].map(([x, y, color]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <ellipse cy="10" rx="33" ry="12" fill={edge} />
+              <path d="M-31 6v-11c0-32 62-32 62 0V6Q0 24-31 6" fill={String(color)} />
+              <circle cy="-41" r="20" fill={String(color)} stroke={light} strokeWidth="5" />
+            </g>
+          ))}
+          <path d="M117 37h55m-10-10 10 10-10 10" stroke={gold} strokeWidth="6" fill="none" />
+        </>
+      );
+    case "policy":
+      return (
+        <>
+          <path d="M48 101l90-45 122 51-95 45Z" fill={paper} />
+          {[0, 1, 2].map((n) => (
+            <g key={n} transform={`translate(55 ${93 - n * 22})`}>
+              <path d="M0 0l67-32 70 33-68 33Z" fill={n === 2 ? paper : sky} stroke={edge} strokeWidth="2" />
+              <path d="M0 0v9l69 34v-9Z" fill={violet} />
+              <path d="M69 34v9l68-33V1Z" fill={mint} />
+            </g>
+          ))}
+          <path d="M197 24l48 18c0 53-19 78-48 94-30-16-48-41-48-94Z" fill={violet} stroke={light} strokeWidth="5" />
+          <path d="M197 32l40 15q-2 53-40 80Z" fill={sky} />
+          <path d="M173 76l16 16 32-35" stroke="white" fill="none" strokeWidth="8" />
+        </>
+      );
+    case "ledger":
+      return (
+        <>
+          <path d="M30 102l126-62 111 52-125 61Z" fill={paper} />
+          <path d="M61 48l84-38 12 7v103l-85 35-11-7Z" fill={violet} />
+          <path d="M72 54l85-37v103l-85 35Z" fill={light} stroke={edge} strokeWidth="3" />
+          {[0, 1, 2].map((n) => (
+            <g key={n} transform={`translate(88 ${68 + n * 27})`}>
+              <circle r="5" fill={n === 1 ? gold : mint} />
+              <path d="M14-6l39-17" stroke={sky} strokeWidth="6" />
+            </g>
+          ))}
+          <circle cx="206" cy="93" r="46" fill={light} stroke={violet} strokeWidth="8" />
+          <path d="M206 63v30l19 11" stroke={mint} fill="none" strokeWidth="8" />
+        </>
+      );
+    case "beacon":
+      return (
+        <>
+          <ellipse cx="149" cy="121" rx="108" ry="30" fill={paper} />
+          <ellipse cx="149" cy="121" rx="67" ry="16" stroke={sky} strokeWidth="4" fill="none" />
+          <path d="M110 109v16q39 16 78 0v-16" fill={violet} />
+          <ellipse cx="149" cy="109" rx="39" ry="12" fill={sky} />
+          <path d="M121 105V65a28 28 0 0 1 56 0v40q-28 12-56 0" fill={gold} />
+          <path d="M133 79V65q0-12 11-14" stroke="white" strokeWidth="6" fill="none" />
+          <path d="M99 35q-28 26-9 58m109-58q28 26 9 58" stroke={violet} strokeWidth="7" fill="none" />
+          <path d="M74 14Q33 49 56 92m168-78q41 35 18 78" stroke={mint} strokeWidth="6" fill="none" />
+        </>
+      );
+    case "inbox":
+      return (
+        <>
+          <path d="M22 104L152 43 275 102 142 154Z" fill={paper} />
+          <path d="M69 59l70-46 72 46v70H69Z" fill={violet} />
+          <rect x="91" y="33" width="97" height="76" rx="6" fill={light} stroke={edge} strokeWidth="3" />
+          <path d="M110 51h56m-56 15h31" stroke={mint} strokeWidth="6" />
+          <path d="M69 59l74 43 68-43v70H69Z" fill={sky} />
+          <path d="M69 129l70-43 72 43" fill={violet} />
+          <circle cx="219" cy="58" r="25" fill={gold} stroke={light} strokeWidth="4" />
+          <path d="M219 45v13m0 11v1" stroke="white" strokeWidth="6" />
+        </>
+      );
+    case "formula":
+      return (
+        <>
+          <path d="M18 98l132-65 128 62-131 60Z" fill={paper} stroke={edge} strokeWidth="2" />
+          <path d="M52 95l96 45m-64-60 94 45m-62-60 96 45m-120 1 88-44m-58 58 89-44" stroke={sky} strokeWidth="3" />
+          <path d="M81 112Q155 144 227 99" stroke={mint} fill="none" strokeWidth="7" />
+          <path d="M105 121L153 31l55 81M153 31V11" stroke={violet} strokeWidth="10" fill="none" />
+          <circle cx="153" cy="36" r="14" stroke={violet} strokeWidth="5" fill={light} />
+          <path d="M111 83h89" stroke={gold} strokeWidth="7" />
+        </>
+      );
+    case "pipeline":
+      return (
+        <>
+          <path d="M33 53l100 49-104 42M264 54l-103 49 105 41" stroke={sky} strokeWidth="5" fill="none" />
+          {[
+            ["37 56", gold],
+            ["262 61", mint],
+            ["151 124", violet],
+          ].map(([pos, c]) => (
+            <g key={pos} transform={`translate(${pos}) scale(${c === violet ? 1 : 0.65})`}>
+              <path d="M-43-64V0a43 16 0 0 0 86 0v-64" fill={c} />
+              <ellipse cy="-64" rx="43" ry="16" fill={paper} stroke={c} strokeWidth="4" />
+              <path d="M-42-43a42 15 0 0 0 84 0m-84 23a42 15 0 0 0 84 0" stroke={light} strokeWidth="4" fill="none" />
+            </g>
+          ))}
+          <circle cx="29" cy="144" r="7" fill={mint} />
+          <circle cx="266" cy="144" r="7" fill={gold} />
+        </>
+      );
+    case "exports":
+      return (
+        <>
+          <path d="M39 106L154 51 262 100 149 155Z" fill={paper} />
+          <path d="M61 52l104-39 16 7v91L77 153l-16-8Z" fill={sky} />
+          <path d="M77 59l104-39v91L77 153Z" fill={light} stroke={edge} strokeWidth="3" />
+          <path d="M94 79l70-27m-70 45 38-15" stroke={violet} strokeWidth="7" />
+          <path d="M94 124l40-16" stroke={mint} strokeWidth="7" />
+          <circle cx="208" cy="96" r="47" fill={violet} />
+          <path d="M207 60v36h36a36 36 0 0 0-36-36" fill={mint} stroke={light} strokeWidth="4" />
+          <path d="M208 97l28 22q6-7 7-22Z" fill={gold} />
+        </>
+      );
+    case "passport":
+      return (
+        <>
+          <path d="M27 109l96-49 142 54-104 40Z" fill={paper} />
+          <g transform="translate(63 46) skewY(-10)">
+            <rect width="171" height="102" rx="13" fill={violet} />
+            <circle cx="47" cy="38" r="16" fill="white" />
+            <path d="M18 79c0-33 57-33 57 0Z" fill={sky} />
+            <path d="M92 37h55m-55 19h36" stroke={light} strokeWidth="6" />
+            <path d="M92 78h55" stroke={mint} strokeWidth="8" strokeDasharray="3 7" />
+            <rect x="68" y="-17" width="34" height="31" rx="9" stroke={edge} strokeWidth="4" fill={paper} />
+          </g>
+        </>
+      );
+    case "balance":
+      return (
+        <>
+          <path d="M13 97l68-33 65 34-65 35ZM155 98l64-33 68 33-68 35Z" fill={paper} />
+          <Block x={80} y={109} w={36} h={34} tone={mint} />
+          <Block x={220} y={109} w={36} h={59} tone={violet} />
+          <path d="M109 138h82m-69-12-13 12 13 12m56 0 13-12-13-12" fill="none" stroke={gold} strokeWidth="6" />
+        </>
+      );
+    case "locator":
+      return (
+        <>
+          <path
+            d="M28 52L100 26 162 56 235 28V121L162 150 100 118 28 143Z"
+            fill={paper}
+            stroke={edge}
+            strokeWidth="3"
+          />
+          <path d="M100 26l62 30v94l-62-32Z" fill={sky} />
+          <path d="M42 100l58-33 62 42 49-36" stroke={light} strokeWidth="11" fill="none" />
+          <circle cx="187" cy="60" r="44" stroke={violet} strokeWidth="10" fill={light} fillOpacity=".8" />
+          <path d="M219 93l43 43" stroke={violet} strokeWidth="16" />
+          <circle cx="187" cy="60" r="15" fill={mint} />
+        </>
+      );
+    case "parcel":
+      return (
+        <>
+          <path d="M25 92L155 28 285 91 157 153Z" fill={paper} />
+          <path d="M48 91l107-52 104 51-102 51Z" fill="none" stroke={mint} strokeWidth="5" strokeDasharray="12 11" />
+          <path d="M85 52l61-30 68 33v47l-61 30-68-33Z" fill={sky} />
+          <path d="M85 52l61-30 68 33-61 30Z" fill={light} stroke={edge} strokeWidth="2" />
+          <path d="M153 85l61-30v47l-61 30Z" fill={violet} />
+          <path d="M119 69l61-30" stroke={gold} strokeWidth="12" />
+          <path d="M118 69v19" stroke={gold} strokeWidth="12" strokeLinecap="butt" />
+          <path d="M96 78l11 6" stroke="white" strokeWidth="7" />
+        </>
+      );
+    case "borough":
+      return (
+        <>
+          <path d="M12 91L154 19 288 86 148 156Z" fill={paper} />
+          <path d="M36 103Q70 79 149 93T263 75L280 84Q230 116 152 108T53 112Z" fill={mint} />
+          <path d="M96 48l107 69" stroke={light} strokeWidth="17" />
+          <path d="M95 48l107 69" stroke={violet} strokeWidth="9" />
+          <Block x={169} y={73} h={38} w={22} />
+          <Block x={208} y={71} h={19} w={15} tone={mint} />
+          <Grove x={74} y={83} />
+          <Grove x={94} y={76} />
+          <Grove x={147} y={131} />
+          <Grove x={165} y={124} />
+        </>
+      );
+
     case "api":
       return (
         <>
@@ -260,6 +483,47 @@ function Vignette({ kind }: { kind: keyof typeof subjects }) {
     <Icon x={x} y={y} width={n} height={n} strokeWidth={1.6} color={tone} />
   );
   switch (kind) {
+    case "roster":
+      return (
+        <>
+          <rect x="41" y="40" width="216" height="88" rx="16" fill={paper} />
+          <path d="M65 64h21M65 80h14M209 64h26" stroke={mint} strokeWidth="5" />
+          {glyph(91, 13, 121)}
+        </>
+      );
+    case "vacant":
+      return (
+        <>
+          <path d="M14 117L110 70L278 109L184 155Z" fill={paper} />
+          {glyph(68, 6, 127)}
+          <Block x={219} y={127} w={21} h={20} tone={gold} />
+          <Grove x={44} y={117} />
+        </>
+      );
+    case "handbook":
+      return (
+        <>
+          <path d="M37 106L146 55L261 109L150 154Z" fill={paper} />
+          {glyph(82, 5, 134)}
+          <path d="M174 31V77L187 67L199 77V29Z" fill={mint} />
+        </>
+      );
+    case "atlas":
+      return (
+        <>
+          <ellipse cx="149" cy="126" rx="101" ry="20" fill={paper} />
+          {glyph(81, 11, 132)}
+          <MapPin x={185} y={9} width={62} height={62} color={mint} fill={light} />
+        </>
+      );
+    case "replies":
+      return (
+        <>
+          <path d="M40 77L146 15L262 82L150 147Z" fill={paper} />
+          <path d="M3 73h56M24 96h47" stroke={sky} strokeWidth="7" />
+          {glyph(91, 13, 118)}
+        </>
+      );
     case "alerts":
       return (
         <>
@@ -425,7 +689,7 @@ export function Scene({ kind }: { kind: SceneKind }) {
     <svg
       className={s.scene}
       data-scene={kind}
-      viewBox="0 0 300 160"
+      viewBox="-8 -8 316 176"
       aria-hidden="true"
       focusable="false"
       strokeLinecap="round"
