@@ -87,9 +87,7 @@ Valhalla строит маршруты и изохроны, вычисляет �
 
 <p align="center">
   <a href=".github/assets/mobile-map.webp"><img src=".github/assets/mobile-map.webp" width="30%" alt="Объекты на карте Москвы"></a>
-  &nbsp;&nbsp;
   <a href=".github/assets/mobile-site-selection.webp"><img src=".github/assets/mobile-site-selection.webp" width="30%" alt="Кандидаты на карте пригодности в тёмной теме"></a>
-  &nbsp;&nbsp;
   <a href=".github/assets/mobile-network.webp"><img src=".github/assets/mobile-network.webp" width="30%" alt="Сравнение маршрутов со свёрнутой панелью"></a>
 </p>
 
