@@ -222,7 +222,7 @@ function Operations() {
               </span>
             </div>
             {shown.length === 0 ? (
-              <EmptyState illustration="works" title="Работ не найдено">
+              <EmptyState illustration="detour" title="Работ не найдено">
                 Измените фильтр или запрос.
               </EmptyState>
             ) : (

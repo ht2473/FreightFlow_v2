@@ -82,7 +82,7 @@ function SearchResults() {
             {r.parsed.chips.length > 0 && <Filters r={r} />}
             {r.facilities && <Facilities r={r} onFocus={setFocus} />}
             {r.hits.length === 0 && !r.facilities ? (
-              <EmptyState illustration="search" title="Ничего не найдено">
+              <EmptyState illustration="missing" title="Ничего не найдено">
                 Проверьте написание или упростите запрос.
               </EmptyState>
             ) : (

@@ -132,7 +132,7 @@ function Compare() {
       {ids.length < 2 ? (
         <Section>
           <EmptyState
-            illustration="depots"
+            illustration="comparison"
             icon={<GitCompare size={20} />}
             title="Выберите от двух до четырёх объектов"
           >

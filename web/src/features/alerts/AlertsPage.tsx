@@ -175,7 +175,7 @@ function Feed({ selected }: { selected?: string }) {
             </div>
           ) : items.length === 0 ? (
             <EmptyState
-              illustration={filtered ? "search" : "alerts"}
+              illustration={filtered ? "filtered" : "alerts"}
               title={filtered ? "Совпадений нет" : "Нет открытых алертов"}
               action={
                 filtered ? (

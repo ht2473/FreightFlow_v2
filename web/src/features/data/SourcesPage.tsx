@@ -145,7 +145,7 @@ function SourceList() {
             Загрузчики появляются в приложении вместе с поддержкой источника.
           </EmptyState>
         ) : filtered.length === 0 ? (
-          <EmptyState illustration="sources" title="Источники не найдены">
+          <EmptyState illustration="directory" title="Источники не найдены">
             Измените запрос или сбросьте фильтры.
           </EmptyState>
         ) : (

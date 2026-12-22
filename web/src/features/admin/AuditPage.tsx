@@ -354,7 +354,7 @@ function AuditLog() {
             Не удалось загрузить журнал. Повторите запрос.
           </p>
         ) : !items.length ? (
-          <EmptyState illustration="search" icon={<ScrollText size={20} />} title="Записей нет">
+          <EmptyState illustration="audit" icon={<ScrollText size={20} />} title="Записей нет">
             Измените условия поиска.
           </EmptyState>
         ) : (
