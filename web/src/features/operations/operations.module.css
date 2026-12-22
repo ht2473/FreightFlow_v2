@@ -181,10 +181,11 @@
 }
 
 .planTools {
-  display: grid;
-  grid-template-columns: auto repeat(3, max-content);
+  display: flex;
   align-items: stretch;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
   max-width: 100%;
 }
 .planTools > div {
@@ -197,7 +198,16 @@
   height: auto;
   min-height: 34px;
 }
-@media (max-width: 1480px) {
+[data-illustration="works"]:has(.planTools) p {
+  text-wrap: balance;
+}
+@media (min-width: 1440px) {
+  /* Период и три действия занимают одну строку. Переносится пояснение под заголовком. */
+  div[data-illustration="works"]:has(.planTools) {
+    grid-template-columns: minmax(0, auto) minmax(240px, 1fr) max-content;
+  }
+}
+@media (width < 1440px) {
   div:has(> .planTools) {
     grid-column: 1 / -1;
   }
@@ -212,16 +222,21 @@
   .planTools {
     width: 100%;
   }
-  .planTools {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .planTools > div {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
   }
   .planTools > :global(.btn) {
-    padding-inline: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 3px;
     font-size: 13px;
     gap: 4px;
     overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 368px) {
+  .planTools > :global(.btn) svg {
+    display: none;
   }
 }

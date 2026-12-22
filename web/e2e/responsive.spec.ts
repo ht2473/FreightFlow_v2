@@ -248,3 +248,36 @@ test("Секции и мобильные карточки разделены п�
     }
   }
 });
+
+test("Обстановка — панель действий помещается в шапку на границах адаптивной сетки", async ({ page }) => {
+  test.skip(!analyst.email);
+  await login(page, analyst, "/operations");
+  const header = page.locator('main [data-illustration="works"]');
+  await expect(header.getByRole("link", { name: "Отчёт" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Обновить" })).toBeEnabled();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  for (const width of [1600, 1541, 1540, 1481, 1480, 1440, 1439, 1281, 900, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const outside = await header.evaluate((root) => {
+      const h = root.getBoundingClientRect();
+      return Array.from(root.querySelectorAll("button,a"))
+        .filter((el) => {
+          const b = el.getBoundingClientRect();
+          return b.width > 0 && (b.left < h.left || b.right > h.right || b.top < h.top || b.bottom > h.bottom);
+        })
+        .map((el) => el.textContent);
+    });
+    const rows = await header
+      .locator("a, button.btn")
+      .evaluateAll(
+        (els) =>
+          new Set(
+            els
+              .filter((el) => el.getBoundingClientRect().width > 0 && !el.closest('[aria-haspopup="listbox"]'))
+              .map((el) => Math.round(el.getBoundingClientRect().y)),
+          ).size,
+      );
+    expect(rows, `Ряд действий при ширине ${width}`).toBe(1);
+    expect(outside, `Ширина ${width} пикселей`).toEqual([]);
+  }
+});
