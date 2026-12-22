@@ -7,6 +7,7 @@ import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, cellClass, EmptyState, Skeleton, tableClass } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
 import { Drawer } from "@/shared/ui/overlays";
+import { useCompact } from "@/shared/useCompact";
 import { formatCenter } from "../map/state";
 import { restrictionText } from "../network/labels";
 import { CurateFacility, fieldLabel, History, ReportIssue } from "./Curation";
@@ -111,22 +112,37 @@ export function CardTabs({ c }: { c: Card }) {
   return <Sections c={c} tab={tab} onChange={setTab} />;
 }
 function Sections({ c, tab, onChange }: { c: Card; tab: string; onChange: (tab: string) => void }) {
+  const compact = useCompact();
+  const items = [
+    { id: "overview", title: "Обзор", content: <Overview c={c} /> },
+    { id: "access", title: "Доступность", content: <Access c={c} /> },
+    { id: "restrictions", title: `Ограничения (${c.restrictions.length})`, content: <Restrictions c={c} /> },
+    { id: "works", title: `Работы (${c.works.length})`, content: <Works c={c} /> },
+    { id: "nearby", title: "Рядом", content: <Nearby c={c} /> },
+    { id: "sources", title: "Источники", content: <Sources c={c} /> },
+    { id: "history", title: "История", content: <History c={c} /> },
+  ];
   return (
     <div className={s.sections}>
-      <Tabs
-        selected={tab}
-        onChange={onChange}
-        label="Разделы карточки"
-        items={[
-          { id: "overview", title: "Обзор", content: <Overview c={c} /> },
-          { id: "access", title: "Доступность", content: <Access c={c} /> },
-          { id: "restrictions", title: `Ограничения (${c.restrictions.length})`, content: <Restrictions c={c} /> },
-          { id: "works", title: `Работы (${c.works.length})`, content: <Works c={c} /> },
-          { id: "nearby", title: "Рядом", content: <Nearby c={c} /> },
-          { id: "sources", title: "Источники", content: <Sources c={c} /> },
-          { id: "history", title: "История", content: <History c={c} /> },
-        ]}
-      />
+      {compact ? (
+        <>
+          <select
+            className="input"
+            aria-label="Разделы карточки"
+            value={tab}
+            onChange={(e) => onChange(e.target.value)}
+          >
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.title}
+              </option>
+            ))}
+          </select>
+          <div style={{ marginTop: 12 }}>{(items.find((i) => i.id === tab) ?? items[0])?.content}</div>
+        </>
+      ) : (
+        <Tabs label="Разделы карточки" items={items} selected={tab} onChange={onChange} />
+      )}
     </div>
   );
 }
@@ -140,12 +156,19 @@ export function Actions({ f }: { f: Schemas["FacilityItem"] }) {
   const me = useMe();
   return (
     <div className={`${s.actions} ${s.cardActions}`}>
-      <Link to="/network" search={{ mode: "route", from, name }} className="btn btn-sm">
-        <Route size={14} aria-hidden /> Маршрут отсюда
-      </Link>
-      <Link to="/network" search={{ mode: "isochrone", from, name }} className="btn btn-sm">
-        <Timer size={14} aria-hidden /> Изохроны
-      </Link>
+      {can(me.data, "routing.use") && (
+        <>
+          <Link to="/network" search={{ mode: "route", to: from, name }} className="btn btn-sm">
+            <Route size={14} aria-hidden /> Маршрут сюда
+          </Link>
+          <Link to="/network" search={{ mode: "route", from, name }} className="btn btn-sm">
+            <Route size={14} aria-hidden /> Маршрут отсюда
+          </Link>
+          <Link to="/network" search={{ mode: "isochrone", from, name }} className="btn btn-sm">
+            <Timer size={14} aria-hidden /> Изохроны
+          </Link>
+        </>
+      )}
       <Button
         size="sm"
         isDisabled={!inCompare && compare.ids.length >= maxCompare}
@@ -153,7 +176,17 @@ export function Actions({ f }: { f: Schemas["FacilityItem"] }) {
       >
         <GitCompare size={14} aria-hidden /> {inCompare ? "Убрать из сравнения" : "Сравнить"}
       </Button>
-      <Link to="/map" search={{ c: from, z: 16, l: "facility_areas,facilities,restrictions" }} className="btn btn-sm">
+      <Link
+        to="/map"
+        search={{
+          c: from,
+          z: 16,
+          pin: from,
+          pt: name.slice(0, 200),
+          l: "facility_areas,facilities,restrictions,road_works",
+        }}
+        className="btn btn-sm"
+      >
         <MapIcon size={14} aria-hidden /> На карте
       </Link>
       {can(me.data, "reports.create") && (
@@ -176,6 +209,35 @@ function Overview({ c }: { c: Card }) {
           Уточнено редактором: {c.curated.map((x) => fieldLabel[x].toLowerCase()).join(", ")}
         </p>
       )}
+      <details className="explanation">
+        <summary>Подъезд · въезд не подтверждён</summary>
+        <p>
+          Точка реестра от {date(c.lastSeen)}. Расчёт доводит до ближайшей доступной дороги. Проезд от неё до ворот
+          требует проверки.
+        </p>
+        <p>
+          В радиусе 500 м · ограничений {c.restrictions.length}, перекрытий {c.works.filter((w) => w.closure).length}.
+        </p>
+        {c.restrictions
+          .slice()
+          .sort((x, y) => x.distanceM - y.distanceM)
+          .slice(0, 2)
+          .map((r) => (
+            <p key={[r.kind, r.value, r.street, r.condition].join("/")}>
+              {restrictionText({ kind: r.kind, value: r.value, street: "", origins: [], segments: 1, lengthM: 0 })} ·{" "}
+              {[r.street, r.condition, distance(r.distanceM)].filter(Boolean).join(" · ")}
+            </p>
+          ))}
+        {c.works
+          .filter((w) => w.closure)
+          .slice(0, 2)
+          .map((w) => (
+            <p key={w.id}>
+              {w.title} · {w.state === "active" ? "идёт" : "запланировано"} · {distance(w.distanceM)}
+            </p>
+          ))}
+        {can(me.data, "routing.use") && <p>Для проверки ограничений укажите параметры машины в «Маршрут сюда».</p>}
+      </details>
       <dl className={s.facts}>
         <dt>Адрес</dt>
         <dd>{f.address ?? "—"}</dd>

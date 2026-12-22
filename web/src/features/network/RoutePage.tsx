@@ -20,7 +20,7 @@ import { Badge, Button, Checkbox, IconButton, Select, Switch, TextField } from "
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
-import { layerStates } from "../map/state";
+import { layerStates, parseCenter } from "../map/state";
 import { routeGeoJSON, routeGPX, saveFile } from "./exportRoute";
 import { passabilityFilter } from "./filters";
 import {
@@ -94,6 +94,8 @@ function RouteWorkspace() {
   // Начальная точка и режим — из адреса (переход из карточки объекта).
   const start = useSearch({ from: "/network" });
   const startAt = startPoint(start);
+  const target = parseCenter(start.to);
+  const [destination, setDestination] = usePageState("destination", target);
   const [mode, setMode] = usePageState<Mode>("mode", start.mode ?? "route");
   const [minutes, setMinutes] = usePageState<Set<number>>("minutes", new Set([15, 30, 60]));
   const [isoResult, setIsoResult] = useState<IsoResult | null>(null);
@@ -107,9 +109,9 @@ function RouteWorkspace() {
   // Названия точек, найденных поиском: «долгота,широта» → адрес или объект.
   const [pointNames, setPointNames] = usePageState<Record<string, string>>(
     "pointNames",
-    startAt && start.name ? { [`${startAt[0]},${startAt[1]}`]: start.name } : {},
+    (target || startAt) && start.name ? { [String(target ?? startAt)]: start.name } : {},
   );
-  const [focus, setFocus] = usePageState<[number, number] | null>("focus", startAt);
+  const [focus, setFocus] = usePageState<[number, number] | null>("focus", target ?? startAt);
   const [profileCode, setProfileCode] = usePageState<string | null>("profileCode", null);
   const [fields, setFields] = usePageState<Record<keyof Vehicle, string>>("fields", {
     grossT: "",
@@ -138,7 +140,15 @@ function RouteWorkspace() {
   });
 
   function addPoint(p: [number, number]) {
-    setPoints((ps) => (mode === "isochrone" ? [p] : ps.length >= maxPoints ? ps : [...ps, p]));
+    setPoints((ps) => {
+      if (mode === "isochrone") return [p];
+      if (ps.length >= maxPoints) return ps;
+      if (destination) {
+        if (!ps.length) return [p, destination];
+        if (String(ps.at(-1)) === String(destination)) return [...ps.slice(0, -1), p, destination];
+      }
+      return [...ps, p];
+    });
     reset();
   }
 
@@ -246,6 +256,7 @@ function RouteWorkspace() {
           selected={mode}
           onChange={(id) => {
             setMode(id as Mode);
+            setDestination(null);
             setPoints((ps) => (id === "isochrone" ? ps.slice(0, 1) : ps));
             reset();
           }}
@@ -264,10 +275,22 @@ function RouteWorkspace() {
         )}
         <section className={s.block}>
           <h2>Точки</h2>
+          {destination && (
+            <div className={s.muted}>
+              Назначение · {pointNames[String(destination)] ?? String(destination)}. Въезд не подтверждён.
+              {!points.length && (
+                <Button size="sm" onPress={() => setDestination(null)}>
+                  Убрать назначение
+                </Button>
+              )}
+            </div>
+          )}
           {points.length === 0 ? (
             <p className={s.muted}>
               {mode === "route"
-                ? "Нажмите на карту. Первая точка — отправление, следующие — промежуточные и назначение."
+                ? destination
+                  ? "Укажите отправление на карте или через поиск."
+                  : "Нажмите на карту. Первая точка — отправление, следующие — промежуточные и назначение."
                 : "Укажите точку отправления на карте."}
             </p>
           ) : (
@@ -279,6 +302,7 @@ function RouteWorkspace() {
                   <IconButton
                     label={`Убрать точку ${pointLabel(i, points.length)}`}
                     onPress={() => {
+                      if (i === points.length - 1) setDestination(null);
                       setPoints((ps) => ps.filter((_, j) => j !== i));
                       reset();
                     }}
@@ -290,7 +314,15 @@ function RouteWorkspace() {
             </ol>
           )}
           <PlaceSearch
-            label={mode === "route" ? "Добавить точку по адресу или объекту" : "Точка по адресу или объекту"}
+            label={
+              mode === "route" && destination
+                ? points.length
+                  ? "Промежуточный пункт"
+                  : "Отправление"
+                : mode === "route"
+                  ? "Добавить точку по адресу или объекту"
+                  : "Точка по адресу или объекту"
+            }
             onSelect={(p) => {
               const pt: [number, number] = [p.point.lon, p.point.lat];
               setPointNames((n) => ({ ...n, [`${pt[0]},${pt[1]}`]: p.title }));
@@ -304,6 +336,8 @@ function RouteWorkspace() {
               variant="ghost"
               onPress={() => {
                 setPoints([]);
+                setDestination(null);
+                setPointNames({});
                 reset();
               }}
             >

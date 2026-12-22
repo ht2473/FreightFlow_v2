@@ -7,6 +7,7 @@ import { parseCenter } from "../map/state";
  */
 export const networkSearchSchema = z.object({
   mode: z.enum(["route", "isochrone"]).optional().catch(undefined),
+  to: z.string().max(64).optional().catch(undefined),
   from: z.string().optional().catch(undefined),
   name: z.string().max(300).optional().catch(undefined),
 });
