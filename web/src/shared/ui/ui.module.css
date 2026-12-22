@@ -705,17 +705,15 @@
 @media (min-width: 1280px) and (min-height: 640px) {
   .headerArt {
     display: block;
-    flex: 0 1 235px;
+    flex: 0 1 174px;
     min-width: 0;
     overflow: hidden;
     margin-right: auto;
     align-self: center;
-    background:
-      linear-gradient(90deg, var(--canvas), transparent 35% 65%, var(--canvas)),
-      url("../../styles/lanes.svg") center / cover;
+    background: radial-gradient(ellipse at center, var(--acc-soft), transparent 72%);
   }
   .headerArt .scene {
-    height: 52px;
+    height: 56px;
     width: 100%;
     margin: 0;
   }

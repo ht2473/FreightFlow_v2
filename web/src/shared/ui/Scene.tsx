@@ -122,21 +122,38 @@ function City({ kind }: { kind: SceneKind }) {
               <path d="M0 -64V4" stroke={violet} strokeWidth="6" />
             </g>
           ))}
-          <Grove x={44} y={98} />
-          <Grove x={59} y={105} />
+          <path d="M32 113l37 -18 50 25 -37 18Z" fill={paper} />
+          <Grove x={60} y={115} />
+          <Grove x={82} y={125} />
         </>
       );
     case "gate":
       return (
-        <>
-          <path d="M45 70l159 78 55 -27L100 43Z" fill={sky} />
-          <path d="M76 59L230 134" stroke="white" strokeWidth="3" strokeDasharray="8 7" />
-          <Block x={94} y={123} w={24} h={44} tone={violet} />
-          <path d="M122 112V81l78 -39v30" fill="none" stroke={violet} strokeWidth="6" />
-          <path d="M124 81l75 -38" stroke={gold} strokeWidth="8" strokeDasharray="7 7" />
-          <circle cx="204" cy="36" r="22" fill={light} stroke={violet} strokeWidth="5" />
-          <path d="M192 36h24" stroke={gold} strokeWidth="7" />
-        </>
+        <g>
+          <path d="M12 73L135 12 288 88 165 150Z" fill={paper} />
+          <path d="M35 62L107 26 260 102 188 138Z" fill={sky} />
+          <path d="M45 57L198 133M97 31L250 107" stroke="white" strokeWidth="2" />
+          <path d="M72 44L213 114" stroke="white" strokeWidth="3" strokeDasharray="9 10" />
+          <path d="M190 70l12 -6v-24l-12 6z" fill={violet} />
+          <path d="M184 67l6 3V46l-6 -3z" fill={sky} />
+          <path d="M111 78L194 36V46L111 88Z" fill={light} stroke={edge} strokeWidth="1.5" />
+          <path d="M120 74l9 -5v10l-9 5ZM142 63l9 -5v10l-9 5ZM164 52l9 -5v10l-9 5ZM186 41l8 -4v9l-8 4Z" fill={gold} />
+          <path d="M100 104l12 6 13 -7V77l-13 -6 -12 6Z" fill={violet} />
+          <path d="M112 110l-12 -6V77l12 6Z" fill={sky} />
+          <circle cx="118" cy="86" r="3" fill="white" />
+          <g stroke={edge} strokeWidth="1.3">
+            <path d="M37 67l31 15v39l-31 -15Z" fill={light} />
+            <path d="M68 82l28 -14v39l-28 14Z" fill={sky} />
+            <path d="M33 59l35 17 33 -16v9L68 85 33 68Z" fill={violet} />
+            <path d="M33 59l33 -16 35 17 -33 16Z" fill={paper} />
+          </g>
+          <path d="M42 78l20 10v12L42 90ZM73 88l17 -9v12l-17 9Z" fill="#4849ac" />
+          <path d="M240 89V53" stroke={violet} strokeWidth="5" />
+          <circle cx="240" cy="38" r="21" fill={light} stroke={violet} strokeWidth="5" />
+          <path d="M230 38h20" stroke={gold} strokeWidth="7" />
+          <Grove x={145} y={128} />
+          <Grove x={161} y={136} />
+        </g>
       );
     case "works":
       return (
@@ -171,12 +188,31 @@ function City({ kind }: { kind: SceneKind }) {
       );
     case "junction":
       return (
-        <>
-          <path d="M34 75L173 142M93 134L245 61M102 39l155 75" stroke={sky} strokeWidth="18" />
-          <path d="M36 76L132 122 210 84 139 49" fill="none" stroke={violet} strokeWidth="5" strokeDasharray="5 8" />
-          <Block x={97} y={87} h={31} w={18} tone={mint} />
-          <MapPin x={164} y={16} width={62} height={62} fill={violet} stroke="white" strokeWidth={1.3} />
-        </>
+        <g>
+          <path d="M10 87L143 20 285 91 152 158Z" fill={edge} />
+          <path d="M10 82L143 15 285 86 152 153Z" fill={paper} />
+          <path d="M52 61L194 132M111 132L244 65" fill="none" stroke={sky} strokeWidth="17" strokeLinecap="butt" />
+          <path
+            d="M63 67L144 107Q152 111 160 107L231 71"
+            fill="none"
+            stroke={violet}
+            strokeWidth="5"
+            strokeDasharray="5 8"
+          />
+          <path
+            d="M152 111L116 129M152 111L183 126"
+            fill="none"
+            stroke="white"
+            strokeWidth="2.5"
+            strokeDasharray="6 6"
+          />
+          <circle cx="64" cy="67" r="7" stroke={violet} strokeWidth="4" fill="white" />
+          <Block x={125} y={74} h={34} w={21} tone={mint} />
+          <Grove x={158} y={81} />
+          <Grove x={173} y={73} />
+          <ellipse cx="227" cy="73" rx="14" ry="6" fill={violet} opacity=".45" />
+          <MapPin x={194} y={7} width={66} height={66} fill={violet} stroke="white" strokeWidth={1.5} />
+        </g>
       );
     case "districts":
       return (
@@ -257,8 +293,8 @@ function Vignette({ kind }: { kind: keyof typeof subjects }) {
       return (
         <>
           <path d="M49 101l106 -50 111 50 -116 51Z" fill={paper} />
-          <Block x={95} y={111} w={24} h={36} />
-          <Block x={167} y={133} w={17} h={22} tone={mint} />
+          <Block x={88} y={111} w={21} h={36} />
+          <Block x={153} y={140} w={15} h={14} tone={mint} />
           {glyph(105, 0, 131)}
         </>
       );
@@ -312,15 +348,15 @@ function Vignette({ kind }: { kind: keyof typeof subjects }) {
       return (
         <>
           <path
-            d="M131 19Q187 5 228 76M59 66Q85 146 151 127"
+            d="M152 14Q210 7 231 75M59 66Q77 142 134 132"
             stroke={sky}
             strokeDasharray="5 8"
             strokeWidth="3.5"
             fill="none"
           />
           {glyph(83, 8, 133)}
-          <Block x={108} y={43} w={10} h={11} tone={mint} />
-          <Block x={191} y={125} w={10} h={11} tone={gold} />
+          <Block x={119} y={54} w={11} h={13} tone={mint} />
+          <Block x={181} y={116} w={11} h={13} tone={gold} />
         </>
       );
     case "filtered":

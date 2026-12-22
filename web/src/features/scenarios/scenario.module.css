@@ -426,7 +426,7 @@
 
 .outcomes {
   display: grid;
-  grid-template-columns: minmax(112px, 1fr) repeat(4, minmax(0, 1fr));
+  grid-template-columns: 152px repeat(auto-fit, minmax(145px, 1fr));
   align-items: baseline;
   padding-top: 6px;
   border-top: 1px solid var(--line);
@@ -436,10 +436,13 @@
   color: var(--tx2);
   font-variant-numeric: tabular-nums;
 }
+.outcomes:where(:has(> :nth-child(6))) {
+  grid-template-columns: 152px repeat(5, minmax(0, 1fr));
+}
 .outcomes span {
   display: flex;
   gap: 5px;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
 }
 .outcomes :is(b, strong) {

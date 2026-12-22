@@ -84,6 +84,7 @@ function ScenarioList() {
                       (result?.targets.length ? (
                         result.targets.map((t) => {
                           const added = result.newFacility?.find((f) => f.kind === t.kind);
+                          const changed = t.affected + t.lost + t.gained + t.improved > 0;
                           return (
                             <span key={t.kind} className={s.outcomes}>
                               <strong>{targetTitle[t.kind]}</strong>
@@ -92,7 +93,8 @@ function ScenarioList() {
                                   Новый объект <b>{minutesText(added.scenarioMin, added.scenarioStatus)}</b>
                                 </span>
                               )}
-                              {(!added || t.affected + t.lost + t.gained + t.improved > 0) && (
+                              {!added && !changed && <span>Без изменений</span>}
+                              {changed && (
                                 <>
                                   <span>
                                     Дольше в пути <b>{t.affected}</b>
