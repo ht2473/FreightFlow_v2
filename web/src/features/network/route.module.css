@@ -217,20 +217,6 @@
   inset: 0;
 }
 
-.zoom {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  padding: 2px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  box-shadow: var(--sh2);
-}
-
 .legend {
   position: absolute;
   left: 14px;
@@ -325,21 +311,6 @@
   }
 }
 
-.zoom {
-  padding: 0;
-  right: 12px;
-  top: 12px;
-  align-items: center;
-}
-.zoom > button + button {
-  box-shadow: 0 -1px var(--line);
-}
-@media (max-width: 900px) {
-  .zoom {
-    right: 10px;
-    top: 10px;
-  }
-}
 .trips {
   padding: 8px 10px;
   border: 1px solid var(--line);

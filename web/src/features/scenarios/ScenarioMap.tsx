@@ -1,4 +1,3 @@
-import { Minus, Plus } from "lucide-react";
 import type {
   GeoJSONSourceSpecification,
   LayerSpecification,
@@ -11,7 +10,8 @@ import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, readPalette } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
-import { IconButton } from "@/shared/ui";
+import { MapZoom } from "@/shared/ui/MapZoom";
+
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { layerStates } from "../map/state";
 import s from "./scenario.module.css";
@@ -51,19 +51,6 @@ export function useScenarioStyle(context: Set<string>, overlay: Overlay | null):
     const data = buildDataLayers(layers, layerStates(layers, context, {}), palette);
     return fullStyle(base, layers, data, overlay ?? undefined);
   }, [basemap.data, catalog.data, theme, palette, context, overlay]);
-}
-
-function Zoom({ map }: { map: MapLibreMap | null }) {
-  return (
-    <div className={s.zoom}>
-      <IconButton label="Приблизить" onPress={() => map?.zoomIn()}>
-        <Plus size={17} />
-      </IconButton>
-      <IconButton label="Отдалить" onPress={() => map?.zoomOut()}>
-        <Minus size={17} />
-      </IconButton>
-    </div>
-  );
 }
 
 function boundsKey(b: Bounds | null) {
@@ -174,7 +161,7 @@ export function MainMap({
           {hint}
         </div>
       )}
-      <Zoom map={map} />
+      <MapZoom map={map} />
       {legend && <div className={s.legend}>{legend}</div>}
       {children}
     </section>

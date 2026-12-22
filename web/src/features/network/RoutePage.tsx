@@ -1,6 +1,6 @@
 import { Link, useSearch } from "@tanstack/react-router";
 import type { Geometry } from "geojson";
-import { Download, Minus, Network, Plus, Route, Trash2, X } from "lucide-react";
+import { Download, Network, Route, Trash2, X } from "lucide-react";
 import type {
   ExpressionSpecification,
   GeoJSONSourceSpecification,
@@ -18,6 +18,7 @@ import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
 import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, Checkbox, IconButton, Select, Switch, TextField } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
+import { MapZoom } from "@/shared/ui/MapZoom";
 import { Tabs } from "@/shared/ui/navigation";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { layerStates, parseCenter } from "../map/state";
@@ -850,14 +851,7 @@ function RouteMap({
   return (
     <section className={s.mapArea} aria-label="Карта маршрута">
       <div ref={hostRef} className={s.mapHost} />
-      <div className={s.zoom}>
-        <IconButton label="Приблизить" onPress={() => map?.zoomIn()}>
-          <Plus size={17} />
-        </IconButton>
-        <IconButton label="Отдалить" onPress={() => map?.zoomOut()}>
-          <Minus size={17} />
-        </IconButton>
-      </div>
+      <MapZoom map={map} />
       {isochrones ? (
         <div className={s.legend} aria-hidden>
           <span className={s.isoSwatch} style={{ opacity: 0.4 }} /> ближе{" "}

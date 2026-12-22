@@ -17,8 +17,6 @@ export const m = {
   basemap: "Подложка",
   opacity: (title: string) => `Непрозрачность: ${title}`,
   fromZoom: (z: number) => `с масштаба ${z}`,
-  zoomIn: "Приблизить",
-  zoomOut: "Отдалить",
   legend: "Легенда",
   mapLabel: "Карта Москвы",
   noBasemap: "Подложка карты не загружена",

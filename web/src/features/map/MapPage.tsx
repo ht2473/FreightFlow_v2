@@ -1,18 +1,6 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection, Point } from "geojson";
-import {
-  Crosshair,
-  Hourglass,
-  ImageDown,
-  Link2,
-  LocateFixed,
-  MapPinOff,
-  Minus,
-  MoreHorizontal,
-  Plus,
-  Scan,
-  X,
-} from "lucide-react";
+import { Crosshair, Hourglass, ImageDown, Link2, LocateFixed, MapPinOff, MoreHorizontal, Scan, X } from "lucide-react";
 import type { ExpressionSpecification, GeoJSONSource, MapGeoJSONFeature, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -41,6 +29,7 @@ import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
 import { useCloseCard, usePageState } from "@/shared/pageTrail";
 import { Button, IconButton, Modal, menuItemClass, popoverClass } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
+import { MapZoom } from "@/shared/ui/MapZoom";
 import { Tabs } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
@@ -743,14 +732,7 @@ function MapWorkspace() {
         )}
         {visible.has("road_works") && <WorkDate day={dayLabel(workDay)} offset={workOffset} onChange={setWorkOffset} />}
         <div className={s.rail} data-drawing={!!drawMode}>
-          <div className={`${s.float} ${s.zoom}`}>
-            <IconButton label={m.zoomIn} onPress={() => map?.zoomIn()}>
-              <Plus size={17} />
-            </IconButton>
-            <IconButton label={m.zoomOut} onPress={() => map?.zoomOut()}>
-              <Minus size={17} />
-            </IconButton>
-          </div>
+          <MapZoom map={map} className={s.zoom} />
           {(!compactTools || drawMode) && (
             <AreaTool
               map={map}

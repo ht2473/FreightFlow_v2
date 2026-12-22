@@ -1,0 +1,41 @@
+.controls {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  box-shadow: var(--sh2);
+}
+.controls > button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 0;
+}
+.controls > button + button {
+  box-shadow: 0 -1px var(--line);
+}
+.controls > button[data-pressed] {
+  background: var(--acc-soft);
+  color: var(--acc-tx);
+}
+.controls > button:is(:focus-visible, [data-focus-visible]) {
+  outline: 2px solid var(--acc);
+  outline-offset: -3px;
+}
+@media (max-width: 900px) {
+  .controls {
+    right: 10px;
+    top: 10px;
+  }
+  .controls > button {
+    width: 44px;
+    height: 44px;
+  }
+}
