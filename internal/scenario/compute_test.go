@@ -155,6 +155,9 @@ func TestScenarioRun(t *testing.T) {
 		t.Fatal("fragment has no facilities")
 	}
 
+	if _, err := pool.Exec(ctx, `INSERT INTO core.setting(key,value) VALUES('workspace','{"ScenarioLimit":1,"RepeatPriority":3}')`); err != nil {
+		t.Fatal(err)
+	}
 	sc, err := svc.Create(ctx, user, "Перекрытие участка", "", Params{
 		Profile:             "truck_12",
 		Closures:            []Closure{{Kind: ClosureSegments, Segments: []uuid.UUID{segment}}},
@@ -167,6 +170,10 @@ func TestScenarioRun(t *testing.T) {
 	}
 	if sc.Status != StatusQueued {
 		t.Fatalf("status = %s", sc.Status)
+	}
+	var inv *ErrInvalid
+	if _, limitErr := svc.Create(ctx, user, "Второй расчёт", "", sc.Params); !errors.As(limitErr, &inv) {
+		t.Fatalf("limit: %v", limitErr)
 	}
 	if err := svc.run(ctx, sc.ID); err != nil {
 		t.Fatal(err)
@@ -277,6 +284,10 @@ func TestScenarioRun(t *testing.T) {
 	before := fr.calls.Load()
 	if _, err := svc.Rerun(ctx, user, sc.ID); err != nil {
 		t.Fatal(err)
+	}
+	var priority int
+	if err := pool.QueryRow(ctx, `SELECT j.priority FROM queue.river_job j JOIN scenario.scenario s ON s.job_id=j.id WHERE s.id=$1`, sc.ID).Scan(&priority); err != nil || priority != 3 {
+		t.Fatalf("priority %d: %v", priority, err)
 	}
 	if err := svc.run(ctx, sc.ID); err != nil {
 		t.Fatal(err)

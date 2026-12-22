@@ -15,7 +15,14 @@ import (
 
 // routeHolder переносит шаблон маршрута из ServeMux наружу: маршрутизатор получает копию
 // запроса (WithContext в промежуточных обработчиках), поэтому Request.Pattern снаружи не виден.
-type routeHolder struct{ pattern string }
+type routeHolder struct{ pattern, module string }
+
+func RequestModule(ctx context.Context) string {
+	if h, ok := ctx.Value(routeKey).(*routeHolder); ok {
+		return h.module
+	}
+	return ""
+}
 
 const routeKey ctxKey = 100
 
@@ -60,7 +67,7 @@ func Observe(mp metric.MeterProvider, tp trace.TracerProvider, histories ...*His
 
 	return func(next http.Handler) http.Handler {
 		measured := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			holder := &routeHolder{}
+			holder := &routeHolder{module: Module(r.URL.Path)}
 			ctx := context.WithValue(r.Context(), routeKey, holder)
 			rec := &statusRecorder{ResponseWriter: w}
 			start := time.Now()
@@ -77,9 +84,9 @@ func Observe(mp metric.MeterProvider, tp trace.TracerProvider, histories ...*His
 			if status == 0 {
 				status = http.StatusOK
 			}
-			if r.URL.Path != "/api/v1/events" && r.URL.Path != "/admin/system/status" && r.URL.Path != "/readyz" && r.URL.Path != "/healthz" {
+			if r.URL.Path != "/api/v1/events" && r.URL.Path != "/admin/system/status" && r.URL.Path != "/api/system/notice" && r.URL.Path != "/readyz" && r.URL.Path != "/healthz" {
 				for _, history := range histories {
-					history.record(time.Now(), status, time.Since(start))
+					history.record(time.Now(), status, time.Since(start), holder.module)
 				}
 			}
 			duration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(

@@ -22,24 +22,30 @@ import (
 )
 
 type systemPanel struct {
-	pool      *pgxpool.Pool
-	ids       *identity.Service
-	sessions  *session.Manager
-	jobs      *jobs.Client
-	routing   *routing.Client
-	dev       bool
-	start     time.Time
-	traffic   httpx.History
-	mu        sync.Mutex
-	last      probe
-	incidents []incident
+	controls
+	pool         *pgxpool.Pool
+	ids          *identity.Service
+	sessions     *session.Manager
+	jobs         *jobs.Client
+	routing      *routing.Client
+	dev          bool
+	start        time.Time
+	traffic      httpx.History
+	mu           sync.Mutex
+	last         probe
+	incidents    []incident
+	journal      *journal
+	days         []daySummary
+	journalError bool
 }
 
 type probe struct {
 	At                        time.Time
 	Graph                     int64
 	Database, Routing, Worker bool
-	Delayed                   int
+	Delayed, Waiting          int
+	FreeMB                    uint64
+	LongestSec                int64
 }
 
 type incident struct {
@@ -55,21 +61,34 @@ type failedJob struct {
 }
 
 type systemInfo struct {
-	Version        string
-	Start          time.Time
-	Probe          probe
-	Incidents      []incident
-	Used, Capacity int32
-	Heap           uint64
-	Traffic        httpx.Traffic
-	Failed         []failedJob
+	Version                     string
+	Start                       time.Time
+	Probe                       probe
+	Incidents                   []incident
+	Used, Capacity              int32
+	Heap                        uint64
+	Traffic                     httpx.Traffic
+	Failed                      []failedJob
+	Days                        []daySummary
+	HistoryAvailable            bool
+	Options                     *workspaceOptions
+	MailConfigured, MailEnabled bool
 }
 
 func (s *systemPanel) monitor(ctx context.Context) error {
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
+	if s.journal != nil {
+		defer s.journal.root.Close()
+	}
 	for {
 		s.check(ctx)
+		s.traffic.Mark(time.Now())
+		s.notify(ctx)
+		err := s.persist(time.Now())
+		s.mu.Lock()
+		s.journalError = err != nil
+		s.mu.Unlock()
 		select {
 		case <-ctx.Done():
 			return nil
@@ -83,7 +102,9 @@ func (s *systemPanel) check(parent context.Context) {
 	defer cancel()
 	var p probe
 	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM queue.river_leader WHERE expires_at>now()),
- (SELECT count(*) FROM report.schedule WHERE enabled AND next_run_at<now()-interval '5 minutes')`).Scan(&p.Worker, &p.Delayed)
+ (SELECT count(*) FROM report.schedule WHERE enabled AND next_run_at<now()-interval '5 minutes'),
+ (SELECT count(*) FROM queue.river_job WHERE state IN ('available','retryable')),
+ (SELECT coalesce(extract(epoch from now()-min(started_at))::bigint,0) FROM scenario.scenario WHERE status='running')`).Scan(&p.Worker, &p.Delayed, &p.Waiting, &p.LongestSec)
 	p.Database = err == nil
 	rc, stop := context.WithTimeout(parent, 3*time.Second)
 	defer stop()
@@ -91,6 +112,9 @@ func (s *systemPanel) check(parent context.Context) {
 	p.Routing = err == nil
 	p.Graph = st.Tileset
 	p.At = time.Now()
+	if s.journal != nil {
+		p.FreeMB = freeSpaceMB(s.journal.root.Name())
+	}
 	s.store(p)
 }
 
@@ -115,11 +139,15 @@ func (s *systemPanel) store(p probe) {
 				open = true
 				if c.ok {
 					item.Recovered = &p.At
+					if item.MutedUntil == nil || p.At.After(*item.MutedUntil) {
+						s.enqueueNotice(*item)
+					}
 				}
 			}
 		}
 		if !c.ok && !open {
 			s.incidents = append([]incident{{Component: c.name, Since: p.At}}, s.incidents...)
+			s.enqueueNotice(s.incidents[0])
 		}
 	}
 	for len(s.incidents) > 100 {
@@ -150,6 +178,10 @@ func (s *systemPanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, err := s.ids.Principal(ctx, uid)
+	if err == nil && r.URL.Path == "/api/system/notice" && actor.TokenID == nil && !actor.ReadOnly && (s.dev || !actor.NeedsTOTPSetup()) {
+		s.notice(w, r, actor)
+		return
+	}
 	command := r.Method == http.MethodPost
 	if err != nil || !panelAccess(actor, s.dev, command) {
 		w.WriteHeader(http.StatusForbidden)
@@ -160,12 +192,16 @@ func (s *systemPanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		var input struct{ Action, ID, Reason string }
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&input) != nil || strings.TrimSpace(input.Reason) == "" || len(input.Reason) > 500 {
+		var input panelCommand
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input) != nil || strings.TrimSpace(input.Reason) == "" || len(input.Reason) > 500 {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if !s.command(ctx, actor, input.Action, input.ID, strings.TrimSpace(input.Reason)) {
+		input.Reason = strings.TrimSpace(input.Reason)
+		if !s.confirm(w, r, actor, input) {
+			return
+		}
+		if !s.execute(ctx, actor, input) {
 			w.WriteHeader(http.StatusConflict)
 			return
 		}
@@ -184,6 +220,8 @@ func (s *systemPanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	info := systemInfo{Version: Version, Start: s.start, Used: stat.AcquiredConns(), Capacity: stat.MaxConns(), Heap: mem[0].Value.Uint64(), Traffic: s.traffic.Window(time.Now(), n)}
 	s.mu.Lock()
 	info.Probe = s.last
+	info.Days = append([]daySummary(nil), s.days...)
+	info.HistoryAvailable = s.journal != nil && !s.journalError
 	info.Incidents = append([]incident(nil), s.incidents...)
 	s.mu.Unlock()
 	rows, err := s.pool.Query(ctx, `SELECT id,kind,finalized_at FROM queue.river_job WHERE state='discarded' AND finalized_at>=now()-interval '24 hours' ORDER BY finalized_at DESC LIMIT 25`)
@@ -195,6 +233,9 @@ func (s *systemPanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
+	}
+	if actor.Has(identity.PermSettingsManage) {
+		s.readOptions(ctx, actor, &info)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(info)

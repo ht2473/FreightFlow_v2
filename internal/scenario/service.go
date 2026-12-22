@@ -145,13 +145,35 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name, descriptio
 		if out, err = scanScenario(row); err != nil {
 			return err
 		}
-		return s.enqueue(ctx, tx, out.ID)
+		return s.enqueue(ctx, tx, out.ID, userID, false)
 	})
 	return out, err
 }
 
-func (s *Service) enqueue(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	job, err := s.jobs.InsertTx(ctx, tx, RunArgs{ID: id}, &river.InsertOpts{Queue: jobs.QueueScenario, MaxAttempts: 1})
+func (s *Service) enqueue(ctx context.Context, tx pgx.Tx, id, userID uuid.UUID, repeat bool) error {
+	var limit, priority int
+	err := tx.QueryRow(ctx, `SELECT coalesce((value->>'ScenarioLimit')::int,0),coalesce((value->>'RepeatPriority')::int,0) FROM core.setting WHERE key='workspace'`).Scan(&limit, &priority)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if limit > 0 {
+		// Сериализация по автору исключает превышение лимита при одновременных запусках.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "scenario:"+userID.String()); err != nil {
+			return err
+		}
+		var active int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM scenario.scenario WHERE user_id=$1 AND id<>$2 AND status IN ('queued','running')`, userID, id).Scan(&active); err != nil {
+			return err
+		}
+		if active >= limit {
+			return invalid("Достигнут лимит расчётов в очереди и работе (%d). Дождитесь завершения или отмените расчёт.", limit)
+		}
+	}
+	if !repeat {
+		priority = 0
+	}
+
+	job, err := s.jobs.InsertTx(ctx, tx, RunArgs{ID: id}, &river.InsertOpts{Queue: jobs.QueueScenario, MaxAttempts: 1, Priority: priority})
 	if err != nil {
 		return err
 	}
@@ -201,7 +223,7 @@ func (s *Service) Rerun(ctx context.Context, userID, id uuid.UUID) (*Scenario, e
 		if err != nil {
 			return err
 		}
-		return s.enqueue(ctx, tx, id)
+		return s.enqueue(ctx, tx, id, userID, true)
 	})
 	return out, err
 }

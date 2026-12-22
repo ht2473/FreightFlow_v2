@@ -81,6 +81,9 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 
 	mux := http.NewServeMux()
 	panel := &systemPanel{pool: pool, ids: ids, sessions: sessions, jobs: mods.inserter, routing: routingClient, dev: cfg.IsDev(), start: time.Now()}
+	panel.journal = panel.history(cfg.DataDir)
+	panel.initControls(mailer, cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"))
+	mux.Handle("GET /api/system/notice", panel)
 	mux.Handle("GET /admin/system/status", panel)
 	mux.Handle("POST /admin/system/status", panel)
 	mux.Handle("GET /healthz", healthz())
@@ -117,7 +120,7 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 			actx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
 			defer cancel()
 			// Только шаблон пути, без адресов, параметров и заголовков запроса.
-			_ = ids.Audit(actx, nil, identity.AuditEntry{Action: "http.failed", EntityType: "request", EntityID: httpx.RequestID(ctx), Details: map[string]any{"route": httpx.Route(ctx), "code": status, "durationMs": elapsed.Milliseconds()}}, identity.RequestMeta{})
+			_ = ids.Audit(actx, nil, identity.AuditEntry{Action: "http.failed", EntityType: "request", EntityID: httpx.RequestID(ctx), Details: map[string]any{"route": httpx.Route(ctx), "version": Version, "module": httpx.RequestModule(ctx), "code": status, "durationMs": elapsed.Milliseconds()}}, identity.RequestMeta{})
 		}),
 		httpx.SecurityHeaders(!cfg.IsDev()),
 		crossOrigin,
