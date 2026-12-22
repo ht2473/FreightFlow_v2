@@ -41,6 +41,7 @@ func (o workspaceOptions) valid() bool {
 }
 
 type panelCommand struct {
+	LoginAt                      *time.Time
 	Action, ID, Reason, Password string
 	Options                      *workspaceOptions
 	MailEnabled                  bool
@@ -50,7 +51,7 @@ func (s *systemPanel) confirm(w http.ResponseWriter, r *http.Request, p identity
 	switch in.Action {
 	case "check", "ack", "mute":
 		return true
-	case "options", "revoke", "retry", "mail":
+	case "options", "revoke", "revoke_one", "retry", "mail":
 	default:
 		w.WriteHeader(http.StatusBadRequest)
 		return false
@@ -68,7 +69,7 @@ func (s *systemPanel) confirm(w http.ResponseWriter, r *http.Request, p identity
 }
 
 func (s *systemPanel) execute(ctx context.Context, p identity.Principal, in panelCommand) bool {
-	if in.Action != "options" && in.Action != "revoke" && in.Action != "mail" {
+	if in.Action != "options" && in.Action != "revoke" && in.Action != "revoke_one" && in.Action != "mail" {
 		return s.command(ctx, p, in.Action, in.ID, in.Reason)
 	}
 	entry := identity.AuditEntry{Action: "system." + in.Action, EntityType: "system", Details: map[string]any{"reason": in.Reason}}
@@ -96,10 +97,29 @@ func (s *systemPanel) execute(ctx context.Context, p identity.Principal, in pane
 			entry.Details["repeat_priority"] = o.RepeatPriority
 			entry.Details["announcement"] = o.Announcement != ""
 			entry.Details["revision"] = o.Revision
-		case "revoke":
+		case "revoke", "revoke_one":
 			uid, err := uuid.Parse(in.ID)
 			if err != nil || uid == p.UserID || !p.Has(identity.PermUsersManage) {
 				return pgx.ErrNoRows
+			}
+			entry.EntityType = "user"
+			entry.EntityID = uid.String()
+			if (in.Action == "revoke_one") != (in.LoginAt != nil) {
+				return pgx.ErrNoRows
+			}
+			var active bool
+			if err := tx.QueryRow(ctx, `SELECT status='active' FROM core.app_user WHERE id=$1 FOR UPDATE`, uid).Scan(&active); err != nil {
+				return err
+			}
+			if !active {
+				return pgx.ErrNoRows
+			}
+			if err := s.sessions.RevokeLogins(ctx, tx, uid, in.LoginAt); err != nil {
+				return err
+			}
+			if in.LoginAt != nil {
+				entry.Details["login_at"] = *in.LoginAt
+				break
 			}
 			tag, err := tx.Exec(ctx, `UPDATE core.app_user SET sessions_revoked_at=now(),updated_at=now() WHERE id=$1 AND status='active'`, uid)
 			if err != nil {
@@ -108,8 +128,7 @@ func (s *systemPanel) execute(ctx context.Context, p identity.Principal, in pane
 			if tag.RowsAffected() != 1 {
 				return pgx.ErrNoRows
 			}
-			entry.EntityType = "user"
-			entry.EntityID = uid.String()
+			entry.Details["scope"] = "all"
 		case "mail":
 			if in.MailEnabled && s.mailer == nil {
 				return pgx.ErrNoRows
@@ -206,4 +225,24 @@ func (s *systemPanel) notify(parent context.Context) {
 			_ = s.ids.Audit(ctx, nil, identity.AuditEntry{Action: "system.mail_failed", EntityType: "system", EntityID: "mail"}, identity.RequestMeta{})
 		}
 	}
+}
+
+func (s *systemPanel) listSessions(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+	uid, err := uuid.Parse(r.URL.Query().Get("sessions"))
+	if err != nil || uid == p.UserID || !p.Has(identity.PermUsersManage) || !p.Has(identity.PermSettingsManage) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	after, err := s.ids.SessionsValidAfter(r.Context(), uid)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	list, err := s.sessions.LoginTimes(r.Context(), uid, after)
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(list)
 }

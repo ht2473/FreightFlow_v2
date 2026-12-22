@@ -10,6 +10,7 @@ import (
 
 	"freightflow/internal/identity"
 	"freightflow/internal/platform/dbtest"
+	"freightflow/internal/platform/session"
 )
 
 func TestPanelPermissions(t *testing.T) {
@@ -84,7 +85,7 @@ func TestWorkspaceControls(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.New(t)
 	ctx := t.Context()
-	panel := &systemPanel{pool: pool, ids: identity.NewService(pool, nil)}
+	panel := &systemPanel{pool: pool, sessions: session.New(pool, false), ids: identity.NewService(pool, nil)}
 	panel.initControls(nil, false)
 	actor := identity.Principal{UserID: uuid.New(), Name: "Оператор", Permissions: []identity.Permission{identity.PermAuditView, identity.PermSettingsManage}}
 	target := uuid.New()
@@ -114,8 +115,41 @@ func TestWorkspaceControls(t *testing.T) {
 		t.Fatal("users permission")
 	}
 	actor.Permissions = append(actor.Permissions, identity.PermUsersManage)
+	c, err := panel.sessions.Load(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := panel.sessions.Login(c, target); err != nil {
+		t.Fatal(err)
+	}
+	_, at, _ := panel.sessions.UserID(c)
+	if _, _, err := panel.sessions.Commit(c); err != nil {
+		t.Fatal(err)
+	}
+	one := input
+	one.Action = "revoke_one"
+	if panel.execute(ctx, actor, one) {
+		t.Fatal("missing login time")
+	}
+	one.LoginAt = &at
+	if !panel.execute(ctx, actor, one) || panel.execute(ctx, actor, one) {
+		t.Fatal("revoke selected login")
+	}
+	c, err = panel.sessions.Load(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := panel.sessions.Login(c, target); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := panel.sessions.Commit(c); err != nil {
+		t.Fatal(err)
+	}
 	if !panel.execute(ctx, actor, input) {
 		t.Fatal("revoke")
+	}
+	if remaining, err := panel.sessions.LoginTimes(ctx, target, time.Time{}); err != nil || len(remaining) > 0 {
+		t.Fatal("active sessions after revoke", err)
 	}
 	input.ID = actor.UserID.String()
 	if panel.execute(ctx, actor, input) {

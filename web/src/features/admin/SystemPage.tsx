@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
+import { domainLabel, freshnessLabel, loadMode } from "@/features/data/labels";
 import { $api } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { ago, dateTime } from "@/shared/format";
+import { actionTitle } from "@/shared/names";
 import { Badge, Button, PageHeader, Section, Skeleton } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
 import { type Command, Confirmation, endpoint, type Options, SystemControls } from "./SystemControls";
@@ -117,7 +119,7 @@ function System() {
     {},
     { enabled: dataAccess, staleTime: 60000, refetchInterval: live ? 120000 : false },
   );
-  const last = useRef(new Set<string>());
+  const last = useRef<Set<string> | null>(null);
   const d = q.data;
   useEffect(() => {
     if (!d) return;
@@ -126,7 +128,7 @@ function System() {
       if (!pending(i)) continue;
       const key = i.Component + i.Since;
       next.add(key);
-      if (!last.current.has(key)) toast.error(impacts[i.Component]);
+      if (last.current && !last.current.has(key)) toast.error(impacts[i.Component]);
     }
     last.current = next;
   }, [d]);
@@ -152,7 +154,10 @@ function System() {
     coverage: t.Coverage[i],
   }));
   const summary = audit.data;
-  const badSources = sources.data?.filter((v) => v.lastRun?.status === "failed");
+  const sourceList = sources.data ?? [];
+  const issues = sourceList
+    .filter((v) => v.lastRun?.status === "failed" || v.freshness !== "fresh")
+    .sort((a, b) => Number(b.lastRun?.status === "failed") - Number(a.lastRun?.status === "failed"));
   const elapsed = t.Coverage.reduce((n, x) => n + x, 0);
   const days = [...(d.Days ?? [])].reverse();
   function exportSummary() {
@@ -420,22 +425,54 @@ function System() {
         </Section>
         {dataAccess && (
           <Section title="Источники" actions={<a href="/data">Все источники →</a>}>
-            {sources.data ? (
-              <div className={s.row}>
-                <span>Всего · {sources.data.length}</span>
-                <span>
-                  Загрузка с сервера разрешена · {sources.data.filter((v) => v.serverLoad === "allowed").length}
-                </span>
-                <span>Последняя загрузка с ошибкой · {badSources?.length}</span>
-              </div>
+            {sources.isError ? (
+              <p role="status">Не удалось проверить источники</p>
+            ) : sources.data ? (
+              <>
+                <div className={s.row}>
+                  <b>Всего · {sourceList.length}</b>
+                  {(["fresh", "stale", "never"] as const).map((f) => (
+                    <span key={f}>
+                      {freshnessLabel[f].label} · {sourceList.filter((v) => v.freshness === f).length}
+                    </span>
+                  ))}
+                </div>
+                <div className={s.row}>
+                  <span>Разрешены на сервере · {sourceList.filter((v) => v.serverLoad === "allowed").length}</span>
+                  <span>Внешняя сборка · {sourceList.filter((v) => v.serverLoad === "external").length}</span>
+                  <span>Нет ключа · {sourceList.filter((v) => v.serverLoad === "missingKey").length}</span>
+                  <span>
+                    Последний запуск с ошибкой · {sourceList.filter((v) => v.lastRun?.status === "failed").length}
+                  </span>
+                </div>
+                {issues.length > 0 && (
+                  <details className={s.history}>
+                    <summary>Требуют внимания · {issues.length}</summary>
+                    <p>Сначала показаны ошибки последнего запуска. Дата относится к последней успешной загрузке.</p>
+                    {issues.map((v) => (
+                      <div key={v.code} className={s.source}>
+                        <div>
+                          <a href={`/data?source=${encodeURIComponent(v.code)}`}>{v.title} →</a>
+                          <div>{v.domains.map((k) => domainLabel[k] ?? k).join(", ")}</div>
+                        </div>
+                        <div>
+                          <div className={s.row}>
+                            <Badge tone={freshnessLabel[v.freshness].tone}>{freshnessLabel[v.freshness].label}</Badge>
+                            {v.lastRun?.status === "failed" && <Badge tone="crit">Ошибка</Badge>}
+                          </div>
+                          <div>
+                            {v.lastSuccessAt ? dateTime(v.lastSuccessAt) + " · " : ""}
+                            {loadMode(v)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </>
             ) : (
               "Нет данных"
             )}
-            {badSources?.map((v) => (
-              <div className={s.row} key={v.code}>
-                <a href={`/data?source=${encodeURIComponent(v.code)}`}>{v.title} →</a>
-              </div>
-            ))}
           </Section>
         )}
         <Section title="Последние ошибки" actions={<a href="/admin/audit">Открыть журнал →</a>}>
@@ -444,7 +481,7 @@ function System() {
               ? summary.items.map((v) => (
                   <div className={s.row} key={v.id}>
                     <span>{dateTime(v.at)}</span>
-                    <b>{String(v.details.route ?? v.action)}</b>
+                    <b>{String(v.details.route ?? actionTitle(v.action))}</b>
                     <span>{String(v.details.code ?? "")}</span>
                     {typeof v.details.module === "string" && <span>{v.details.module}</span>}
                     {typeof v.details.version === "string" && <span>{v.details.version}</span>}

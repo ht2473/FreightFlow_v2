@@ -155,7 +155,7 @@ type pgStore struct {
 func (s *pgStore) FindCtx(ctx context.Context, token string) ([]byte, bool, error) {
 	var data []byte
 	err := s.pool.QueryRow(ctx,
-		`SELECT data FROM core.session WHERE token = $1 AND expiry > now()`, token).Scan(&data)
+		`SELECT data FROM core.session WHERE token = $1 AND expiry > now() AND octet_length(data)>0`, token).Scan(&data)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -168,7 +168,8 @@ func (s *pgStore) FindCtx(ctx context.Context, token string) ([]byte, bool, erro
 func (s *pgStore) CommitCtx(ctx context.Context, token string, b []byte, expiry time.Time) error {
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO core.session (token, data, expiry) VALUES ($1, $2, $3)
-		ON CONFLICT (token) DO UPDATE SET data = EXCLUDED.data, expiry = EXCLUDED.expiry`,
+		ON CONFLICT (token) DO UPDATE SET data = EXCLUDED.data, expiry = EXCLUDED.expiry
+        WHERE octet_length(core.session.data)>0`,
 		token, b, expiry)
 	if err != nil {
 		return fmt.Errorf("commit session: %w", err)
@@ -184,7 +185,7 @@ func (s *pgStore) DeleteCtx(ctx context.Context, token string) error {
 }
 
 func (s *pgStore) AllCtx(ctx context.Context) (map[string][]byte, error) {
-	rows, err := s.pool.Query(ctx, `SELECT token, data FROM core.session WHERE expiry > now()`)
+	rows, err := s.pool.Query(ctx, `SELECT token, data FROM core.session WHERE expiry > now() AND octet_length(data)>0`)
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}

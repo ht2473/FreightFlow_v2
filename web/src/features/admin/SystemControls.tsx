@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Modal, Select, TextField } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
@@ -10,6 +10,7 @@ type Control =
   | { action: "options"; options: Options }
   | { action: "mail"; enabled: boolean }
   | { action: "revoke"; id: string }
+  | { action: "revoke_one"; id: string; loginAt: string }
   | { action: "retry" | "ack" | "mute" | "check"; id: string };
 export type Command = Control & { title: string; description: string };
 
@@ -27,7 +28,7 @@ export function Confirmation({
   const [reason, write] = useState("");
   const [busy, lock] = useState(false);
   const [error, warn] = useState("");
-  const critical = ["options", "revoke", "retry", "mail"].includes(command.action);
+  const critical = ["options", "revoke", "revoke_one", "retry", "mail"].includes(command.action);
   const disabled = busy || !reason.trim() || (critical && !password);
   async function submit() {
     if (disabled) return;
@@ -41,6 +42,7 @@ export function Confirmation({
           Action: command.action,
           Reason: reason.trim(),
           ID: "id" in command ? command.id : undefined,
+          LoginAt: command.action === "revoke_one" ? command.loginAt : undefined,
           Options: command.action === "options" ? command.options : undefined,
           MailEnabled: command.action === "mail" ? command.enabled : undefined,
           Password: critical ? password : undefined,
@@ -83,7 +85,7 @@ export function Confirmation({
             Отмена
           </Button>
           <Button
-            variant={command.action === "revoke" ? "danger" : "primary"}
+            variant={command.action.startsWith("revoke") ? "danger" : "primary"}
             isDisabled={disabled}
             onPress={() => void submit()}
           >
@@ -204,24 +206,77 @@ export function SystemControls({
 }
 
 export function RevokeSessions({ id, name, close }: { id: string; name: string; close: () => void }) {
-  const [visible, show] = useState(false);
+  const [opened, expand] = useState(false);
+  const [command, show] = useState<Command | null>(null);
+  const sessions = useQuery({
+    queryKey: ["browser-sessions", id],
+    enabled: opened,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const res = await fetch(endpoint + "?sessions=" + encodeURIComponent(id), { cache: "no-store", signal });
+      if (!res.ok) throw Error();
+      return (await res.json()) as string[];
+    },
+  });
+  const times = sessions.data ?? [];
+  const format = (at: string) =>
+    new Date(at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow", dateStyle: "short", timeStyle: "medium" });
   return (
     <>
-      <Button size="sm" onPress={() => show(true)}>
-        Завершить сеансы
-      </Button>
-      {visible && (
-        <Confirmation
-          command={{
-            action: "revoke",
-            id,
-            title: "Завершить сеансы?",
-            description: `${name} потребуется войти заново на всех устройствах. Токены API продолжат действовать.`,
-          }}
-          onClose={() => show(false)}
-          onSuccess={close}
-        />
-      )}
+      <details className={s.history} onToggle={(event) => expand(event.currentTarget.open)}>
+        <summary>Сеансы браузера</summary>
+        <p>Пользователь · {name}. Время входа указано по Москве. Токены API сохранят доступ.</p>
+        {sessions.isError ? (
+          <p role="alert">Не удалось получить сеансы.</p>
+        ) : sessions.isPending ? (
+          <p>Загрузка…</p>
+        ) : times.length === 0 ? (
+          <p>Активных сеансов нет.</p>
+        ) : (
+          times.map((at) => (
+            <div className={s.row} key={at}>
+              <time dateTime={at}>{format(at)}</time>
+              <Button
+                size="sm"
+                aria-label={`Завершить сеанс от ${format(at)}`}
+                onPress={() =>
+                  show({
+                    action: "revoke_one",
+                    id,
+                    loginAt: at,
+                    title: "Завершить сеанс?",
+                    description: `${name} · вход ${format(at)} МСК. В этом браузере потребуется войти заново. Другие сеансы и токены API продолжат действовать.`,
+                  })
+                }
+              >
+                Завершить
+              </Button>
+            </div>
+          ))
+        )}
+        <div className={s.row}>
+          <Button size="sm" isDisabled={sessions.isFetching} onPress={() => void sessions.refetch()}>
+            Обновить
+          </Button>
+          {times.length > 0 && (
+            <Button
+              size="sm"
+              onPress={() =>
+                show({
+                  action: "revoke",
+                  id,
+                  title: "Завершить все сеансы?",
+                  description: `${name} потребуется войти заново на всех устройствах, включая те, где вход выполнен после обновления списка. Токены API продолжат действовать.`,
+                })
+              }
+            >
+              Завершить все
+            </Button>
+          )}
+        </div>
+      </details>
+      {command && <Confirmation command={command} onClose={() => show(null)} onSuccess={close} />}
     </>
   );
 }

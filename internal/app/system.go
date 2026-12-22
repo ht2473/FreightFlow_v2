@@ -208,6 +208,10 @@ func (s *systemPanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if r.URL.Query().Has("sessions") {
+		s.listSessions(w, r, actor)
+		return
+	}
 	n, _ := strconv.Atoi(r.URL.Query().Get("minutes"))
 	switch n {
 	case 15, 60, 1440, 10080:
