@@ -8,6 +8,7 @@ import { TerraDraw, TerraDrawLineStringMode, TerraDrawPolygonMode } from "terra-
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { Guard } from "@/app/Guard";
 import { $api, fetchClient, problemMessage, type Schemas } from "@/shared/api/client";
+import { dateTime } from "@/shared/format";
 import { color } from "@/shared/map/dataLayers";
 import { Button, Checkbox, IconButton, Select, Switch, TextField } from "@/shared/ui";
 import { NumberField } from "@/shared/ui/fields";
@@ -163,11 +164,15 @@ function RuleEditor() {
   const [kind, setKind] = useState<RuleKind>("roadworks");
   const [scope, setScope] = useState<ScopeType>(seed?.scope ?? "corridor");
   const [line, setLine] = useState<[number, number][]>(seed?.scope === "corridor" ? seed.coords : []);
-  const [bufferM, setBufferM] = useState(200);
+  const [bufferM, setBufferM] = useState(seed?.from ? 50 : 200);
   const [ring, setRing] = useState<[number, number][]>(seed?.scope === "area" ? seed.coords : []);
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [radiusM, setRadiusM] = useState(500);
-  const [params, setParams] = useState<Params>({});
+  const [params, setParams] = useState<Params>(
+    seed?.from && seed.until
+      ? { tripFrom: seed.from, tripUntil: seed.until, closureOnly: true, changes: ["appeared", "started", "changed"] }
+      : {},
+  );
   const [severity, setSeverity] = useState<Severity>("warning");
   const [chosen, setChosen] = useState<Channel[]>(["in_app"]);
   const [enabled, setEnabled] = useState(true);
@@ -338,11 +343,11 @@ function RuleEditor() {
             setKind(v as RuleKind);
             setParams({});
           }}
-          isDisabled={!!ruleId}
+          isDisabled={!!ruleId || !!params.tripFrom}
         />
         {kindInfo && <p className={sc.muted}>{kindInfo.description}</p>}
 
-        {scopes.length > 1 && (
+        {!params.tripFrom && scopes.length > 1 && (
           <SegmentedControl
             label="Область"
             value={scope}
@@ -352,19 +357,36 @@ function RuleEditor() {
         )}
         {scope === "corridor" && (
           <section className={sc.block} aria-label="Коридор">
-            <Button size="sm" onPress={() => setDrawing((d) => !d)}>
-              <PenLine size={14} aria-hidden />{" "}
-              {drawing ? "Отменить рисование" : line.length ? "Нарисовать заново" : "Нарисовать линию"}
-            </Button>
-            <p className={sc.muted}>{line.length >= 2 ? `Линия из ${line.length} точек` : "Линия не задана"}</p>
-            <NumberField
-              label="Ширина коридора в каждую сторону, м"
-              value={bufferM}
-              onChange={(v) => setBufferM(v ?? 200)}
-              minValue={50}
-              maxValue={2000}
-              step={50}
-            />
+            {params.tripFrom && params.tripUntil ? (
+              <div>
+                <strong>
+                  Поездка · {dateTime(params.tripFrom)} — {dateTime(params.tripUntil)}
+                </strong>
+                <p>
+                  Проверяются новые события о перекрытиях на участке пути в это время. Сопоставление по геометрии,
+                  возможны пропуски на коротких участках.
+                </p>
+                {Date.parse(params.tripUntil) < Date.now() && (
+                  <p role="status">Поездка завершена. Для следующей постройте маршрут с новой датой.</p>
+                )}
+              </div>
+            ) : (
+              <>
+                <Button size="sm" onPress={() => setDrawing((d) => !d)}>
+                  <PenLine size={14} aria-hidden />{" "}
+                  {drawing ? "Отменить рисование" : line.length ? "Нарисовать заново" : "Нарисовать линию"}
+                </Button>
+                <p className={sc.muted}>{line.length >= 2 ? `Линия из ${line.length} точек` : "Линия не задана"}</p>
+                <NumberField
+                  label="Ширина коридора в каждую сторону, м"
+                  value={bufferM}
+                  onChange={(v) => setBufferM(v ?? 200)}
+                  minValue={50}
+                  maxValue={2000}
+                  step={50}
+                />
+              </>
+            )}
           </section>
         )}
         {scope === "area" && (
@@ -458,6 +480,7 @@ function RuleEditor() {
                   ))}
                 </CheckGroup>
                 <Switch
+                  isDisabled={!!params.tripFrom}
                   isSelected={params.closureOnly ?? false}
                   onChange={(v) => setParams((p) => ({ ...p, closureOnly: v }))}
                 >

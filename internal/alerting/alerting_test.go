@@ -482,3 +482,34 @@ func TestConsumerQueuesCheckOnDataEvents(t *testing.T) {
 		t.Fatalf("check jobs = %d", n)
 	}
 }
+
+func TestClosureOnTrip(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	now := time.Now().UTC()
+	in := alerting.RuleInput{Name: "Маршрут", Kind: alerting.KindRoadworks, Scope: alerting.Scope{Type: alerting.ScopeCorridor, Line: json.RawMessage(corridor), BufferM: 50},
+		Params: alerting.Params{ClosureOnly: true, TripFrom: now.Add(time.Hour).Format(time.RFC3339), TripUntil: now.Add(2 * time.Hour).Format(time.RFC3339)}}
+	r := e.rule(t, in)
+	id := uuid.New()
+	addWork(t, e, id, 901, "closure", 37.630, 55.756)
+	e.exec(t, `UPDATE operations.road_work SET period=tstzrange(now()+interval '3 hours',now()+interval '4 hours') WHERE id=$1`, id)
+	e.exec(t, `INSERT INTO network.road_segment (id,osm_id,class,length_m,geom,source_code)
+ VALUES(uuidv7(),901,'primary',1200,ST_GeomFromGeoJSON($1::text),'osm')`, corridor)
+	e.exec(t, `INSERT INTO operations.road_work_impact(work_id,segment_id,class,bridge,length_m) SELECT $1,id,class,false,30 FROM network.road_segment WHERE osm_id=901`, id)
+	if e.check(t, r) != 0 {
+		t.Fatal("outside travel time")
+	}
+	e.exec(t, `UPDATE operations.road_work SET period=tstzrange(now(),now()+interval '4 hours') WHERE id=$1`, id)
+	e.exec(t, `UPDATE network.road_segment SET geom=ST_GeomFromText('LINESTRING(37.63 55.755,37.63 55.757)',4326) WHERE osm_id=901`)
+	if e.check(t, r) != 0 {
+		t.Fatal("cross street")
+	}
+	e.exec(t, `UPDATE network.road_segment SET geom=ST_GeomFromGeoJSON($1::text) WHERE osm_id=901`, corridor)
+	if e.check(t, r) != 1 || e.check(t, r) != 0 {
+		t.Fatal("one alert per confirmed change")
+	}
+	in.Params.TripUntil = in.Params.TripFrom
+	if in.Validate() == nil {
+		t.Fatal("empty time range")
+	}
+}

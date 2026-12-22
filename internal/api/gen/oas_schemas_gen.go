@@ -1348,16 +1348,20 @@ func (s *AlertRuleOptions) SetSources(val []AlertOption) {
 // сохранении сбрасываются.
 // Ref: #/components/schemas/AlertRuleParams
 type AlertRuleParams struct {
-	WorkKinds        []AlertRuleParamsWorkKindsItem `json:"workKinds"`
-	ClosureOnly      OptBool                        `json:"closureOnly"`
-	Changes          []AlertRuleParamsChangesItem   `json:"changes"`
-	RestrictionKinds []string                       `json:"restrictionKinds"`
-	Profile          OptString                      `json:"profile"`
-	Target           OptAlertRuleParamsTarget       `json:"target"`
-	ThresholdMin     OptFloat64                     `json:"thresholdMin"`
-	FacilityTypes    []string                       `json:"facilityTypes"`
-	Sources          []string                       `json:"sources"`
-	StaleFactor      OptFloat64                     `json:"staleFactor"`
+	WorkKinds   []AlertRuleParamsWorkKindsItem `json:"workKinds"`
+	ClosureOnly OptBool                        `json:"closureOnly"`
+	// Начало поездки в формате RFC 3339.
+	TripFrom OptString `json:"tripFrom"`
+	// Конец поездки в формате RFC 3339.
+	TripUntil        OptString                    `json:"tripUntil"`
+	Changes          []AlertRuleParamsChangesItem `json:"changes"`
+	RestrictionKinds []string                     `json:"restrictionKinds"`
+	Profile          OptString                    `json:"profile"`
+	Target           OptAlertRuleParamsTarget     `json:"target"`
+	ThresholdMin     OptFloat64                   `json:"thresholdMin"`
+	FacilityTypes    []string                     `json:"facilityTypes"`
+	Sources          []string                     `json:"sources"`
+	StaleFactor      OptFloat64                   `json:"staleFactor"`
 }
 
 // GetWorkKinds returns the value of WorkKinds.
@@ -1368,6 +1372,16 @@ func (s *AlertRuleParams) GetWorkKinds() []AlertRuleParamsWorkKindsItem {
 // GetClosureOnly returns the value of ClosureOnly.
 func (s *AlertRuleParams) GetClosureOnly() OptBool {
 	return s.ClosureOnly
+}
+
+// GetTripFrom returns the value of TripFrom.
+func (s *AlertRuleParams) GetTripFrom() OptString {
+	return s.TripFrom
+}
+
+// GetTripUntil returns the value of TripUntil.
+func (s *AlertRuleParams) GetTripUntil() OptString {
+	return s.TripUntil
 }
 
 // GetChanges returns the value of Changes.
@@ -1418,6 +1432,16 @@ func (s *AlertRuleParams) SetWorkKinds(val []AlertRuleParamsWorkKindsItem) {
 // SetClosureOnly sets the value of ClosureOnly.
 func (s *AlertRuleParams) SetClosureOnly(val OptBool) {
 	s.ClosureOnly = val
+}
+
+// SetTripFrom sets the value of TripFrom.
+func (s *AlertRuleParams) SetTripFrom(val OptString) {
+	s.TripFrom = val
+}
+
+// SetTripUntil sets the value of TripUntil.
+func (s *AlertRuleParams) SetTripUntil(val OptString) {
+	s.TripUntil = val
 }
 
 // SetChanges sets the value of Changes.

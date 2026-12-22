@@ -36,6 +36,7 @@ import {
 import { PlaceSearch } from "./PlaceSearch";
 import s from "./route.module.css";
 import { startPoint } from "./search";
+import { Trips } from "./Trips";
 
 type Result = Schemas["RouteResult"];
 type IsoResult = Schemas["IsochroneResult"];
@@ -125,7 +126,10 @@ function RouteWorkspace() {
   });
   const [passes, setPasses] = usePageState<Set<string>>("passes", new Set());
   const [depart, setDepart] = usePageState("depart", nowLocal);
-  const [result, setResult] = useState<Result | null>(null);
+  const [computed, setResult] = useState<{ key: string; result: Result } | null>(null);
+  const key = JSON.stringify([points, fields, [...passes], depart]);
+  const result = computed?.key === key ? computed.result : null;
+  const departure = Number.isFinite(Date.parse(depart)) ? new Date(depart).toISOString() : "";
 
   // Профиль по умолчанию — «Грузовик 20 т» или первый в списке.
   useEffect(() => {
@@ -196,7 +200,7 @@ function RouteWorkspace() {
 
   const run = () => {
     const first = points[0];
-    if (!vehicle || !first || points.length < needed) {
+    if (!departure || !vehicle || !first || points.length < needed) {
       return;
     }
     if (mode === "isochrone") {
@@ -228,7 +232,7 @@ function RouteWorkspace() {
           alternates: 1,
         },
       },
-      { onSuccess: setResult, onError: () => setResult(null) },
+      { onSuccess: (result) => setResult({ key, result }), onError: () => setResult(null) },
     );
   };
 
@@ -265,6 +269,32 @@ function RouteWorkspace() {
             { id: "isochrone", title: "Изохроны", content: null },
           ]}
         />
+        {mode === "route" && (
+          <Trips
+            current={{
+              points,
+              names: pointNames,
+              profile: profileCode,
+              fields,
+              passes: [...passes],
+              depart: departure,
+            }}
+            route={result?.routes[0]}
+            load={(t) => {
+              reset();
+              setDestination(null);
+              setPoints(t.points);
+              setPointNames(t.names);
+              setFocus(t.points[0] ?? null);
+              setProfileCode(t.profile);
+              setFields(t.fields);
+              setPasses(new Set(t.passes));
+              const dt = new Date(t.depart);
+              dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
+              setDepart(dt.toISOString().slice(0, 16));
+            }}
+          />
+        )}
         {(status.error || status.data?.available === false) && (
           <div className="notice notice-error" role="status" style={{ flexWrap: "wrap" }}>
             Расчёт маршрутов временно недоступен. Выбранные точки останутся на карте.
@@ -478,6 +508,7 @@ function RouteWorkspace() {
           isDisabled={
             !!status.error ||
             status.data?.available === false ||
+            !departure ||
             !vehicle ||
             points.length < needed ||
             build.isPending ||
@@ -496,6 +527,9 @@ function RouteWorkspace() {
           <div className="notice notice-error" role="alert">
             {problemMessage(build.error ?? iso.error)}
           </div>
+        )}
+        {mode === "route" && result?.routes[0] && (
+          <p className={s.muted}>Чтобы сохранить параметры и настроить оповещение, откройте «Мои маршруты».</p>
         )}
         {mode === "route" && result && <Explanation result={result} points={points.length} />}
         {mode === "isochrone" && isoResult && (

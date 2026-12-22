@@ -2868,6 +2868,18 @@ func (s *AlertRuleParams) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.TripFrom.Set {
+			e.FieldStart("tripFrom")
+			s.TripFrom.Encode(e)
+		}
+	}
+	{
+		if s.TripUntil.Set {
+			e.FieldStart("tripUntil")
+			s.TripUntil.Encode(e)
+		}
+	}
+	{
 		if s.Changes != nil {
 			e.FieldStart("changes")
 			e.ArrStart()
@@ -2933,17 +2945,19 @@ func (s *AlertRuleParams) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAlertRuleParams = [10]string{
-	0: "workKinds",
-	1: "closureOnly",
-	2: "changes",
-	3: "restrictionKinds",
-	4: "profile",
-	5: "target",
-	6: "thresholdMin",
-	7: "facilityTypes",
-	8: "sources",
-	9: "staleFactor",
+var jsonFieldsNameOfAlertRuleParams = [12]string{
+	0:  "workKinds",
+	1:  "closureOnly",
+	2:  "tripFrom",
+	3:  "tripUntil",
+	4:  "changes",
+	5:  "restrictionKinds",
+	6:  "profile",
+	7:  "target",
+	8:  "thresholdMin",
+	9:  "facilityTypes",
+	10: "sources",
+	11: "staleFactor",
 }
 
 // Decode decodes AlertRuleParams from json.
@@ -2980,6 +2994,26 @@ func (s *AlertRuleParams) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"closureOnly\"")
+			}
+		case "tripFrom":
+			if err := func() error {
+				s.TripFrom.Reset()
+				if err := s.TripFrom.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tripFrom\"")
+			}
+		case "tripUntil":
+			if err := func() error {
+				s.TripUntil.Reset()
+				if err := s.TripUntil.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tripUntil\"")
 			}
 		case "changes":
 			if err := func() error {

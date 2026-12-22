@@ -3599,6 +3599,10 @@ export interface components {
         AlertRuleParams: {
             workKinds?: ("repair" | "emergency" | "closure")[];
             closureOnly?: boolean;
+            /** @description Начало поездки в формате RFC 3339 */
+            tripFrom?: string;
+            /** @description Конец поездки в формате RFC 3339 */
+            tripUntil?: string;
             changes?: ("appeared" | "changed" | "started")[];
             restrictionKinds?: string[];
             profile?: string;

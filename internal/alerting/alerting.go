@@ -119,6 +119,8 @@ type Scope struct {
 type Params struct {
 	// Работы: виды работ (пусто — все), только с перекрытием, какие изменения сообщать.
 	WorkKinds   []string `json:"workKinds,omitempty"`
+	TripFrom    string   `json:"tripFrom,omitempty"`
+	TripUntil   string   `json:"tripUntil,omitempty"`
 	ClosureOnly bool     `json:"closureOnly,omitempty"`
 	Changes     []string `json:"changes,omitempty"`
 	// Ограничения: виды (пусто — все).
@@ -295,6 +297,14 @@ func (in *RuleInput) validateParams() error {
 	keep := Params{}
 	switch in.Kind {
 	case KindRoadworks:
+		if p.TripFrom != "" || p.TripUntil != "" {
+			from, err1 := time.Parse(time.RFC3339, p.TripFrom)
+			until, err2 := time.Parse(time.RFC3339, p.TripUntil)
+			if err1 != nil || err2 != nil || !until.After(from) || until.Sub(from) > 7*24*time.Hour || in.Scope.Type != ScopeCorridor || !p.ClosureOnly {
+				return invalid("для поездки нужны коридор, фильтр перекрытий и период до семи суток")
+			}
+			keep.TripFrom, keep.TripUntil = from.UTC().Format(time.RFC3339Nano), until.UTC().Format(time.RFC3339Nano)
+		}
 		if err := subset(p.WorkKinds, workKinds, "виды работ"); err != nil {
 			return err
 		}

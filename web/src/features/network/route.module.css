@@ -340,3 +340,26 @@
     top: 10px;
   }
 }
+.trips {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  overflow-wrap: anywhere;
+}
+.trips summary {
+  cursor: pointer;
+  color: var(--acc-tx);
+  font-weight: 550;
+}
+.trips > * + * {
+  margin-top: 9px;
+}
+.trip {
+  display: grid;
+  gap: 4px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--line);
+}
+.trip small {
+  color: var(--tx2);
+}

@@ -5030,6 +5030,8 @@ components:
           type: array
           items: { type: string, enum: [repair, emergency, closure] }
         closureOnly: { type: boolean }
+        tripFrom: { type: string, description: "Начало поездки в формате RFC 3339" }
+        tripUntil: { type: string, description: "Конец поездки в формате RFC 3339" }
         changes:
           type: array
           items: { type: string, enum: [appeared, changed, started] }

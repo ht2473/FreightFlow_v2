@@ -235,6 +235,8 @@ var workTitles = map[string]string{"repair": "Дорожная работа", "e
 // roadworkHits — изменения работ в области правила; завершённые и снятые работы закрывают свои
 // алерты.
 func roadworkHits(ctx context.Context, tx pgx.Tx, r *rule) ([]hit, []string, error) {
+	// Простое пересечение с поперечной улицей недостаточно. Для поездки нужен общий отрезок пути.
+
 	since := r.CreatedAt
 	if floor := time.Now().Add(-lookback); since.Before(floor) {
 		since = floor
@@ -248,10 +250,23 @@ func roadworkHits(ctx context.Context, tx pgx.Tx, r *rule) ([]hit, []string, err
 		WHERE e.at >= $2 AND e.type = ANY($3)
 		  AND (cardinality(coalesce($4::text[], '{}')) = 0 OR w.kind = ANY($4))
 		  AND (NOT $5 OR w.closure)
+          AND ($7::text = '' OR (
+            w.closure AND w.state IN ('active','planned') AND (w.kind='closure' OR w.actual_start IS NOT NULL)
+            AND w.period IS NOT NULL AND NOT lower_inf(w.period) AND NOT upper_inf(w.period)
+            AND w.period && tstzrange(nullif($7,'')::timestamptz, nullif($8::text,'')::timestamptz,'[)')
+            AND now()<nullif($8,'')::timestamptz AND now()<upper(w.period)
+            AND e.type IN ('appeared','started','changed')
+            AND EXISTS (
+              SELECT 1 FROM operations.road_work_impact i JOIN network.road_segment s ON i.segment_id=s.id
+              WHERE i.work_id=w.id
+                AND ST_DWithin(w.geom::geography,ST_GeomFromGeoJSON(ru.scope->'line')::geography,8)
+                AND ST_Length(ST_Intersection(s.geom,ST_Buffer(ST_GeomFromGeoJSON(ru.scope->'line')::geography,3)::geometry)::geography)>=25
+            )
+          ))
 		  AND w.geom && ru.area AND ST_Intersects(w.geom, ru.area)
 		  AND NOT EXISTS (SELECT 1 FROM alerting.hit h WHERE h.rule_id = $1 AND h.key = 'rwe:' || e.id)
 		ORDER BY e.id LIMIT $6`,
-		r.ID, since, r.Params.Changes, r.Params.WorkKinds, r.Params.ClosureOnly, hitsPerCheck)
+		r.ID, since, r.Params.Changes, r.Params.WorkKinds, r.Params.ClosureOnly, hitsPerCheck, r.Params.TripFrom, r.Params.TripUntil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("roadwork changes: %w", err)
 	}
@@ -283,13 +298,16 @@ func roadworkHits(ctx context.Context, tx pgx.Tx, r *rule) ([]hit, []string, err
 		if closure {
 			parts = append(parts, "с перекрытием движения")
 		}
+		if r.Params.TripFrom != "" {
+			parts = append(parts, "участок маршрута в период поездки, проверьте объезд")
+		}
 		hits = append(hits, hit{
 			Key: fmt.Sprintf("rwe:%d", eventID), Entity: "road_work:" + workID.String(), Severity: sev,
 			Title:   fmt.Sprintf("%s (%s): %s", workTitles[kind], changeTitles[change], title),
 			Summary: strings.Join(parts, "; "),
 			Details: map[string]any{
 				"workId": workID, "workKind": kind, "change": change, "place": place,
-				"district": district, "closure": closure, "lanesClosed": lanes, "plannedStart": start, "plannedEnd": end,
+				"tripFrom": r.Params.TripFrom, "tripUntil": r.Params.TripUntil, "district": district, "closure": closure, "lanesClosed": lanes, "plannedStart": start, "plannedEnd": end,
 			},
 			Geometry: geom,
 		})

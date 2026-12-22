@@ -349,6 +349,11 @@ function AlertDetail({ id }: { id: string }) {
           </div>
         )}
         <Facts alert={a} />
+        {typeof a.details.tripFrom === "string" && a.details.tripFrom && can(me.data, "routing.use") && (
+          <Link className="btn btn-sm" to="/network">
+            Открыть маршруты для пересчёта
+          </Link>
+        )}
         <Actions detail={d} canAssign={can(me.data, "alerts.manage")} />
       </Section>
       <Section title="Журнал">
