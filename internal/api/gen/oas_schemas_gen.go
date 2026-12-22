@@ -10282,6 +10282,8 @@ type NotificationKind string
 const (
 	NotificationKindAlertCreated  NotificationKind = "alert_created"
 	NotificationKindAlertAssigned NotificationKind = "alert_assigned"
+	NotificationKindReportReady   NotificationKind = "report_ready"
+	NotificationKindReportFailed  NotificationKind = "report_failed"
 	NotificationKindTest          NotificationKind = "test"
 )
 
@@ -10290,6 +10292,8 @@ func (NotificationKind) AllValues() []NotificationKind {
 	return []NotificationKind{
 		NotificationKindAlertCreated,
 		NotificationKindAlertAssigned,
+		NotificationKindReportReady,
+		NotificationKindReportFailed,
 		NotificationKindTest,
 	}
 }
@@ -10300,6 +10304,10 @@ func (s NotificationKind) MarshalText() ([]byte, error) {
 	case NotificationKindAlertCreated:
 		return []byte(s), nil
 	case NotificationKindAlertAssigned:
+		return []byte(s), nil
+	case NotificationKindReportReady:
+		return []byte(s), nil
+	case NotificationKindReportFailed:
 		return []byte(s), nil
 	case NotificationKindTest:
 		return []byte(s), nil
@@ -10317,6 +10325,12 @@ func (s *NotificationKind) UnmarshalText(data []byte) error {
 	case NotificationKindAlertAssigned:
 		*s = NotificationKindAlertAssigned
 		return nil
+	case NotificationKindReportReady:
+		*s = NotificationKindReportReady
+		return nil
+	case NotificationKindReportFailed:
+		*s = NotificationKindReportFailed
+		return nil
 	case NotificationKindTest:
 		*s = NotificationKindTest
 		return nil
@@ -10330,6 +10344,10 @@ type NotificationPage struct {
 	Items  []Notification `json:"items"`
 	Next   OptString      `json:"next"`
 	Unread int            `json:"unread"`
+	// Версия всего архива на первой странице.
+	ArchiveVersion OptString `json:"archiveVersion"`
+	// Размер архива на первой странице.
+	ArchivedCount OptInt `json:"archivedCount"`
 }
 
 // GetItems returns the value of Items.
@@ -10347,6 +10365,16 @@ func (s *NotificationPage) GetUnread() int {
 	return s.Unread
 }
 
+// GetArchiveVersion returns the value of ArchiveVersion.
+func (s *NotificationPage) GetArchiveVersion() OptString {
+	return s.ArchiveVersion
+}
+
+// GetArchivedCount returns the value of ArchivedCount.
+func (s *NotificationPage) GetArchivedCount() OptInt {
+	return s.ArchivedCount
+}
+
 // SetItems sets the value of Items.
 func (s *NotificationPage) SetItems(val []Notification) {
 	s.Items = val
@@ -10360,6 +10388,16 @@ func (s *NotificationPage) SetNext(val OptString) {
 // SetUnread sets the value of Unread.
 func (s *NotificationPage) SetUnread(val int) {
 	s.Unread = val
+}
+
+// SetArchiveVersion sets the value of ArchiveVersion.
+func (s *NotificationPage) SetArchiveVersion(val OptString) {
+	s.ArchiveVersion = val
+}
+
+// SetArchivedCount sets the value of ArchivedCount.
+func (s *NotificationPage) SetArchivedCount(val OptInt) {
+	s.ArchivedCount = val
 }
 
 // Ref: #/components/schemas/NotificationSettings
@@ -10500,9 +10538,12 @@ func (s *NotificationSettingsEmailMode) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/NotificationsRead
 type NotificationsRead struct {
 	Ids []uuid.UUID `json:"ids"`
-	// Все входящие.
+	// Вся папка для групповой операции.
 	All OptBool `json:"all"`
-	// Read (по умолчанию), unread, archive, archiveRead или restore.
+	// Обязательна для clearArchive с all=true.
+	ArchiveVersion OptString `json:"archiveVersion"`
+	// Read (по умолчанию), unread, archive, archiveRead, restore, deleteInbox и deleteArchived
+	// по ids, clearArchive по версии архива.
 	Operation OptString `json:"operation"`
 }
 
@@ -10514,6 +10555,11 @@ func (s *NotificationsRead) GetIds() []uuid.UUID {
 // GetAll returns the value of All.
 func (s *NotificationsRead) GetAll() OptBool {
 	return s.All
+}
+
+// GetArchiveVersion returns the value of ArchiveVersion.
+func (s *NotificationsRead) GetArchiveVersion() OptString {
+	return s.ArchiveVersion
 }
 
 // GetOperation returns the value of Operation.
@@ -10529,6 +10575,11 @@ func (s *NotificationsRead) SetIds(val []uuid.UUID) {
 // SetAll sets the value of All.
 func (s *NotificationsRead) SetAll(val OptBool) {
 	s.All = val
+}
+
+// SetArchiveVersion sets the value of ArchiveVersion.
+func (s *NotificationsRead) SetArchiveVersion(val OptString) {
+	s.ArchiveVersion = val
 }
 
 // SetOperation sets the value of Operation.

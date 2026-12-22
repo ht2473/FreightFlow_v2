@@ -18,9 +18,11 @@ import (
 
 // Page — страница центра уведомлений.
 type Page struct {
-	Items  []Notification
-	Next   string
-	Unread int
+	Items          []Notification
+	Next           string
+	Unread         int
+	ArchiveVersion string
+	ArchivedCount  int
 }
 
 type cursor struct {
@@ -51,6 +53,13 @@ func (s *Service) Inbox(ctx context.Context, userID uuid.UUID, unreadOnly, archi
 			return nil, invalid("неверный курсор")
 		}
 	}
+	page := &Page{}
+	if archived && after == "" {
+		if err := s.pool.QueryRow(ctx, `SELECT count(*), `+archiveVersion+` FROM notify.notification
+      WHERE user_id=$1 AND archived_at IS NOT NULL`, userID).Scan(&page.ArchivedCount, &page.ArchiveVersion); err != nil {
+			return nil, fmt.Errorf("archive version: %w", err)
+		}
+	}
 	args := []any{userID, unreadOnly, limit + 1, archived}
 	where := ""
 	if cur != nil {
@@ -68,7 +77,7 @@ func (s *Service) Inbox(ctx context.Context, userID uuid.UUID, unreadOnly, archi
 	if err != nil {
 		return nil, err
 	}
-	page := &Page{Items: items}
+	page.Items = items
 	if len(items) > limit {
 		page.Items = items[:limit]
 		last := page.Items[limit-1]

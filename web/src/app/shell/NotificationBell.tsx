@@ -1,9 +1,22 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell, BellOff } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Bell,
+  BellOff,
+  CheckCheck,
+  FileCheck2,
+  FileWarning,
+  Inbox,
+  Mail,
+  MailOpen,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { useState } from "react";
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from "react-aria-components";
-import { $api, fetchClient } from "@/shared/api/client";
+import { $api, fetchClient, isProblem } from "@/shared/api/client";
 import { useServerEvent } from "@/shared/api/events";
 import { ago } from "@/shared/format";
 import { Button, iconButtonClass, popoverClass } from "@/shared/ui";
@@ -16,13 +29,18 @@ interface NotificationEvent {
   title?: string;
 }
 
+type Confirmation =
+  | { operation: "archive" }
+  | { operation: "clearArchive"; archiveVersion: string; count: number }
+  | { operation: "deleteInbox" | "deleteArchived"; id: string; title: string };
+
 /** Центр уведомлений и архив пользователя. */
 export function NotificationBell() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState("all");
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<Confirmation>();
   const archive = mode === "archive";
   const list = useInfiniteQuery({
     queryKey: ["get", "/me/notifications", mode],
@@ -37,7 +55,7 @@ export function NotificationBell() {
     },
     getNextPageParam: (last) => last.next,
     staleTime: 30000,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: "always",
   });
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[1] === "/me/notifications" });
   useServerEvent("notification.created", (data) => {
@@ -49,14 +67,25 @@ export function NotificationBell() {
   });
   useServerEvent("reconnected", refresh);
   const read = $api.useMutation("post", "/me/notifications/read", {
-    onSuccess: async () => {
-      setConfirm(false);
+    onSuccess: async (_, { body }) => {
+      if (body.operation === "clearArchive") toast.success("Архив очищен");
+      if (body.operation === "deleteInbox" || body.operation === "deleteArchived") toast.success("Уведомление удалено");
+      setConfirm(undefined);
       await refresh();
     },
-    onError: () => toast.error("Не удалось изменить уведомления. Повторите попытку."),
+    onError: (error) => {
+      if (isProblem(error) && error.code === "inbox_changed") {
+        setConfirm(undefined);
+        void refresh();
+        toast.error("Список изменился. Проверьте уведомления ещё раз.");
+      } else toast.error("Не удалось изменить уведомления. Повторите попытку.");
+    },
   });
   const update = (operation: string, id?: string) =>
     read.mutate({ body: { operation, ...(id ? { ids: [id] } : { all: true }) } });
+  const first = list.data?.pages[0];
+  const version = first?.archiveVersion;
+  const count = first?.archivedCount ?? 0;
   const [expanded, setExpanded] = useState("");
   const unread = list.data?.pages[0]?.unread ?? 0;
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
@@ -66,7 +95,7 @@ export function NotificationBell() {
       isOpen={open}
       onOpenChange={(value) => {
         setOpen(value);
-        setConfirm(false);
+        setConfirm(undefined);
         if (!value) setMode("all");
         else void refresh();
       }}
@@ -82,7 +111,7 @@ export function NotificationBell() {
             close={() => {
               setOpen(false);
               setMode("all");
-              setConfirm(false);
+              setConfirm(undefined);
             }}
           />
           <fieldset className={s.bellTabs} aria-label="Вид уведомлений">
@@ -93,7 +122,7 @@ export function NotificationBell() {
                 aria-pressed={id === mode}
                 onClick={() => {
                   setMode(id);
-                  setConfirm(false);
+                  setConfirm(undefined);
                 }}
               >
                 {title}
@@ -101,32 +130,83 @@ export function NotificationBell() {
             ))}
           </fieldset>
           {confirm ? (
-            <div className={s.confirmInbox}>
-              <p>
-                Переместить все входящие в архив? Они будут отмечены прочитанными. Вернуть их можно в разделе «Архив».
+            <div
+              className={s.confirmInbox}
+              role="alertdialog"
+              aria-labelledby="inbox-question"
+              aria-describedby="inbox-detail"
+            >
+              <strong id="inbox-question">
+                {confirm.operation === "archive"
+                  ? "Отправить все входящие в архив?"
+                  : confirm.operation === "clearArchive"
+                    ? "Очистить архив?"
+                    : "Удалить уведомление?"}
+              </strong>
+              <p id="inbox-detail">
+                {confirm.operation === "archive" ? (
+                  "Сообщения станут прочитанными. Их можно вернуть во входящие."
+                ) : (
+                  <>
+                    {confirm.operation === "clearArchive" ? (
+                      `Будут удалены все сообщения (${confirm.count}).`
+                    ) : (
+                      <span className={s.deleteTitle}>«{confirm.title}»</span>
+                    )}{" "}
+                    Восстановить удалённое нельзя. Отчёты и алерты сохранятся.
+                  </>
+                )}
               </p>
               <div className={s.inboxButtons}>
-                <Button size="sm" onPress={() => setConfirm(false)}>
+                <Button autoFocus size="sm" isDisabled={read.isPending} onPress={() => setConfirm(undefined)}>
                   Отмена
                 </Button>
-                <Button size="sm" variant="primary" isDisabled={read.isPending} onPress={() => update("archive")}>
-                  В архив
+                <Button
+                  size="sm"
+                  variant={confirm.operation === "archive" ? "primary" : "danger"}
+                  isDisabled={read.isPending}
+                  onPress={() => {
+                    if (confirm.operation === "clearArchive")
+                      read.mutate({
+                        body: { operation: "clearArchive", all: true, archiveVersion: confirm.archiveVersion },
+                      });
+                    else if (confirm.operation === "archive") update("archive");
+                    else update(confirm.operation, confirm.id);
+                  }}
+                >
+                  {confirm.operation === "archive"
+                    ? "В архив"
+                    : confirm.operation === "clearArchive"
+                      ? "Удалить всё"
+                      : "Удалить"}
                 </Button>
               </div>
             </div>
           ) : (
             <>
-              {!archive && items.length > 0 && (
+              {!list.isError && items.length > 0 && (
                 <div className={s.inboxButtons}>
-                  {unread > 0 && (
+                  {!archive && unread > 0 && (
                     <Button size="sm" isDisabled={read.isPending} onPress={() => update("read")}>
-                      Прочитать все
+                      <CheckCheck size={15} aria-hidden /> Прочитать все
                     </Button>
                   )}
                   {mode === "all" && (
-                    <Button size="sm" isDisabled={read.isPending} onPress={() => setConfirm(true)}>
-                      Очистить входящие
+                    <Button size="sm" isDisabled={read.isPending} onPress={() => setConfirm({ operation: "archive" })}>
+                      <Archive size={15} aria-hidden /> Все в архив
                     </Button>
+                  )}
+                  {archive && version && count > 0 && (
+                    <>
+                      <span className={s.archiveTotal}>В архиве · {count}</span>
+                      <Button
+                        size="sm"
+                        isDisabled={read.isPending}
+                        onPress={() => setConfirm({ operation: "clearArchive", archiveVersion: version, count })}
+                      >
+                        <Trash2 size={15} aria-hidden /> Очистить архив
+                      </Button>
+                    </>
                   )}
                 </div>
               )}
@@ -138,7 +218,13 @@ export function NotificationBell() {
                 <p className={s.confirmInbox}>Загрузка…</p>
               ) : items.length === 0 ? (
                 <div className={s.notifications}>
-                  <BellOff size={18} strokeWidth={1.7} aria-hidden />
+                  {archive ? (
+                    <Archive size={26} aria-hidden />
+                  ) : mode === "unread" ? (
+                    <BellOff size={26} aria-hidden />
+                  ) : (
+                    <Inbox size={26} aria-hidden />
+                  )}
                   <div>
                     {archive
                       ? "Архив пуст"
@@ -174,7 +260,18 @@ export function NotificationBell() {
                           }
                         }}
                       >
-                        <span className={s.notificationText}>{n.title}</span>
+                        <span className={s.notificationText}>
+                          {n.kind === "report_ready" ? (
+                            <FileCheck2 size={17} aria-hidden />
+                          ) : n.kind === "report_failed" ? (
+                            <FileWarning size={17} aria-hidden />
+                          ) : n.severity === "critical" ? (
+                            <TriangleAlert size={17} aria-hidden />
+                          ) : (
+                            <Bell size={16} aria-hidden />
+                          )}
+                          <span>{n.title}</span>
+                        </span>
                         {n.body && <span className={s.notificationBody}>{n.body}</span>}
                         <span className={s.notificationTime}>
                           {!n.readAt && <span className="visually-hidden">Непрочитано. </span>}
@@ -194,9 +291,11 @@ export function NotificationBell() {
                             size="sm"
                             variant="ghost"
                             isDisabled={read.isPending}
+                            aria-label={n.readAt ? "Отметить непрочитанным" : "Отметить прочитанным"}
                             onPress={() => update(n.readAt ? "unread" : "read", n.id)}
                           >
-                            {n.readAt ? "Отметить непрочитанным" : "Отметить прочитанным"}
+                            {n.readAt ? <Mail size={15} aria-hidden /> : <MailOpen size={15} aria-hidden />}
+                            {n.readAt ? "Не прочитано" : "Прочитать"}
                           </Button>
                         )}
                         <Button
@@ -205,7 +304,24 @@ export function NotificationBell() {
                           isDisabled={read.isPending}
                           onPress={() => update(archive ? "restore" : "archive", n.id)}
                         >
+                          {archive ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />}
                           {archive ? "Вернуть во входящие" : "В архив"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className={s.removeMessage}
+                          aria-label={`Удалить уведомление «${n.title}»`}
+                          isDisabled={read.isPending}
+                          onPress={() =>
+                            setConfirm({
+                              operation: archive ? "deleteArchived" : "deleteInbox",
+                              id: n.id,
+                              title: n.title,
+                            })
+                          }
+                        >
+                          <Trash2 size={15} aria-hidden />
                         </Button>
                       </div>
                     </li>

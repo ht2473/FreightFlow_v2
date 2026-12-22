@@ -5234,7 +5234,7 @@ components:
       required: [id, kind, severity, title, body, createdAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [alert_created, alert_assigned, test] }
+        kind: { type: string, enum: [alert_created, alert_assigned, report_ready, report_failed, test] }
         severity: { $ref: "#/components/schemas/AlertSeverity" }
         title: { type: string }
         body: { type: string }
@@ -5252,6 +5252,8 @@ components:
           items: { $ref: "#/components/schemas/Notification" }
         next: { type: string }
         unread: { type: integer }
+        archiveVersion: { type: string, description: Версия всего архива на первой странице }
+        archivedCount: { type: integer, description: Размер архива на первой странице }
 
     NotificationsRead:
       type: object
@@ -5260,8 +5262,9 @@ components:
           type: array
           maxItems: 200
           items: { type: string, format: uuid }
-        all: { type: boolean, description: Все входящие }
-        operation: { type: string, maxLength: 16, description: "read (по умолчанию), unread, archive, archiveRead или restore" }
+        all: { type: boolean, description: Вся папка для групповой операции }
+        archiveVersion: { type: string, maxLength: 64, description: Обязательна для clearArchive с all=true }
+        operation: { type: string, maxLength: 16, description: "read (по умолчанию), unread, archive, archiveRead, restore, deleteInbox и deleteArchived по ids, clearArchive по версии архива" }
 
     NotificationSettings:
       type: object

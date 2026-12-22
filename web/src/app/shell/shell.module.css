@@ -354,8 +354,8 @@
 }
 
 .notificationPanel {
-  width: min(360px, 100vw - 40px);
-  max-height: min(480px, 100dvh - 100px);
+  width: min(412px, 100vw - 40px);
+  max-height: min(556px, 100dvh - 96px);
   overflow: auto;
   outline: none;
 }
@@ -388,10 +388,26 @@
 }
 
 .notificationText {
+  display: flex;
+  gap: 8px;
+  overflow-wrap: anywhere;
   line-height: 1.5;
   font-size: 13px;
 }
 
+.notificationText svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--acc-tx);
+}
+.notification[data-unread="true"] {
+  background: color-mix(in srgb, var(--acc-soft) 64%, transparent);
+  border-left-color: var(--acc-tx);
+}
+.notification:focus-visible {
+  outline: 2px solid var(--acc-tx);
+  outline-offset: -2px;
+}
 .notification[data-unread="true"] .notificationText {
   font-weight: 600;
 }
@@ -579,13 +595,38 @@
   height: auto;
   padding: 6px 8px;
 }
+.archiveTotal {
+  color: var(--tx2);
+  margin-right: auto;
+  font-size: 13px;
+}
+.inboxButtons .removeMessage {
+  margin-left: auto;
+  min-width: 36px;
+  min-height: 36px;
+  color: var(--tx2);
+}
+.inboxButtons .removeMessage:hover,
+.inboxButtons .removeMessage[data-focus-visible] {
+  color: var(--crit);
+  background: var(--crit-bg);
+}
+.deleteTitle {
+  display: block;
+  max-height: 25dvh;
+  overflow: auto;
+  margin-bottom: 8px;
+  color: var(--tx2);
+}
 .confirmInbox {
+  overflow-wrap: anywhere;
   padding: 8px;
   display: grid;
   gap: 12px;
 }
 @media (max-width: 900px) {
   .bellTabs button,
+  .inboxButtons .removeMessage,
   .inboxButtons button {
     min-height: 44px;
   }
@@ -698,4 +739,22 @@
 
 .bellBadge::before {
   content: attr(data-count);
+}
+
+@media (max-width: 420px) {
+  .notificationList {
+    padding-inline: 1px;
+  }
+  .inboxButtons {
+    gap: 3px;
+    padding-inline: 0;
+  }
+  .inboxButtons button,
+  .bellTabs button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .inboxButtons .removeMessage {
+    min-width: 40px;
+  }
 }

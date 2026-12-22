@@ -39,6 +39,10 @@ func TestAPINotifications(t *testing.T) {
 	status(t, http.MethodPost, "/api/v1/me/notifications/read", viewer, `{}`, http.StatusUnprocessableEntity)
 	status(t, http.MethodPost, "/api/v1/me/notifications/read", viewer, `{"all":true}`, http.StatusNoContent)
 	status(t, http.MethodGet, "/api/v1/me/notifications", "", "", http.StatusUnauthorized)
+	for _, body := range []string{`{"all":true,"operation":"clearArchive"}`, `{"all":true,"operation":"deleteInbox"}`, `{"operation":"deleteArchived"}`} {
+		status(t, http.MethodPost, "/api/v1/me/notifications/read", viewer, body, http.StatusUnprocessableEntity)
+	}
+	status(t, http.MethodPost, "/api/v1/me/notifications/read", viewer, `{"all":true,"operation":"clearArchive","archiveVersion":"old"}`, http.StatusConflict)
 	status(t, http.MethodGet, "/api/v1/me/webhooks", viewer, "", http.StatusForbidden)
 
 	var set struct {

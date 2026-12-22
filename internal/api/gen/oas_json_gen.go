@@ -22056,6 +22056,10 @@ func (s *NotificationKind) Decode(d *jx.Decoder) error {
 		*s = NotificationKindAlertCreated
 	case NotificationKindAlertAssigned:
 		*s = NotificationKindAlertAssigned
+	case NotificationKindReportReady:
+		*s = NotificationKindReportReady
+	case NotificationKindReportFailed:
+		*s = NotificationKindReportFailed
 	case NotificationKindTest:
 		*s = NotificationKindTest
 	default:
@@ -22105,12 +22109,26 @@ func (s *NotificationPage) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unread")
 		e.Int(s.Unread)
 	}
+	{
+		if s.ArchiveVersion.Set {
+			e.FieldStart("archiveVersion")
+			s.ArchiveVersion.Encode(e)
+		}
+	}
+	{
+		if s.ArchivedCount.Set {
+			e.FieldStart("archivedCount")
+			s.ArchivedCount.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfNotificationPage = [3]string{
+var jsonFieldsNameOfNotificationPage = [5]string{
 	0: "items",
 	1: "next",
 	2: "unread",
+	3: "archiveVersion",
+	4: "archivedCount",
 }
 
 // Decode decodes NotificationPage from json.
@@ -22161,6 +22179,26 @@ func (s *NotificationPage) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unread\"")
+			}
+		case "archiveVersion":
+			if err := func() error {
+				s.ArchiveVersion.Reset()
+				if err := s.ArchiveVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"archiveVersion\"")
+			}
+		case "archivedCount":
+			if err := func() error {
+				s.ArchivedCount.Reset()
+				if err := s.ArchivedCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"archivedCount\"")
 			}
 		default:
 			return d.Skip()
@@ -22478,6 +22516,12 @@ func (s *NotificationsRead) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ArchiveVersion.Set {
+			e.FieldStart("archiveVersion")
+			s.ArchiveVersion.Encode(e)
+		}
+	}
+	{
 		if s.Operation.Set {
 			e.FieldStart("operation")
 			s.Operation.Encode(e)
@@ -22485,10 +22529,11 @@ func (s *NotificationsRead) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNotificationsRead = [3]string{
+var jsonFieldsNameOfNotificationsRead = [4]string{
 	0: "ids",
 	1: "all",
-	2: "operation",
+	2: "archiveVersion",
+	3: "operation",
 }
 
 // Decode decodes NotificationsRead from json.
@@ -22527,6 +22572,16 @@ func (s *NotificationsRead) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"all\"")
+			}
+		case "archiveVersion":
+			if err := func() error {
+				s.ArchiveVersion.Reset()
+				if err := s.ArchiveVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"archiveVersion\"")
 			}
 		case "operation":
 			if err := func() error {

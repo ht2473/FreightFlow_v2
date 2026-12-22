@@ -3776,7 +3776,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "alert_created" | "alert_assigned" | "test";
+            kind: "alert_created" | "alert_assigned" | "report_ready" | "report_failed" | "test";
             severity: components["schemas"]["AlertSeverity"];
             title: string;
             body: string;
@@ -3793,12 +3793,18 @@ export interface components {
             items: components["schemas"]["Notification"][];
             next?: string;
             unread: number;
+            /** @description Версия всего архива на первой странице */
+            archiveVersion?: string;
+            /** @description Размер архива на первой странице */
+            archivedCount?: number;
         };
         NotificationsRead: {
             ids?: string[];
-            /** @description Все входящие */
+            /** @description Вся папка для групповой операции */
             all?: boolean;
-            /** @description read (по умолчанию), unread, archive, archiveRead или restore */
+            /** @description Обязательна для clearArchive с all=true */
+            archiveVersion?: string;
+            /** @description read (по умолчанию), unread, archive, archiveRead, restore, deleteInbox и deleteArchived по ids, clearArchive по версии архива */
             operation?: string;
         };
         NotificationSettings: {

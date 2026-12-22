@@ -32,6 +32,10 @@ func (s *Server) ListNotifications(ctx context.Context, params gen.ListNotificat
 		}
 		out.Items[i] = g
 	}
+	if page.ArchiveVersion != "" {
+		out.ArchiveVersion = gen.NewOptString(page.ArchiveVersion)
+		out.ArchivedCount = gen.NewOptInt(page.ArchivedCount)
+	}
 	if page.Next != "" {
 		out.Next = gen.NewOptString(page.Next)
 	}
@@ -41,6 +45,13 @@ func (s *Server) ListNotifications(ctx context.Context, params gen.ListNotificat
 func (s *Server) MarkNotificationsRead(ctx context.Context, req *gen.NotificationsRead) error {
 	p := principal(ctx)
 	op := req.Operation.Or("read")
+	if op == "clearArchive" || op == "deleteInbox" || op == "deleteArchived" {
+		count, err := s.notify.DeleteNotifications(ctx, p.UserID, req.Ids, req.All.Or(false), op, req.ArchiveVersion.Or(""))
+		if err != nil {
+			return err
+		}
+		return s.identity.Audit(ctx, &p, identity.AuditEntry{Action: "notification.deleted", EntityType: "user", EntityID: p.UserID.String(), Details: map[string]any{"operation": op, "count": count}}, meta(ctx))
+	}
 	if err := s.notify.ChangeInbox(ctx, p.UserID, req.Ids, req.All.Or(false), op); err != nil {
 		return err
 	}
@@ -211,6 +222,8 @@ func notifyProblem(err error) (status int, code, title string, ok bool) {
 	switch {
 	case errors.As(err, &inv):
 		return http.StatusUnprocessableEntity, "invalid_notification", inv.Reason, true
+	case errors.Is(err, notify.ErrInboxChanged):
+		return http.StatusConflict, "inbox_changed", "Список изменился. Проверьте уведомления ещё раз.", true
 	case errors.Is(err, notify.ErrNotFound):
 		return http.StatusNotFound, "not_found", "Не найдено", true
 	case errors.Is(err, notify.ErrTelegramDisabled):

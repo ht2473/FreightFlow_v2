@@ -6364,6 +6364,10 @@ func (s NotificationKind) Validate() error {
 		return nil
 	case "alert_assigned":
 		return nil
+	case "report_ready":
+		return nil
+	case "report_failed":
+		return nil
 	case "test":
 		return nil
 	default:
@@ -6568,6 +6572,36 @@ func (s *NotificationsRead) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "ids",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.ArchiveVersion.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "archiveVersion",
 			Error: err,
 		})
 	}
