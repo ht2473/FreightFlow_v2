@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouterState } from "@tanstack/react-router";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -20,11 +21,30 @@ import { TokensSection } from "./TokensSection";
 
 export function ProfilePage() {
   const me = useMe();
+  const hash = useRouterState({ select: (state) => state.location.hash });
+  const userId = me.data?.id;
   useEffect(() => {
-    if (me.data && location.hash) {
-      document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    if (!userId || !hash) return;
+    const target = document.getElementById(hash);
+    const parts = target?.closest("main");
+    if (!parts || !target || !target.matches("#personal,#appearance,#security,#notifications,#tokens,#webhooks"))
+      return;
+    // Пока загружаются настройки выше выбранного раздела, его положение меняется.
+    const align = () => target.scrollIntoView({ block: "start", behavior: "instant" });
+    target.focus({ preventScroll: true });
+    const observer = new ResizeObserver(align);
+    if (parts.firstElementChild) observer.observe(parts.firstElementChild);
+    align();
+    const events = ["pointerdown", "wheel", "keydown", "touchstart"] as const;
+    function stop() {
+      observer.disconnect();
+      for (const event of events) window.removeEventListener(event, stop);
+      window.clearTimeout(timer);
     }
-  }, [me.data]);
+    const timer = window.setTimeout(stop, 4000);
+    for (const event of events) window.addEventListener(event, stop, { passive: true });
+    return stop;
+  }, [userId, hash]);
   if (!me.data) {
     return null;
   }

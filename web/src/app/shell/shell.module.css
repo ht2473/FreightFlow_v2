@@ -193,7 +193,7 @@
 
 .search[data-focus-visible] {
   outline: 2px solid var(--acc-ring);
-  border-color: var(--acc);
+  border-color: var(--acc-tx);
 }
 
 .search kbd {
@@ -496,7 +496,7 @@
   font: inherit;
 }
 .guide button:is(:hover, :focus-visible) {
-  border-color: var(--acc);
+  border-color: var(--acc-tx);
 }
 .guide button span,
 .guide a {
@@ -614,7 +614,7 @@
   border-radius: var(--r2);
   padding: 0 8px;
   font: inherit;
-  color: var(--acc);
+  color: var(--acc-tx);
   cursor: pointer;
   text-decoration: none;
   flex: none;
@@ -694,4 +694,8 @@
   margin-inline: 8px;
   color: var(--acc-tx);
   font-weight: 550;
+}
+
+.bellBadge::before {
+  content: attr(data-count);
 }

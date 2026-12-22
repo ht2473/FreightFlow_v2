@@ -184,6 +184,8 @@
 }
 
 .secret {
+  flex-wrap: wrap;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -445,4 +447,14 @@
 .queue ul {
   padding: 0;
   margin: 10px 0 0;
+}
+
+.secret small {
+  flex-basis: 100%;
+  color: var(--tx2);
+}
+.secret code {
+  min-width: min(120px, 100%);
+  overflow-wrap: anywhere;
+  user-select: all;
 }

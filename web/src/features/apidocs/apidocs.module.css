@@ -1,207 +1,290 @@
 .page {
   max-width: 1100px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
 }
-
-.steps {
-  margin: 0 0 12px;
-  padding-left: 20px;
+.page > section + section {
+  margin-top: 16px;
+}
+.page p a {
+  text-decoration: underline;
+}
+.page p {
   line-height: 1.55;
 }
-
-.steps li + li {
-  margin-top: 4px;
-}
-
-.code {
-  margin: 8px 0;
-  padding: 10px 12px;
-  /* Строки переносятся: без прокрутки блок не нужно делать фокусируемым (WCAG 2.1.1). */
-  overflow-wrap: anywhere;
-  font-size: 12.5px;
-  line-height: 1.5;
-  background: var(--bg2, var(--panel));
+.example {
+  min-width: 0;
+  background: var(--n3);
   border: 1px solid var(--line);
   border-radius: var(--r2);
+  margin-block: 12px;
+}
+.caption {
+  display: flex;
+  gap: 4px 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.caption strong {
+  font-weight: 550;
+  min-width: 0;
+}
+.caption small {
+  flex-basis: 100%;
+}
+.code {
+  margin: 0;
+  padding: 12px;
+  font: 12.5px / 1.6 var(--mono);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-
-.columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+.code code {
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
-
-@media (max-width: 900px) {
-  .columns {
-    grid-template-columns: 1fr;
-  }
+.topics {
+  margin-bottom: -6px;
 }
-
-.columns h4,
-.opBody h4 {
-  margin: 12px 0 4px;
+.topic + .topic {
+  border-top: 1px solid var(--line);
+}
+.topic > summary,
+.op > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  min-height: 40px;
+  padding: 8px 0;
+  font-weight: 550;
   font-size: 13px;
 }
-
+.topic > summary svg:first-child {
+  color: var(--acc-tx);
+}
+.page summary svg:last-child {
+  color: var(--tx2);
+  margin-left: auto;
+  flex: none;
+}
+.page details[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.page summary::-webkit-details-marker {
+  display: none;
+}
+.page summary:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: var(--r1);
+}
+.topic p,
+.facts {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.facts {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+  gap: 8px 18px;
+}
+.facts dt {
+  color: var(--tx2);
+}
+.facts dd {
+  margin: 0;
+}
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 165px auto;
+  align-items: end;
+  gap: 12px;
+}
+.filters > * {
+  min-width: 0;
+  margin: 0;
+}
+.empty {
+  margin-block: 18px 0;
+  color: var(--tx2);
+}
 .group {
-  margin-top: 18px;
+  margin-top: 22px;
 }
-
 .group h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
+  margin: 0 0 8px;
+  font-size: 14px;
 }
-
 .op {
   border: 1px solid var(--line);
   border-radius: var(--r2);
   margin-bottom: 6px;
 }
-
-.op summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  cursor: pointer;
-  list-style: none;
+.op > summary {
+  display: grid;
+  grid-template-columns: 63px minmax(0, 0.9fr) minmax(0, 1fr) 16px;
+  padding: 10px 12px;
+  min-height: 44px;
 }
-
-.op summary::-webkit-details-marker {
-  display: none;
-}
-
-.op summary:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
-.op[open] summary {
+.op[open] > summary {
   border-bottom: 1px solid var(--line);
 }
-
+.op[open] > summary,
+.op > summary:hover {
+  background: var(--n3);
+  border-radius: var(--r2);
+}
+.topic > summary:hover {
+  color: var(--acc-tx);
+}
 .method {
-  flex: none;
-  min-width: 58px;
+  font: 600 12px / 1.5 var(--mono);
+  text-align: center;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-align: center;
-  color: var(--acc-on);
-  background: var(--acc);
+  color: var(--acc-tx);
+  background: var(--acc-soft);
 }
-
 .method[data-method="get"] {
-  color: var(--tx1, inherit);
+  color: var(--tx);
   background: var(--info-bg);
 }
-
 .method[data-method="delete"] {
-  color: var(--tx1, inherit);
+  color: var(--tx);
   background: var(--crit-bg);
 }
-
 .method[data-method="put"],
 .method[data-method="patch"] {
-  color: var(--tx1, inherit);
+  color: var(--tx);
   background: var(--warn-bg);
 }
-
 .path {
   font-size: 13px;
+  min-width: 0;
 }
-
 .summary {
   color: var(--tx2);
+  font-weight: 400;
   font-size: 13px;
 }
-
 .opBody {
-  padding: 8px 12px 12px;
+  padding: 10px 12px;
 }
-
 .description {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   white-space: pre-line;
 }
-
 .note {
-  margin: 4px 0;
   color: var(--tx2);
   font-size: 12.5px;
+  margin: 6px 0;
 }
-
+.opBody h4 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
 .table {
   width: 100%;
   border-collapse: collapse;
   font-size: 12.5px;
 }
-
 .table th,
 .table td {
-  padding: 4px 8px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
-
 .table th {
   color: var(--tx2);
-  font-weight: 600;
+  font-weight: 550;
 }
-
 .req {
   color: var(--crit);
 }
-
-/* Ссылки в тексте отличаются не только цветом (WCAG 1.4.1). */
-.page p a,
-.page li a {
-  text-decoration: underline;
-}
-
-.columns > div {
-  min-width: 0;
-}
-
-/* Карточки в одном ряду сетки — без отступа сверху, чтобы верхние края совпадали. */
-.columns > * {
-  margin-top: 0;
-}
-
-.page {
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.columns > * {
-  min-width: 0;
-}
-.path,
-.summary {
-  min-width: 0;
-}
-.opBody {
-  overflow-x: auto;
-}
-@media (max-width: 900px) {
-  .op summary {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 6px 10px;
-    min-height: 48px;
+@container (max-width: 720px) {
+  .op > summary {
+    grid-template-columns: 60px minmax(0, 1fr) 16px;
+    gap: 6px 9px;
   }
   .summary {
     grid-column: 1 / -1;
+    grid-row: 2;
   }
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
+  .filters {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
-  .table {
+  .filters > :first-child {
+    grid-column: 1 / -1;
+  }
+  .table,
+  .table tbody,
+  .table tr {
     display: block;
-    overflow-x: auto;
   }
-  .steps {
-    padding-left: 18px;
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table tr {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .table td {
+    display: grid;
+    grid-template-columns: 5.7em minmax(0, 1fr);
+    gap: 4px;
+    padding: 3px 0;
+    border: 0;
+  }
+  .table td[data-label="Поле"],
+  .table td[data-label="Имя"] {
+    display: block;
+    font-weight: 600;
+  }
+  .table td:not(:first-child)::before {
+    content: attr(data-label);
+    color: var(--tx2);
+  }
+}
+@container (max-width: 460px) {
+  .facts,
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .topic > summary {
+    min-height: 44px;
+  }
+  .op > summary {
+    padding: 9px;
+  }
+  .caption {
+    padding: 6px 9px;
+  }
+  .code {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .opBody {
+    padding: 9px;
+  }
+  .method {
+    font-size: 11px;
+  }
+  .path {
+    font-size: 12px;
   }
 }

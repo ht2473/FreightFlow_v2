@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
-import { Badge, PageHeader, Section, Skeleton, TextField } from "@/shared/ui";
+import { Badge, Button, Section, Select, Skeleton, TextField } from "@/shared/ui";
 import { useDebounced } from "@/shared/useDebounced";
 import s from "./apidocs.module.css";
+import { Example, QuickStart } from "./QuickStart";
 
 /** Часть спецификации OpenAPI, нужная странице. */
 interface SchemaObj {
@@ -52,6 +54,15 @@ interface Spec {
 
 const methods = ["get", "post", "put", "patch", "delete"] as const;
 
+const sessionOnly = new Set([
+  "changePassword",
+  "beginTotpSetup",
+  "disableTotp",
+  "confirmTotp",
+  "listTokens",
+  "createToken",
+  "revokeToken",
+]);
 const permissionTitle: Record<string, string> = {
   authenticated: "любой вошедший",
 };
@@ -123,7 +134,7 @@ function SchemaTable({ spec, schema }: { spec: Spec; schema?: SchemaObj }) {
   if (sc.type === "array") {
     return (
       <>
-        <p className={s.note}>Массив {typeText(sc.items)}:</p>
+        <p className={s.note}>Массив {typeText(sc.items)}</p>
         <SchemaTable spec={spec} schema={sc.items} />
       </>
     );
@@ -144,12 +155,12 @@ function SchemaTable({ spec, schema }: { spec: Spec; schema?: SchemaObj }) {
       <tbody>
         {props.map(([name, p]) => (
           <tr key={name}>
-            <td>
+            <td data-label="Поле">
               <code>{name}</code>
               {sc.required?.includes(name) && <span className={s.req}> *</span>}
             </td>
-            <td>{typeText(p)}</td>
-            <td>{p.description ?? resolve(spec, p)?.description ?? ""}</td>
+            <td data-label="Тип">{typeText(p)}</td>
+            <td data-label="Описание">{p.description ?? resolve(spec, p)?.description ?? "—"}</td>
           </tr>
         ))}
       </tbody>
@@ -166,7 +177,27 @@ function curl(method: string, path: string, op: Operation, origin: string): stri
   return lines.join(" \\\n");
 }
 
-function OperationView({ spec, method, path, op }: { spec: Spec; method: string; path: string; op: Operation }) {
+type OperationProps = { spec: Spec; method: string; path: string; op: Operation };
+
+function OperationView(props: OperationProps) {
+  const { op, method, path } = props;
+  const [expanded, toggle] = useState(false);
+  return (
+    <details className={s.op} id={op.operationId} onToggle={(e) => toggle(e.currentTarget.open)}>
+      <summary>
+        <span className={s.method} data-method={method}>
+          {method.toUpperCase()}
+        </span>
+        <code className={s.path}>{path}</code>
+        <span className={s.summary}>{op.summary}</span>
+        <ChevronDown size={16} aria-hidden />
+      </summary>
+      {expanded && <OperationDetails {...props} />}
+    </details>
+  );
+}
+
+function OperationDetails({ spec, method, path, op }: OperationProps) {
   const params = (op.parameters ?? [])
     .map((p) => (p.$ref ? spec.components.parameters[refName(p.$ref)] : p))
     .filter(Boolean) as Param[];
@@ -175,101 +206,77 @@ function OperationView({ spec, method, path, op }: { spec: Spec; method: string;
   const okSchema = ok?.[1].content?.["application/json"]?.schema;
   const perm = op["x-permission"] ?? "";
   return (
-    <details className={s.op} id={op.operationId}>
-      <summary>
-        <span className={s.method} data-method={method}>
-          {method.toUpperCase()}
-        </span>
-        <code className={s.path}>{path}</code>
-        <span className={s.summary}>{op.summary}</span>
-      </summary>
-      <div className={s.opBody}>
-        {op.description && <p className={s.description}>{op.description}</p>}
-        <p className={s.note}>
-          Право: <Badge plain>{permissionTitle[perm] ?? perm}</Badge> · операция <code>{op.operationId}</code>
-        </p>
-        {params.length > 0 && (
-          <>
-            <h4>Параметры</h4>
-            <table className={s.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Имя</th>
-                  <th scope="col">Где</th>
-                  <th scope="col">Тип</th>
-                  <th scope="col">Описание</th>
+    <div className={s.opBody}>
+      {op.description && <p className={s.description}>{op.description}</p>}
+      <p className={s.note}>
+        Доступ · <Badge plain>{permissionTitle[perm] ?? perm}</Badge> · операция <code>{op.operationId}</code>
+      </p>
+      {params.length > 0 && (
+        <>
+          <h4>Параметры</h4>
+          <table className={s.table}>
+            <thead>
+              <tr>
+                <th scope="col">Имя</th>
+                <th scope="col">Где</th>
+                <th scope="col">Тип</th>
+                <th scope="col">Описание</th>
+              </tr>
+            </thead>
+            <tbody>
+              {params.map((p) => (
+                <tr key={`${p.in}-${p.name}`}>
+                  <td data-label="Имя">
+                    <code>{p.name}</code>
+                    {p.required && <span className={s.req}> *</span>}
+                  </td>
+                  <td data-label="Где">{p.in === "path" ? "путь" : p.in === "query" ? "запрос" : p.in}</td>
+                  <td data-label="Тип">{typeText(p.schema)}</td>
+                  <td data-label="Описание">{p.description ?? "—"}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {params.map((p) => (
-                  <tr key={`${p.in}-${p.name}`}>
-                    <td>
-                      <code>{p.name}</code>
-                      {p.required && <span className={s.req}> *</span>}
-                    </td>
-                    <td>{p.in === "path" ? "путь" : p.in === "query" ? "запрос" : p.in}</td>
-                    <td>{typeText(p.schema)}</td>
-                    <td>{p.description ?? ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-        {body && (
-          <>
-            <h4>Тело запроса — {typeText(body)}</h4>
-            <SchemaTable spec={spec} schema={body} />
-          </>
-        )}
-        {ok && (
-          <>
-            <h4>
-              Ответ {ok[0]} — {ok[1].description}
-              {okSchema ? ` (${typeText(okSchema)})` : ""}
-            </h4>
-            {okSchema && <SchemaTable spec={spec} schema={okSchema} />}
-          </>
-        )}
-        <h4>Пример</h4>
-        <pre className={s.code}>{curl(method, path, op, window.location.origin)}</pre>
-      </div>
-    </details>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {body && (
+        <>
+          <h4>Тело запроса — {typeText(body)}</h4>
+          <SchemaTable spec={spec} schema={body} />
+        </>
+      )}
+      {ok && (
+        <>
+          <h4>
+            Ответ {ok[0]} — {ok[1].description}
+            {okSchema ? ` (${typeText(okSchema)})` : ""}
+          </h4>
+          {okSchema && <SchemaTable spec={spec} schema={okSchema} />}
+        </>
+      )}
+      {sessionOnly.has(op.operationId) ? (
+        <p className={s.note}>
+          Только в сеансе браузера.{" "}
+          <Link to="/profile" hash={path.startsWith("/me/tokens") ? "tokens" : "security"}>
+            Перейти в профиль
+          </Link>
+        </p>
+      ) : (
+        <>
+          {(body || path.includes("{") || params.some((p) => p.required)) && (
+            <p className={s.note}>
+              Перед запуском укажите значения обязательных полей, отмеченных звёздочкой, и замените заполнители.
+            </p>
+          )}
+          <Example
+            title={`${method.toUpperCase()} ${path} · cURL`}
+            text={curl(method, path, op, window.location.origin)}
+          />
+        </>
+      )}
+    </div>
   );
 }
-
-const verifyPython = `import hmac, hashlib, time
-
-def verify(secret: str, timestamp: str, body: bytes, signature: str) -> bool:
-    if abs(time.time() - int(timestamp)) > 300:  # не старше 5 минут
-        return False
-    mac = hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256)
-    return hmac.compare_digest("sha256=" + mac.hexdigest(), signature)`;
-
-const verifyNode = `import { createHmac, timingSafeEqual } from "node:crypto";
-
-export function verify(secret, timestamp, body, signature) {
-  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
-  const want = "sha256=" + createHmac("sha256", secret).update(\`\${timestamp}.\${body}\`).digest("hex");
-  return want.length === signature.length && timingSafeEqual(Buffer.from(want), Buffer.from(signature));
-}`;
-
-const webhookSample = `POST https://example.com/freightflow
-X-FreightFlow-Event: alert.created
-X-FreightFlow-Delivery: 01a1…
-X-FreightFlow-Timestamp: 1793716000
-X-FreightFlow-Signature: sha256=5d1c…
-
-{
-  "id": "01a1…",
-  "event": "alert.created",
-  "sentAt": "2026-11-03T17:00:00Z",
-  "data": {
-    "event": "alert.created",
-    "link": "https://…/alerts?alert=01a1…",
-    "alert": { "id": "…", "title": "Аварийная работа (новая): …", "severity": "critical", "kind": "roadworks", … }
-  }
-}`;
 
 function ApiDocs() {
   const spec = useQuery({
@@ -283,6 +290,7 @@ function ApiDocs() {
     },
     staleTime: 300_000,
   });
+  const [method, selectMethod] = useState("all");
   const [text, setText] = useState("");
   const q = useDebounced(text.trim().toLowerCase(), 150);
   const groups = useMemo(() => {
@@ -294,97 +302,67 @@ function ApiDocs() {
     for (const [path, item] of Object.entries(sp.paths)) {
       for (const m of methods) {
         const op = item[m];
-        if (!op) {
+        if (!op || (method !== "all" && m !== method)) {
           continue;
         }
-        const hay = `${path} ${op.summary ?? ""} ${op.operationId} ${op.description ?? ""}`.toLowerCase();
-        if (q && !hay.includes(q)) {
+        const hay =
+          `${m} ${path} ${op["x-permission"] ?? ""} ${op.summary ?? ""} ${op.operationId} ${op.description ?? ""}`.toLowerCase();
+        if (q && !q.split(/\s+/).every((part) => hay.includes(part))) {
           continue;
         }
         const tag = op.tags?.[0] ?? "other";
         byTag.set(tag, [...(byTag.get(tag) ?? []), { method: m, path, op }]);
       }
     }
-    return (sp.tags ?? []).map((t) => ({ tag: t, ops: byTag.get(t.name) ?? [] })).filter((g) => g.ops.length > 0);
-  }, [spec.data, q]);
+    const tags = sp.tags ?? [];
+    const other = [...byTag.keys()]
+      .filter((name) => !tags.some((t) => t.name === name))
+      .map((name) => ({ name, description: name === "other" ? "Прочие операции" : name }));
+    return [...tags, ...other].map((t) => ({ tag: t, ops: byTag.get(t.name) ?? [] })).filter((g) => g.ops.length > 0);
+  }, [spec.data, q, method]);
   const count = groups.reduce((n, g) => n + g.ops.length, 0);
-  const origin = window.location.origin;
+  const filtered = !!text || method !== "all";
+  const reset = () => {
+    setText("");
+    selectMethod("all");
+  };
 
   return (
     <div className={s.page}>
-      <PageHeader title="API" subtitle="Доступ к данным и расчётам по токену" />
-      <Section title="Начало работы">
-        <ol className={s.steps}>
-          <li>
-            Выпустите токен в <Link to="/profile">профиле</Link> («Токены API»): отметьте нужные права и срок действия.
-            Значение показывается один раз.
-          </li>
-          <li>
-            Передавайте его в заголовке <code>Authorization: Bearer &lt;токен&gt;</code>. Адрес API —{" "}
-            <code>{origin}/api/v1</code>, спецификация OpenAPI 3 —{" "}
-            <a href="/api/v1/openapi.json">/api/v1/openapi.json</a> (для генераторов клиентов).
-          </li>
-          <li>
-            Лимит — 300 запросов подряд на токен, затем 5 в секунду; расчёты маршрутов — 60 подряд, затем 1 в секунду.
-            Сверх лимита — ответ 429.
-          </li>
-          <li>
-            Ошибки — <code>application/problem+json</code>: <code>status</code>, <code>title</code>, <code>detail</code>
-            , <code>errors</code> по полям. Права операции указаны у каждой: токен получает пересечение прав владельца и
-            выбранных при выпуске.
-          </li>
-          <li>
-            События в реальном времени — поток Server-Sent Events <code>GET /api/v1/events</code> (новые алерты,
-            уведомления, публикации данных, ход расчётов); после разрыва передайте <code>Last-Event-ID</code> —
-            пропущенное будет дослано.
-          </li>
-        </ol>
-        <pre
-          className={s.code}
-        >{`curl -H "Authorization: Bearer $FF_TOKEN" "${origin}/api/v1/facilities?type=warehouse&limit=10"`}</pre>
-      </Section>
-
-      <Section title="Вебхуки">
-        <p>
-          Вебхук передаёт новые алерты правил с каналом «Вебхук» во внешнюю систему: POST с JSON на ваш адрес HTTPS
-          (адреса внутренней сети не принимаются). Добавляются в <Link to="/profile">профиле</Link>; секрет подписи
-          показывается один раз. Ответ 2xx — доставлено; 4xx (кроме 408 и 429) — доставка прекращается; иначе — до 8
-          повторов с растущей паузой. Журнал доставок — в профиле. Событие <code>ping</code> — пробная доставка.
-        </p>
-        <pre className={s.code}>{webhookSample}</pre>
-        <p>
-          Подпись: <code>X-FreightFlow-Signature = "sha256=" + hex(HMAC-SHA256(секрет, метка + "." + тело))</code>,
-          метка — <code>X-FreightFlow-Timestamp</code> (секунды Unix). Проверяйте подпись и отбрасывайте запросы со
-          старой меткой.
-        </p>
-        <div className={s.columns}>
-          <div>
-            <h4>Python</h4>
-            <pre className={s.code}>{verifyPython}</pre>
-          </div>
-          <div>
-            <h4>Node.js</h4>
-            <pre className={s.code}>{verifyNode}</pre>
-          </div>
-        </div>
-      </Section>
-
+      <QuickStart />
       <Section
         title="Операции"
-        description={spec.data ? `Версия ${spec.data.info.version}; операций: ${count}` : undefined}
+        actions={
+          spec.data && (
+            <span className={s.note} role="status">
+              Версия {spec.data.info.version} · найдено {count}
+            </span>
+          )
+        }
       >
-        <TextField
-          label="Найти операцию"
-          placeholder="Путь, название, например «алерт» или /facilities"
-          value={text}
-          onChange={setText}
-        />
+        <div className={s.filters}>
+          <TextField label="Найти операцию" placeholder="Путь, название или право" value={text} onChange={setText} />
+          <Select
+            label="Метод"
+            value={method}
+            onChange={selectMethod}
+            options={[{ id: "all", label: "Все методы" }, ...methods.map((id) => ({ id, label: id.toUpperCase() }))]}
+          />
+          <Button isDisabled={!filtered} onPress={reset}>
+            Сбросить
+          </Button>
+        </div>
         {spec.isPending ? (
           <Skeleton height={200} />
         ) : spec.error ? (
           <div className="notice notice-error" role="alert">
-            Не удалось загрузить спецификацию.
+            Не удалось загрузить спецификацию.{" "}
+            <Button size="sm" onPress={() => void spec.refetch()}>
+              Повторить
+            </Button>
           </div>
+        ) : count === 0 ? (
+          <p className={s.empty}>Совпадений нет. Измените запрос или сбросьте фильтры.</p>
         ) : (
           groups.map((g) => (
             <section key={g.tag.name} className={s.group} aria-label={g.tag.description ?? g.tag.name}>

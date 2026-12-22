@@ -18,7 +18,7 @@
 }
 
 .mapLink:hover {
-  color: var(--acc);
+  color: var(--acc-tx);
 }
 
 .method {

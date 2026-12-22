@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, MoreHorizontal, Search, Users } from "lucide-react";
+import { MoreHorizontal, Search, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Input, Menu, MenuItem, MenuTrigger, Popover, SearchField, Separator } from "react-aria-components";
 import { Controller, useForm } from "react-hook-form";
@@ -28,6 +28,7 @@ import {
   Skeleton,
   tableClass,
 } from "@/shared/ui";
+import { CopyValue } from "@/shared/ui/CopyValue";
 import { applyServerErrors, FormTextField } from "@/shared/ui/form";
 import { toast } from "@/shared/ui/toast";
 import s from "./admin.module.css";
@@ -530,14 +531,7 @@ function InviteDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
       >
         <div className={s.secret}>
           <code>{created.link}</code>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Скопировать ссылку"
-            onPress={() => void navigator.clipboard.writeText(created.link).then(() => toast.success("Скопировано"))}
-          >
-            <Copy size={15} aria-hidden />
-          </Button>
+          <CopyValue value={created.link} compact label="Скопировать ссылку" />
         </div>
       </Modal>
     );

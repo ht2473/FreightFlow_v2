@@ -188,10 +188,14 @@ function Workspace({ pathname }: { pathname: string }) {
             {!compact && <span>Москва / </span>}
             <b>{title}</b>
           </div>
-          <AriaButton aria-label="Поиск по системе" className={s.search} onPress={() => palette.setOpen(true)}>
+          <AriaButton
+            aria-label={compact ? "Поиск по системе" : "Поиск по системе Ctrl K"}
+            aria-keyshortcuts="Control+k Meta+k"
+            className={s.search}
+            onPress={() => palette.setOpen(true)}
+          >
             <Search size={15} aria-hidden />
-            <span className={s.searchLabel}>Поиск по системе</span>
-            <kbd>Ctrl K</kbd>
+            <span className={s.searchLabel}>Поиск по системе</span> <kbd>Ctrl K</kbd>
           </AriaButton>
           <NotificationBell />
           <UserMenu name={user.name} />

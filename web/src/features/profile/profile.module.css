@@ -56,6 +56,8 @@
 }
 
 .secret {
+  flex-wrap: wrap;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -134,4 +136,14 @@ nav.jump button:hover {
 }
 .prefs .jump {
   margin: 0;
+}
+
+.secret small {
+  flex-basis: 100%;
+  color: var(--tx2);
+}
+.secret code {
+  min-width: min(120px, 100%);
+  overflow-wrap: anywhere;
+  user-select: all;
 }

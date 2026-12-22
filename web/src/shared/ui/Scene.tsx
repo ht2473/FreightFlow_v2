@@ -43,6 +43,7 @@ export type SceneKind =
   | "metrics"
   | "bridge"
   | "server"
+  | "api"
   | "junction";
 
 const sky = "#91a2ed",
@@ -75,6 +76,27 @@ function Grove({ x, y }: { x: number; y: number }) {
 
 function City({ kind }: { kind: SceneKind }) {
   switch (kind) {
+    case "api":
+      return (
+        <>
+          <path d="M22 100L150 39 278 100 149 159Z" fill={paper} />
+          <path d="M85 107 49 90 76 77M197 122 248 97 202 75" stroke={mint} strokeWidth="5" fill="none" />
+          <path d="M77 106 86 110 205 52 196 48Z" fill={edge} />
+          <path d="M77 106V60L167 14 178 19V107L86 151 77 146Z" fill={sky} />
+          <path d="M86 64L178 19V107L86 151Z" fill={violet} />
+          <path
+            d="M114 85 101 102 114 106M148 68 161 72 148 89M138 65 124 110"
+            stroke="white"
+            fill="none"
+            strokeWidth="6"
+          />
+          <circle cx="49" cy="90" r="8" fill={gold} />
+          <circle cx="248" cy="97" r="8" fill={mint} />
+          <path d="M196 100l20 10v22l-20-10Z" fill={sky} />
+          <path d="M216 110l20-10v22l-20 10Z" fill={violet} />
+          <path d="M196 100l20-10 20 10-20 10Z" fill={light} stroke={edge} />
+        </>
+      );
     case "server":
       return (
         <>

@@ -73,11 +73,7 @@ export function NotificationBell() {
     >
       <AriaButton className={`${iconButtonClass} ${s.bell}`} aria-label={label}>
         <Bell size={18} strokeWidth={1.7} aria-hidden />
-        {unread > 0 && (
-          <span className={s.bellBadge} aria-hidden>
-            {unread > 99 ? "99+" : unread}
-          </span>
-        )}
+        {unread > 0 && <span className={s.bellBadge} data-count={unread > 99 ? "99+" : unread} aria-hidden />}
       </AriaButton>
       <Popover className={popoverClass} placement="bottom end">
         <Dialog className={s.notificationPanel} aria-label="Уведомления">

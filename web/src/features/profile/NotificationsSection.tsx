@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
+import { Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, type Me } from "@/shared/auth";
@@ -18,6 +18,7 @@ import {
   TextField,
   tableClass,
 } from "@/shared/ui";
+import { CopyValue } from "@/shared/ui/CopyValue";
 import { toast } from "@/shared/ui/toast";
 import s from "./profile.module.css";
 
@@ -43,7 +44,11 @@ export function NotificationsSection({ me }: { me: Me }) {
     <>
       <SettingsSection manage={can(me, "alerts.manage")} />
       <TelegramSection />
-      {can(me, "alerts.own") && <WebhooksSection />}
+      {can(me, "alerts.own") && (
+        <div id="webhooks" tabIndex={-1}>
+          <WebhooksSection />
+        </div>
+      )}
     </>
   );
 }
@@ -246,7 +251,7 @@ function WebhooksSection() {
   return (
     <Section
       title="Вебхуки"
-      description="Канал «Вебхук» отправляет JSON по HTTPS (POST) с подписью HMAC-SHA256."
+      description="Алерты по HTTPS с подписью HMAC-SHA256."
       flush
       actions={
         <Button size="sm" onPress={() => setAdding(true)} isDisabled={(list.data?.length ?? 0) >= 5}>
@@ -258,7 +263,7 @@ function WebhooksSection() {
         <Skeleton height={60} />
       ) : (list.data ?? []).length === 0 ? (
         <EmptyState illustration="hooks" icon={<WebhookIcon size={20} strokeWidth={1.7} />} title="Вебхуков нет">
-          <p>Вебхук передаёт алерты во внешнюю систему: диспетчерскую, чат, трекер задач.</p>
+          <p>Подключите диспетчерскую, чат или трекер задач.</p>
         </EmptyState>
       ) : (
         <table className={tableClass} aria-label="Вебхуки">
@@ -383,18 +388,7 @@ function WebhooksSection() {
       >
         <div className={s.secret}>
           <code>{secret}</code>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Скопировать"
-            onPress={() => {
-              if (secret) {
-                void navigator.clipboard.writeText(secret).then(() => toast.success("Скопировано"));
-              }
-            }}
-          >
-            <Copy size={15} aria-hidden />
-          </Button>
+          <CopyValue value={secret ?? ""} compact label="Скопировать" />
         </div>
       </Modal>
 

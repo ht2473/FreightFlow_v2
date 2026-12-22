@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { addDays } from "date-fns";
-import { Copy, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { $api, type Schemas } from "@/shared/api/client";
 import type { Me } from "@/shared/auth";
 import { ago, date } from "@/shared/format";
 import { Button, Checkbox, cellClass, EmptyState, Modal, Section, Select, Skeleton, tableClass } from "@/shared/ui";
+import { CopyValue } from "@/shared/ui/CopyValue";
 import { applyServerErrors, FormTextField } from "@/shared/ui/form";
 import { toast } from "@/shared/ui/toast";
 import s from "./profile.module.css";
@@ -39,7 +40,7 @@ export function TokensSection({ me }: { me: Me }) {
       title="Токены API"
       description={
         <>
-          Доступ к API без браузера: заголовок <code>Authorization: Bearer &lt;токен&gt;</code>.
+          Для скриптов и внешних приложений. <a href="/api-docs">Примеры запросов</a>
         </>
       }
       actions={
@@ -55,7 +56,7 @@ export function TokensSection({ me }: { me: Me }) {
         </div>
       ) : active.length === 0 ? (
         <EmptyState illustration="access" icon={<KeyRound size={20} strokeWidth={1.7} />} title="Токенов нет">
-          Выпустите токен, чтобы обращаться к API из скриптов и внешних систем.
+          При выпуске выберите права и срок действия.
         </EmptyState>
       ) : (
         <table className={tableClass}>
@@ -115,18 +116,7 @@ export function TokensSection({ me }: { me: Me }) {
       >
         <div className={s.secret}>
           <code>{created}</code>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Скопировать"
-            onPress={() => {
-              if (created) {
-                void navigator.clipboard.writeText(created).then(() => toast.success("Скопировано"));
-              }
-            }}
-          >
-            <Copy size={15} aria-hidden />
-          </Button>
+          <CopyValue value={created ?? ""} compact label="Скопировать" />
         </div>
       </Modal>
 
