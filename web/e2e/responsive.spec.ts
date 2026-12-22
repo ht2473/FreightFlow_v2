@@ -281,3 +281,23 @@ test("Обстановка — панель действий помещаетс�
     expect(outside, `Ширина ${width} пикселей`).toEqual([]);
   }
 });
+
+test("Без WebGL 2 остаются доступны таблица аналитики и панель карты",async ({page})=>{
+ test.skip(!analyst.email);
+ await page.addInitScript(()=>{
+   HTMLCanvasElement.prototype.getContext=new Proxy(HTMLCanvasElement.prototype.getContext,{
+     apply(target,canvas,args){
+       return args[0]==="webgl2"?null:Reflect.apply(target,canvas,args);
+     }
+   });
+ });
+ await login(page,analyst,"/analytics");
+ const unavailable=page.getByText("Карта недоступна",{exact:true});
+ await expect(unavailable).toBeVisible();
+ await expect(page.locator("main table").first()).toBeVisible();
+ await page.setViewportSize({width:1440,height:840});
+ await page.goto("/map");
+ await expect(unavailable).toBeVisible();
+ await expect(page.getByText("Загрузка карты…",{exact:true})).toBeHidden();
+ await expect(page.getByText("Поиск объекта",{exact:true}).first()).toBeVisible();
+});

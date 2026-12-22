@@ -229,7 +229,7 @@ export function MetricMap({
   return (
     <div className={s.mapWrap}>
       <section ref={hostRef} className={s.map} aria-label={label} />
-      {values.length > 0 && (
+      {map && values.length > 0 && (
         <ul className={s.legend} aria-label="Легенда картограммы">
           {legend.map((l) => (
             <li key={l.text}>

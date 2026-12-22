@@ -1,5 +1,6 @@
-import { Map as MapLibreMap, type StyleSpecification, setWorkerUrl } from "maplibre-gl";
+import { GPUInitializationError, Map as MapLibreMap, type StyleSpecification, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import s from "./unavailable.module.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 // Воркер — отдельным файлом с нашего сервера: при предварительной сборке зависимостей
@@ -68,25 +69,45 @@ export function lockToBounds(m: MapLibreMap): void {
 export function mountMap(
   host: HTMLElement,
   init: { center: [number, number]; zoom: number; style: StyleSpecification },
-): MapLibreMap {
+): MapLibreMap | null {
   if (!map || !container) {
     container = document.createElement("div");
     container.className = "ff-map";
     host.appendChild(container);
-    const created = new MapLibreMap({
-      container,
-      style: init.style,
-      center: init.center,
-      zoom: init.zoom,
-      minZoom: MIN_ZOOM,
-      maxZoom: 18,
-      // Плоская 2D-карта: без поворота и наклона.
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
-      attributionControl: false,
-      locale: { "Map.Title": "Карта" },
-    });
+    let created: MapLibreMap;
+    try {
+      created = new MapLibreMap({
+        container,
+        style: init.style,
+        center: init.center,
+        zoom: init.zoom,
+        minZoom: MIN_ZOOM,
+        maxZoom: 18,
+        // Плоская 2D-карта: без поворота и наклона.
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        attributionControl: false,
+        locale: { "Map.Title": "Карта" },
+      });
+    } catch (error) {
+      container.remove();
+      container = null;
+      if (!(error instanceof GPUInitializationError)) throw error;
+      // Ограничение браузера касается только карты. Панель, таблицы и фильтры остаются доступны.
+      const notice = document.createElement("div");
+      notice.className = s.unavailable ?? "";
+      notice.setAttribute("role", "status");
+      const title = document.createElement("strong");
+      title.textContent = "Карта недоступна";
+      const hint = document.createElement("span");
+      hint.textContent =
+        "Для карты нужен WebGL 2. Включите аппаратное ускорение в браузере или откройте страницу в другом браузере.";
+      notice.append(title, hint);
+      host.appendChild(notice);
+      container = notice;
+      return null;
+    }
     created.touchZoomRotate.disableRotation();
     created.keyboard.disableRotation();
     lockToBounds(created);
@@ -105,6 +126,7 @@ export function mountMap(
 /** Отсоединяет карту от страницы. */
 export function unmountMap() {
   container?.remove();
+  if (!map) container = null;
 }
 
 /**

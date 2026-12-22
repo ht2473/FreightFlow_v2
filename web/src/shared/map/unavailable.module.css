@@ -1,0 +1,24 @@
+.unavailable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  height: 100%;
+  overflow: auto;
+  padding: 12px;
+  gap: 6px;
+  background: var(--acc-soft);
+  text-align: center;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.unavailable span {
+  max-width: 36ch;
+}
+/* Без полотна карты не показываем инструменты, легенду и индикатор загрузки поверх пояснения. */
+[data-map-surface]:has(> .unavailable) {
+  touch-action: auto;
+}
+[data-map-surface]:has(> .unavailable) ~ * {
+  display: none;
+}

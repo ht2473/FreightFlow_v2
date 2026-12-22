@@ -852,7 +852,7 @@ function RouteMap({
 
   return (
     <section className={s.mapArea} aria-label="Карта маршрута">
-      <div ref={hostRef} className={s.mapHost} />
+      <div ref={hostRef} className={s.mapHost} data-map-surface />
       <MapZoom map={map} />
       {isochrones ? (
         <div className={s.legend} aria-hidden>

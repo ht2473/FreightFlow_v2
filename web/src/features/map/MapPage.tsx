@@ -724,7 +724,7 @@ function MapWorkspace() {
         />
       </MapPanel>
       <section className={s.mapArea} data-busy={!!(drawMode || drawn || here)} aria-label={m.mapLabel}>
-        <div ref={hostRef} className={s.mapHost} />
+        <div ref={hostRef} className={s.mapHost} data-map-surface />
         {waiting && basemap.data !== false && (
           <div className={s.progress} role="status">
             {slow ? "Карта загружается дольше обычного" : "Загрузка карты…"}

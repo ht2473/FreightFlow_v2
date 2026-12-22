@@ -154,7 +154,7 @@ export function MainMap({
 
   return (
     <section className={s.mapArea} aria-label={label ?? "Карта сценария"}>
-      <div ref={hostRef} className={s.mapHost} />
+      <div ref={hostRef} className={s.mapHost} data-map-surface />
       {label && <div className={s.mapLabel}>{label}</div>}
       {hint && (
         <div className={s.hint} role="status">
