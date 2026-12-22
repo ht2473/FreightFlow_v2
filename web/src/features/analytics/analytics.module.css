@@ -100,6 +100,9 @@
 }
 
 .tip {
+  width: max-content;
+  max-width: calc(50% - 14px);
+  overflow-wrap: anywhere;
   position: absolute;
   z-index: 5;
   display: flex;

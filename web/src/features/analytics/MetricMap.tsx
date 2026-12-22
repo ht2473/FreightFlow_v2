@@ -10,6 +10,7 @@ import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/i
 import { emptyStyle, useBasemapAvailable } from "@/shared/map/style";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import s from "./analytics.module.css";
+import { breaks } from "./breaks";
 
 /** Смесь двух цветов #rrggbb в доле t. */
 export function mix(a: string, b: string, t: number): string {
@@ -22,22 +23,6 @@ export function mix(a: string, b: string, t: number): string {
         .padStart(2, "0"),
     )
     .join("")}`;
-}
-
-/** Границы классов по квантилям: не больше n классов, без повторов. */
-export function breaks(values: number[], n = 5): number[] {
-  const s = [...values].filter(Number.isFinite).sort((a, b) => a - b);
-  if (s.length === 0) {
-    return [];
-  }
-  const out: number[] = [];
-  for (let i = 1; i < n; i++) {
-    const v = s[Math.min(s.length - 1, Math.floor((i * s.length) / n))] ?? 0;
-    if (out.length === 0 || v > (out[out.length - 1] ?? -Infinity)) {
-      out.push(v);
-    }
-  }
-  return out;
 }
 
 export interface ChoroplethFeature {
@@ -75,7 +60,13 @@ export function MetricMap({
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [expanded, setExpanded] = useState(true);
   const legendId = useId();
-  const [hover, setHover] = useState<{ x: number; y: number; f: ChoroplethFeature } | null>(null);
+  const [hover, setHover] = useState<{
+    x: number;
+    y: number;
+    leftSide: boolean;
+    above: boolean;
+    f: ChoroplethFeature;
+  } | null>(null);
   const palette = useMemo(() => {
     void theme;
     return readPalette();
@@ -197,7 +188,17 @@ export function MetricMap({
     const move = (e: MapMouseEvent) => {
       const f = pick(e);
       map.getCanvas().style.cursor = f && selectRef.current ? "pointer" : "";
-      setHover(f ? { x: e.point.x, y: e.point.y, f } : null);
+      setHover(
+        f
+          ? {
+              x: e.point.x,
+              y: e.point.y,
+              leftSide: e.point.x > map.getContainer().clientWidth / 2,
+              above: e.point.y > map.getContainer().clientHeight / 2,
+              f,
+            }
+          : null,
+      );
     };
     const click = (e: MapMouseEvent) => {
       const f = pick(e);
@@ -209,10 +210,14 @@ export function MetricMap({
     map.on("mousemove", move);
     map.on("click", click);
     map.on("mouseout", leave);
+    map.on("movestart", leave);
+    map.on("resize", leave);
     return () => {
       map.off("mousemove", move);
       map.off("click", click);
       map.off("mouseout", leave);
+      map.off("movestart", leave);
+      map.off("resize", leave);
     };
   }, [map]);
 
@@ -253,7 +258,15 @@ export function MetricMap({
         </div>
       )}
       {hover && (
-        <div className={s.tip} style={{ left: hover.x + 12, top: hover.y + 12 }} aria-hidden>
+        <div
+          className={s.tip}
+          style={{
+            left: hover.x + (hover.leftSide ? -10 : 10),
+            top: hover.y + (hover.above ? -10 : 10),
+            transform: `translate(${hover.leftSide ? "-100%" : "0"}, ${hover.above ? "-100%" : "0"})`,
+          }}
+          aria-hidden
+        >
           <b>{hover.f.label}</b>
           <span>{format(hover.f.value)}</span>
         </div>
