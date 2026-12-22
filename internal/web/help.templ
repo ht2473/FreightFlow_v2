@@ -4,14 +4,19 @@ import (
 	"fmt"
 
 	"freightflow/internal/analytics"
+	"freightflow/internal/identity"
 	"freightflow/internal/ingest"
+	"freightflow/internal/platform/httpx"
 )
 
 templ helpLayout(p page, current string) {
 	<!DOCTYPE html>
-	<html lang="ru" if p.Theme != "" {
-		data-theme={ p.Theme }
-	}>
+	<html
+		lang="ru"
+		if p.Theme != "" {
+			data-theme={ p.Theme }
+		}
+	>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -35,18 +40,59 @@ templ helpLayout(p page, current string) {
 					<ul>
 						for _, it := range helpPages {
 							<li>
-								<a href={ templ.SafeURL(it.Path) } if it.Path == current {
-									aria-current="page"
-								}>{ it.Title }</a>
+								<a
+									href={ templ.SafeURL(it.Path) }
+									if it.Path == current {
+										aria-current="page"
+									}
+								>{ it.Title }</a>
 							</li>
 						}
 					</ul>
 				</nav>
 				<main id="content" class="help-main">
 					<h1>{ p.Title }</h1>
+					if current != "/help/about" {
+						<div class="help-find" hidden>
+							<label for="help-q" class="visually-hidden">Поиск на странице</label>
+							<input class="input" type="search" id="help-q" placeholder="Поиск на странице" autocomplete="off"/>
+							<span role="status" class="help-meta"></span>
+							<button class="btn btn-sm" type="button" hidden>Сбросить</button>
+						</div>
+					}
 					{ children... }
+					<a class="help-up" href="#content">К началу ↑</a>
 				</main>
 			</div>
+			if current != "/help/about" {
+				<script nonce={ httpx.CSPNonce(ctx) }>
+(() => {
+ const find = document.querySelector(".help-find");
+ const field = find.querySelector("input");
+ const reset = find.querySelector("button");
+ const normalize = text => text.toLowerCase().replaceAll("ё", "е").replace(/\s+/g," ").trim();
+ const items = Array.from(document.querySelectorAll("[data-search-entry]"), node => [node, normalize(node.textContent)]);
+ const groups = document.querySelectorAll("[data-help-group]");
+ const index = document.querySelector(".help-toc");
+ function update(){
+   const query = normalize(field.value).split(" ").filter(Boolean);
+   let count = 0;
+   for (const [node, text] of items) {
+     node.hidden = !query.every(word => text.includes(word));
+     if(!node.hidden) count++;
+   }
+   for(const g of groups) g.hidden = !g.querySelector("[data-search-entry]:not([hidden])");
+   if(index) index.hidden = query.length>0;
+   find.querySelector("[role=status]").textContent = count ? count+" из "+items.length : "Совпадений нет";
+   reset.hidden = !query.length;
+ }
+ field.addEventListener("input", update);
+ reset.addEventListener("click",()=>{field.value="";update();field.focus()});
+ window.addEventListener("hashchange",()=>{ if(field.value){field.value="";update()} });
+ if(items.length){find.hidden=false;update()}
+})();
+</script>
+			}
 		</body>
 	</html>
 }
@@ -84,8 +130,7 @@ templ mdBlocks(blocks []mdBlock) {
 templ helpMethodsPage(p page, current string, groups []methodGroup) {
 	@helpLayout(p, current) {
 		<p class="help-lead">
-			Каждый показатель считается по открытым данным с указанной методикой; расчётные значения в интерфейсе помечены «модель».
-			Показатель пересчитывается при изменении исходных данных.
+			Ищите по названию, коду или формуле. Расчётные значения отмечены в системе как «модель».
 		</p>
 		<nav aria-label="Группы показателей" class="help-toc">
 			<ul>
@@ -95,7 +140,7 @@ templ helpMethodsPage(p page, current string, groups []methodGroup) {
 			</ul>
 		</nav>
 		for _, g := range groups {
-			<section aria-labelledby={ groupID(g.Title) }>
+			<section data-help-group aria-labelledby={ groupID(g.Title) }>
 				<h2 id={ groupID(g.Title) }>{ g.Title }</h2>
 				for _, m := range g.Metrics {
 					@methodCard(m)
@@ -106,33 +151,34 @@ templ helpMethodsPage(p page, current string, groups []methodGroup) {
 }
 
 templ methodCard(m analytics.Def) {
-	<article class="help-card" id={ m.Code }>
+	<article data-search-entry class="help-card" id={ m.Code }>
 		<h3>{ m.Title }</h3>
 		<p class="help-meta">
 			<code>{ m.Code }</code>
 			if m.Unit != "" {
 				· { m.Unit }
 			}
-			· уровни: { levelsText(m.Levels) }
+			· { levelsText(m.Levels) }
 			· версия { fmt.Sprint(m.Version) }
 			if m.ComputedAt != nil {
 				· рассчитан { dateText(m.ComputedAt) }
 			}
 		</p>
 		if m.Formula != "" {
-			<p class="help-formula"><span class="help-label">Формула:</span> <code>{ m.Formula }</code></p>
+			<p class="help-formula"><span class="help-label">Формула</span> <code>{ m.Formula }</code></p>
 		}
-		@mdBlocks(markdown(m.Method))
+		if m.Method != "" {
+			<details><summary>Как рассчитан показатель</summary>@mdBlocks(markdown(m.Method))</details>
+		}
 	</article>
 }
 
 templ helpSourcesPage(p page, current string, list []ingest.SourceStatus) {
 	@helpLayout(p, current) {
 		<p class="help-lead">
-			Все данные системы — открытые. Атрибуция указывается на карте, в карточках, отчётах и каждой выгрузке;
-			условия использования — по лицензии источника.
+			Перед публикацией проверьте лицензию и подпись источника. Дата последней успешной загрузки может отличаться от даты самих данных.
 		</p>
-		<div class="help-table-wrap">
+		<div class="help-table-wrap" data-help-group>
 			<table class="table">
 				<caption class="visually-hidden">Источники данных</caption>
 				<thead>
@@ -146,7 +192,7 @@ templ helpSourcesPage(p page, current string, list []ingest.SourceStatus) {
 				</thead>
 				<tbody>
 					for _, s := range list {
-						<tr>
+						<tr data-search-entry>
 							<td>
 								if s.URL != "" {
 									<a href={ templ.SafeURL(s.URL) } rel="noreferrer">{ s.Title }</a>
@@ -154,10 +200,10 @@ templ helpSourcesPage(p page, current string, list []ingest.SourceStatus) {
 									{ s.Title }
 								}
 							</td>
-							<td>{ s.Publisher }</td>
-							<td>{ s.License }<div class="help-meta">{ s.Attribution }</div></td>
-							<td>{ intervalText(s.Interval) }</td>
-							<td>{ dateText(s.LastSuccessAt) }</td>
+							<td data-label="Правообладатель">{ s.Publisher }</td>
+							<td data-label="Лицензия">{ s.License }<div class="help-meta">{ s.Attribution }</div></td>
+							<td data-label="Обновление">{ intervalText(s.Interval) }</td>
+							<td data-label="Загрузка">{ dateText(s.LastSuccessAt) }</td>
 						</tr>
 					}
 				</tbody>
@@ -175,6 +221,10 @@ type term struct {
 }
 
 var glossary = []term{
+	{"База сценария", "Исходный вариант для сравнения на том же графе дорог. На карте можно переключаться между базой и сценарием без смены масштаба."},
+	{"Объекто-минута", "Одна дополнительная минута в пути для одного объекта. Задержка двух объектов на пять минут даёт десять объекто-минут."},
+	{"Граф маршрутизации", "Модель дорог, соединений и ограничений для построения маршрута. Дата графа и дата записи об объекте могут различаться."},
+	{"p50 и p95", "Время, за которое завершились 50 % и 95 % запросов. В системе показаны верхние границы интервалов."},
 	{"Объект логистики", "Склад, логистический или сортировочный центр, терминал, холодильный склад, оптовая площадка или порт из реестра. Запись собирается из OpenStreetMap и уточняется адресным реестром, разрешениями на ввод и правками редактора."},
 	{"Достоверность записи", "Оценка от 0 до 1, насколько запись реестра отражает действующий объект логистики: разметка назначения, здания, адрес, разрешение на ввод. Причины показываются в карточке."},
 	{"Пояс", "Положение объекта относительно колец: внутри Садового кольца, Садовое — ТТК, ТТК — МКАД, МКАД — ЦКАД, за ЦКАД."},
@@ -205,7 +255,7 @@ templ helpGlossaryPage(p page, current string) {
 	@helpLayout(p, current) {
 		<dl class="help-glossary">
 			for _, t := range glossary {
-				<div>
+				<div data-search-entry>
 					<dt>{ t.Name }</dt>
 					<dd>{ t.Text }</dd>
 				</div>
@@ -214,56 +264,82 @@ templ helpGlossaryPage(p page, current string) {
 	}
 }
 
-// guideSection — раздел системы в руководстве.
 type guideSection struct {
-	Title string
-	Path  string
-	Text  string
+	Title, Path, Text, Steps string
+	Permission               identity.Permission
 }
 
-var guide = []guideSection{
-	{"Дашборд", "/dashboard", "Нажмите «Настроить», чтобы добавить или убрать виджет. Перемещайте карточки стрелками или за верхнюю панель. Порядок сохраняется автоматически. Последнее изменение можно отменить."},
-	{"Карта", "/map", "Для поиска адреса выберите «Что здесь?» и укажите точку. Из карточки можно построить маршрут. Разверните «Работы на дату», чтобы изменить день. На снимке карты легенда и источники расположены под картой."},
-	{"Обстановка", "/operations", "Выберите период планов от 7 до 90 дней. Нажмите «К списку работ» на карточке показателя, чтобы открыть соответствующие записи. Даты работ указаны по Москве."},
-	{"Алерты", "/alerts", "Лента алертов по вашим правилам в реальном времени, подтверждение, назначение, комментарии. Вкладка «Правила» — конструктор: коридор или область рисуются на карте."},
-	{"Объекты", "/facilities", "Реестр с фасетами и фильтрами, выгрузка CSV, XLSX, GeoJSON, GeoPackage; карточка объекта с доступностью, ограничениями и работами рядом, паспорт PDF."},
-	{"Территории", "/territories", "Округа и районы с показателями и местом в рейтинге; профиль территории и сводка PDF."},
-	{"Транспортная сеть", "/network", "Маршрут грузовика с учётом ограничений и зон, изохроны, матрица времени, сетевой анализ: значимость участков, узкие места, критичные элементы."},
-	{"Регулирование", "/regulation", "Правила зон ограничения с основаниями, грузовой каркас, статистика пропусков и спецразрешений."},
-	{"Аналитика", "/analytics", "В «Методиках» ищите показатель по названию, коду или формуле. В пространственном анализе выберите «Кластеры объектов» и нажмите номер кластера, чтобы найти его на карте."},
-	{"Сценарии", "/scenarios", "Задайте перекрытие, правила зон или новый объект и нажмите «Рассчитать». Можно уйти со страницы и вернуться через список сценариев. После отмены условия сохраняются. Переключайте «База» и «Сценарий» на одной карте, чтобы сравнить доступность."},
-	{"Оценка локации", "/site-selection", "Подбор мест для нового объекта: критерии по ячейкам H3, исключающие зоны, веса (вручную или МАИ), рейтинг TOPSIS; сохранённая оценка открывается сразу с картой пригодности и кандидатами."},
-	{"Отчёты", "/reports", "Отчёты PDF и XLSX по шаблонам, расписания с рассылкой на почту. Отчёт хранится неделю."},
-	{"API", "/api-docs", "Документация программного доступа, токены, вебхуки."},
-	{"Профиль", "/profile", "Здесь можно изменить имя, тему, пароль и двухфакторную защиту, настроить доставку уведомлений и управлять токенами API. Интервалы в таблицах, анимация и история поиска настраиваются отдельно в каждом браузере."},
+type guideGroup struct {
+	Name     string
+	Sections []guideSection
 }
 
-templ helpGuidePage(p page, current string) {
+var guide = []guideGroup{
+	{"Начало работы", []guideSection{
+		{"Поиск", "/search", "Найти адрес, объект или раздел", "Откройте поиск через лупу или Ctrl + K. Попробуйте запрос «склады ЮВАО больше 10 000 м² у МКАД». Выберите результат, чтобы перейти к отфильтрованному списку.", identity.PermMapView},
+		{"Профиль", "/profile", "Изменить тему, плотность таблиц и анимацию", "Здесь же можно сменить пароль, подключить второй фактор и выбрать каналы уведомлений. Интервалы в таблицах, анимация и история поиска сохраняются в этом браузере. В меню профиля доступно «Знакомство с системой».", ""},
+		{"Уведомления", "", "Разобрать входящие сообщения", "Нажмите колокольчик. Вкладка «Непрочитанные» показывает новые сообщения. Отправьте обработанные сообщения в архив. Их можно вернуть во входящие.", ""},
+	}},
+	{"Мониторинг", []guideSection{
+		{"Дашборд", "/dashboard", "Настроить карточки и их порядок", "Нажмите «Настроить». Добавьте виджеты и переместите их стрелками или за верхнюю панель. Порядок сохранится автоматически. Последнее изменение можно отменить.", identity.PermAnalyticsView},
+		{"Карта", "/map", "Найти точку, сравнить область и сохранить вид", "Укажите точку для проверки адреса. Обведите область, чтобы посчитать объекты и сохранить снимок для сравнения. Отсутствие записи в новом снимке само по себе не подтверждает удаление. Снимки хранятся в этом браузере. Дата над картой меняет день дорожных работ. В меню «Ещё» можно скопировать ссылку и координаты. На телефоне там же находятся инструменты измерения.", identity.PermMapView},
+		{"Обстановка", "/operations", "Посмотреть дорожные работы на выбранные даты", "Выберите период планов от 7 до 90 дней. Нажмите «К списку работ» на карточке показателя. Время указано по Москве.", identity.PermMapView},
+		{"Алерты", "/alerts", "Создать правило и обработать событие", "На вкладке «Правила» выберите условие, отметьте коридор или область на карте. В ленте откройте срабатывание, назначьте ответственного или добавьте комментарий. Подтверждение и закрытие зависят от прав.", identity.PermAlertsOwn},
+	}},
+	{"Анализ", []guideSection{
+		{"Объекты", "/facilities", "Проверить подъезд и ограничения рядом", "Найдите объект в реестре. В карточке проверьте работы рядом, дату и статус въезда. Если въезд не подтверждён, маршрут к точке объекта не гарантирует проезд к воротам. Доступны паспорт PDF и выгрузки CSV, XLSX, GeoJSON, GeoPackage.", identity.PermMapView},
+		{"Территории", "/territories", "Сравнить районы и округа", "Выберите уровень и введите часть названия. Откройте дополнительные показатели или отсортируйте столбец. В профиле территории доступны место в рейтинге и сводка PDF.", identity.PermMapView},
+		{"Транспортная сеть", "/network", "Построить и сохранить маршрут грузовика", "Укажите точки, профиль машины и пропуска. Проверьте ограничения и сохраните маршрут в этом браузере. Для контроля укажите время поездки. Правило учитывает подтверждённые перекрытия на пути. Для охвата по времени откройте «Изохроны», для узких мест — «Анализ сети».", identity.PermRoutingUse},
+		{"Регулирование", "/regulation", "Проверить правила движения в зоне", "Выберите кольцо и сравните ограничения по массе, классу и времени. Раскройте основание правила и проверьте источник. Учитывайте предупреждения о неподтверждённых правилах.", identity.PermMapView},
+		{"Аналитика", "/analytics", "Найти показатель и проверить расчёт", "В методиках доступны код, единицы измерения и формула. Для пространственного анализа откройте «Кластеры объектов» и нажмите на номер кластера, чтобы найти его на карте.", identity.PermAnalyticsView},
+		{"Сценарии", "/scenarios", "Сравнить доступность до и после изменений", "Задайте перекрытие, правила зон или новый объект и запустите расчёт. Результат останется в списке. После отмены условия сохраняются. Выберите цель и переключайте «База» и «Сценарий». Изохроны показывают площадь в км² за заданное время, Δ — её изменение в процентах. Для нового объекта время указано отдельно от реестра.", identity.PermScenariosManage},
+		{"Оценка локации", "/site-selection", "Сопоставить два или три участка", "Выберите критерии для ячеек H3 и исключения. Задайте веса вручную или методом МАИ. В рейтинге TOPSIS сравните кандидатов, проверьте даты и полноту сведений. Откройте участок в новом сценарии. Для отчёта сохраните оценку.", identity.PermScenariosManage},
+	}},
+	{"Данные", []guideSection{
+		{"Отчёты", "/reports", "Подготовить PDF или XLSX", "Выберите шаблон и параметры. Для регулярной рассылки настройте расписание. Готовый отчёт хранится неделю.", identity.PermReportsView},
+		{"API", "/api-docs", "Подключить приложение и вебхуки", "Изучите методы и форматы ответов. Токен выпускается в профиле. Выберите необходимые права и срок действия.", identity.PermTokensOwn},
+		{"Источники данных", "/data", "Проверить дату и результат загрузки", "Откройте источник и проверьте историю. Отключённая проверка не означает ошибку. Условия публикации приведены в справке об источниках.", identity.PermDataManage},
+	}},
+	{"Администрирование", []guideSection{
+		{"Система", "/admin/system", "Проверить компоненты, запросы и очередь", "Сверьте время замера, состояние графа и задания. Выберите период для запросов. Для расследования откройте запись в журнале. Подтверждение инцидента отмечает его принятым, но не устраняет причину.", identity.PermAuditView},
+		{"Пользователи", "/admin/users", "Проверить доступ сотрудника", "Откройте учётную запись и проверьте статус, роли и второй фактор. Доступные действия зависят от ваших прав.", identity.PermUsersManage},
+		{"Роли и права", "/admin/roles", "Сопоставить роли и разрешения", "Просмотрите разрешения роли перед её назначением. Проверьте все роли пользователя, поскольку права складываются.", identity.PermUsersManage},
+		{"Журнал аудита", "/admin/audit", "Найти действие или ошибку запроса", "Ограничьте период и задайте фильтр. Откройте запись для подробностей. Для дальнейшего разбора доступна выгрузка CSV и JSON.", identity.PermAuditView},
+	}},
+}
+
+func visibleSections(group guideGroup, actor identity.Principal) []guideSection {
+	var out []guideSection
+	for _, item := range group.Sections {
+		if item.Permission == "" || actor.Has(item.Permission) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+templ helpGuidePage(p page, current string, actor identity.Principal) {
 	@helpLayout(p, current) {
-		<p class="help-lead">
-			FreightFlow — мониторинг и анализ логистической инфраструктуры Москвы на открытых данных.
-			Откройте поиск через лупу или <kbd>Ctrl</kbd> + <kbd>K</kbd>. Введите название раздела,
-			адрес или запрос «склады ЮВАО больше 10 000 м² у МКАД», чтобы перейти к отфильтрованному списку.
-			Краткий обзор можно повторить через меню профиля в разделе «Знакомство с системой».
-		</p>
-		<p>
-			Колокольчик открывает уведомления. Во вкладке «Непрочитанные» собраны новые сообщения.
-			Входящие можно перенести в архив, а нужные сообщения вернуть обратно.
-		</p>
-		<div class="help-grid">
-			for _, g := range guide {
-				<article class="help-card">
-					<h2><a href={ templ.SafeURL(g.Path) }>{ g.Title }</a></h2>
-					<p>{ g.Text }</p>
-				</article>
+		<p class="help-lead">Раскройте задачу, чтобы увидеть шаги. Набор разделов зависит от ваших прав.</p>
+		for _, group := range guide {
+			{{ items := visibleSections(group, actor) }}
+			if len(items)>0 {
+				<section class="help-group" data-help-group>
+					<h2>{ group.Name }</h2>
+					<div class="help-topics">
+						for _, item := range items {
+							<details data-search-entry>
+								<summary><strong>{ item.Title }</strong><span>{ item.Text }</span></summary>
+								<p>{ item.Steps }</p>
+								if item.Path!="" {
+									<a href={ templ.SafeURL(item.Path) }>Открыть раздел «{ item.Title }» →</a>
+								}
+							</details>
+						}
+					</div>
+				</section>
 			}
-		</div>
-		<h2>Права</h2>
-		<p>
-			Разделы видны по ролям: наблюдатель смотрит карту, реестр и отчёты; аналитик работает с выгрузками, отчётами,
-			сценариями и правилами оповещений; оператор подтверждает и закрывает алерты; редактор данных ведёт источники
-			и уточняет реестр; администратор управляет пользователями и настройками.
-		</p>
+		}
 	}
 }
 
@@ -275,7 +351,7 @@ templ helpAboutPage(p page, current, version string) {
 			<div><dt>Версия</dt><dd>{ version }</dd></div>
 			<div><dt>Данные</dt><dd>Открытые источники — см. <a href="/help/sources">Источники и лицензии</a>.</dd></div>
 			<div><dt>Код</dt><dd>Лицензия MIT.</dd></div>
-			<div><dt>Доступность</dt><dd>Интерфейс проверяется на соответствие WCAG 2.2 AA в светлой и тёмной темах.</dd></div>
+			<div><dt>Доступность</dt><dd>Светлая и тёмная темы, уменьшение движения и плотность таблиц настраиваются в <a href="/profile">профиле</a>.</dd></div>
 		</dl>
 	}
 }

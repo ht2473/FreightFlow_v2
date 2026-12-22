@@ -63,10 +63,12 @@ func (h *handler) helpIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) helpGuide(w http.ResponseWriter, r *http.Request) {
-	if !h.helpAuth(w, r) {
+	actor, ok := h.principal(r)
+	if !ok {
+		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 		return
 	}
-	h.render(w, r, http.StatusOK, helpGuidePage(h.page(r, "Руководство"), "/help/guide"))
+	h.render(w, r, http.StatusOK, helpGuidePage(h.page(r, "Руководство"), "/help/guide", actor))
 }
 
 func (h *handler) helpGlossary(w http.ResponseWriter, r *http.Request) {

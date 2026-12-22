@@ -1,5 +1,8 @@
 /* Справка — серверные страницы. */
 
+.help-body [hidden] {
+  display: none;
+}
 .help-body {
   min-height: 100%;
   background: var(--canvas);
@@ -66,7 +69,7 @@
 
 @media (max-width: 860px) {
   .help-wrap {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -102,6 +105,7 @@
 .help-main {
   min-width: 0;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .help-main h1 {
@@ -124,9 +128,9 @@
 
 .help-lead {
   max-width: 820px;
-  margin: 0 0 28px;
+  margin: 0 0 18px;
   color: var(--tx2);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.65;
 }
 
@@ -188,17 +192,6 @@
   color: var(--tx2);
 }
 
-.help-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-  margin: 0 0 24px;
-}
-
-.help-grid > .help-card {
-  margin: 0;
-}
-
 .help-glossary {
   margin: 0;
 }
@@ -227,7 +220,212 @@
   font-size: 12px;
 }
 
+.help-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+}
+.help-find input {
+  width: min(360px, 100%);
+  min-width: 0;
+}
+.help-up {
+  display: inline-flex;
+  margin-top: 24px;
+  color: var(--acc-tx);
+}
+.help-card:target {
+  border-color: var(--acc);
+}
+.help-card summary {
+  cursor: pointer;
+  color: var(--acc-tx);
+  padding-block: 6px;
+}
+.help-card code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.help-group h2 {
+  margin-top: 20px;
+  font-size: 16px;
+}
+.help-topics,
+.help-glossary,
+.help-table-wrap {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+}
+.help-glossary > div {
+  padding: 14px 18px;
+}
+.help-glossary > div:last-child {
+  border-bottom: none;
+}
+.help-glossary dd {
+  color: var(--tx2);
+  max-width: 76ch;
+}
+.help-topics details + details {
+  border-top: 1px solid var(--line);
+}
+.help-topics summary {
+  list-style: none;
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr) 12px;
+  gap: 14px;
+  padding: 13px 18px;
+  cursor: pointer;
+}
+.help-topics summary::-webkit-details-marker {
+  display: none;
+}
+.help-topics summary::after {
+  content: "";
+  justify-self: end;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-3px) rotate(45deg);
+  color: var(--tx2);
+}
+.help-topics details[open] summary::after {
+  transform: rotate(225deg);
+}
+.help-topics summary:hover strong,
+.help-topics details[open] strong {
+  color: var(--acc-tx);
+}
+.help-topics summary span {
+  color: var(--tx2);
+}
+.help-topics p {
+  max-width: 74ch;
+  margin: 0 18px 12px;
+  line-height: 1.6;
+}
+.help-topics a {
+  display: inline-block;
+  margin: 0 18px 16px;
+  color: var(--acc-tx);
+}
+.help-table-wrap table {
+  width: 100%;
+  table-layout: fixed;
+}
+.help-table-wrap :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  padding: 12px 10px;
+}
+.help-table-wrap th:first-child {
+  width: 24%;
+}
+.help-table-wrap th:nth-child(3) {
+  width: 28%;
+}
+.help-table-wrap th:nth-child(n + 4) {
+  width: 14%;
+}
+@media (max-width: 1100px) {
+  .help-table-wrap table,
+  .help-table-wrap tbody,
+  .help-table-wrap tr {
+    display: block;
+  }
+  .help-table-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .help-table-wrap tr {
+    padding: 12px 16px;
+  }
+  .help-table-wrap tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .help-table-wrap td {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+    text-align: left;
+  }
+  .help-table-wrap td:first-child {
+    font-weight: 600;
+  }
+  .help-table-wrap td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    display: block;
+    color: var(--tx2);
+  }
+}
+@media (max-width: 860px) {
+  .help-wrap {
+    padding: 14px 16px 36px;
+    gap: 16px;
+  }
+  .help-header {
+    padding: 10px 14px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .help-brand {
+    gap: 6px;
+  }
+  .help-nav ul {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .help-nav a {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .help-main h1 {
+    font-size: 22px;
+  }
+  .help-card {
+    padding: 14px;
+  }
+}
+@media (max-width: 600px) {
+  .help-topics summary {
+    grid-template-columns: minmax(0, 1fr) 14px;
+    gap: 2px 6px;
+    padding: 12px 14px;
+  }
+  .help-topics summary span {
+    grid-row: 2;
+    grid-column: 1;
+    font-size: 13px;
+  }
+  .help-topics p,
+  .help-topics a {
+    margin-inline: 14px;
+  }
+  .help-find input {
+    flex: 1 0 100%;
+  }
+  .help-find {
+    min-height: 74px;
+  }
+  .help-brand-section,
+  .help-brand-sep {
+    display: none;
+  }
+}
 @media print {
+  .help-find,
+  .help-up,
   .help-header,
   .help-nav,
   .help-skip {

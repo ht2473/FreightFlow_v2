@@ -40,3 +40,17 @@ func TestAboutReleaseVersion(t *testing.T) {
 		t.Errorf("about: status %d, want release version 1.0.0", resp.StatusCode)
 	}
 }
+
+func TestGuideAccess(t *testing.T) {
+	t.Parallel()
+	actor := identity.Principal{Permissions: []identity.Permission{identity.PermMapView}}
+	paths := map[string]bool{}
+	for _, group := range guide {
+		for _, entry := range visibleSections(group, actor) {
+			paths[entry.Path] = true
+		}
+	}
+	if !paths["/map"] || !paths["/profile"] || paths["/admin/system"] || paths["/data"] {
+		t.Fatal(paths)
+	}
+}
