@@ -348,7 +348,10 @@ function ScenarioBuilder() {
           </p>
         </details>
         <TextField label="Название" value={name} onChange={setName} isRequired />
-        <TextArea label="Описание" value={description} onChange={setDescription} />
+        <details open={description.length > 0 || undefined}>
+          <summary>Описание</summary>
+          <TextArea label="Описание" value={description} onChange={setDescription} />
+        </details>
 
         <section className={s.block}>
           <h2>Транспорт и правила</h2>
@@ -361,11 +364,7 @@ function ScenarioBuilder() {
           <Switch isSelected={zones} onChange={setZones}>
             Учитывать правила зон пропусков
           </Switch>
-          {!zones && (
-            <p className={s.muted}>
-              Без правил зон — физическая доступность по сети с ограничениями участков, как в показателях доступности.
-            </p>
-          )}
+          {!zones && <p className={s.muted}>Учитываются ограничения дорог. Пропуска не проверяются.</p>}
           {zones && (
             <>
               <TextField label="Время отправления" type="datetime-local" value={depart} onChange={setDepart} />
@@ -504,10 +503,7 @@ function ScenarioBuilder() {
 
         <section className={s.block}>
           <h2>Что считать</h2>
-          <p className={s.muted}>
-            Каждая цель требует отдельного расчёта. Это может занять несколько минут. Задание можно отменить на странице
-            сценария.
-          </p>
+          <p className={s.muted}>Каждая цель увеличивает время расчёта. Задание можно отменить.</p>
           <div className={s.checks}>
             {targetKinds.map((t) => (
               <Checkbox
@@ -587,6 +583,22 @@ function ScenarioBuilder() {
         {create.error && (
           <div className="notice notice-error" role="alert">
             {problemMessage(create.error)}
+          </div>
+        )}
+        {canRun && (
+          <div className={s.runSummary}>
+            <strong>{profiles.data?.find((p) => p.code === profile)?.name}</strong>
+            <span>
+              {targetKinds
+                .filter((t) => targets.has(t))
+                .map((t) => targetTitle[t])
+                .join(" · ")}
+            </span>
+            <span>
+              {zones ? "С правилами зон" : "Без правил зон"}
+              {closures.length > 0 ? ` · Перекрытий ${closures.length}` : ""}
+              {facility ? " · Новый объект" : ""}
+            </span>
           </div>
         )}
         {!canRun && !create.isPending && (

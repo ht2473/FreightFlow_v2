@@ -217,7 +217,7 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 	}
 	// База без правил зон на том же графе — показатели доступности (тот же расчёт матрицами).
 	reuse := !p.Zones
-	type kindResult struct{ base, scen []float64 }
+
 	results := make(map[string]kindResult, len(p.Targets))
 
 	// В прогресс включаем только те матрицы, которые нужно рассчитать.
@@ -289,18 +289,9 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 		if _, err := tx.Exec(ctx, `DELETE FROM scenario.facility_delta WHERE scenario_id = $1`, sc.ID); err != nil {
 			return err
 		}
-		var rows [][]any
-		for _, kind := range p.Targets {
-			r := results[kind]
-			for i, e := range ents {
-				bm, bs := cell(r.base[i], base.blocked[i])
-				sm, ss := cell(r.scen[i], scen.blocked[i])
-				rows = append(rows, []any{sc.ID, e.key, kind, bm, sm, bs, ss})
-			}
-		}
 		_, err := tx.CopyFrom(ctx, pgx.Identifier{"scenario", "facility_delta"},
 			[]string{"scenario_id", "entity", "target_kind", "base_min", "scenario_min", "base_status", "scenario_status"},
-			pgx.CopyFromRows(rows))
+			deltaRows(sc.ID, ents, p.Targets, results, base, scen))
 		return err
 	})
 	if err != nil {
@@ -778,4 +769,29 @@ func median(v []float64) float64 {
 		return s[len(s)/2]
 	}
 	return (s[len(s)/2-1] + s[len(s)/2]) / 2
+}
+
+type kindResult struct{ base, scen []float64 }
+
+// deltaRows отдаёт значения в порядке расчёта. COPY потребляет строку до
+// следующего вызова, поэтому буфер не растёт вместе с числом объектов.
+func deltaRows(id uuid.UUID, ents []entity, targets []string, results map[string]kindResult, base, scen *variant) pgx.CopyFromSource {
+	row := []any{id, nil, nil, nil, nil, nil, nil}
+	i, t := 0, 0
+	return pgx.CopyFromFunc(func() ([]any, error) {
+		if t >= len(targets) || len(ents) == 0 {
+			return nil, nil
+		}
+		k := targets[t]
+		r := results[k]
+		row[1], row[2] = ents[i].key, k
+		row[3], row[5] = cell(r.base[i], base.blocked[i])
+		row[4], row[6] = cell(r.scen[i], scen.blocked[i])
+		i++
+		if i == len(ents) {
+			t++
+			i = 0
+		}
+		return row, nil
+	})
 }

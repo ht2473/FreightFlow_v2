@@ -4,7 +4,7 @@ import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
 import { Badge, EmptyState, PageHeader, Section, Skeleton } from "@/shared/ui";
-import { isActive, paramsSummary, statusTitle, statusTone, targetTitle } from "./labels";
+import { isActive, minutesText, paramsSummary, statusTitle, statusTone, targetTitle } from "./labels";
 import s from "./scenario.module.css";
 import { useScenarioEvents } from "./useScenarioEvents";
 
@@ -56,13 +56,12 @@ function ScenarioList() {
               </Link>
             }
           >
-            Перекройте мост или участок, измените правила зон или поставьте гипотетический объект — система посчитает,
-            как изменится доступность объектов.
+            Выберите перекрытие, измените правила зон или добавьте объект.
           </EmptyState>
         ) : (
           <ul className={s.list}>
             {list.data.map((sc) => {
-              const main = sc.summary?.targets[0];
+              const result = sc.summary;
               return (
                 <li key={sc.id}>
                   <Link to="/scenarios/$scenarioId" params={{ scenarioId: sc.id }} className={s.scenarioLink}>
@@ -76,15 +75,43 @@ function ScenarioList() {
                     {isActive(sc.status) && (
                       <span className={s.muted}>
                         {sc.progress.stage ?? statusTitle[sc.status]}
-                        {sc.progress.total > 0 ? ` · ${sc.progress.done} из ${sc.progress.total}` : ""} · Открыть для
-                        просмотра или отмены
+                        {sc.progress.total > 0 ? ` · ${sc.progress.done} из ${sc.progress.total}` : ""}
                       </span>
                     )}
-                    {main && sc.status === "done" && (
-                      <span className={s.muted}>
-                        {targetTitle[main.kind]}: затронуто {main.affected}, потеряли доступ {main.lost}
-                      </span>
-                    )}
+                    {sc.status === "done" &&
+                      (result?.targets.length ? (
+                        result.targets.map((t) => {
+                          const added = result.newFacility?.find((f) => f.kind === t.kind);
+                          return (
+                            <span key={t.kind} className={s.outcomes}>
+                              <strong>{targetTitle[t.kind]}</strong>
+                              {added && (
+                                <span>
+                                  Новый объект <b>{minutesText(added.scenarioMin, added.scenarioStatus)}</b>
+                                </span>
+                              )}
+                              {(!added || t.affected + t.lost + t.gained + t.improved > 0) && (
+                                <>
+                                  <span>
+                                    Дольше в пути <b>{t.affected}</b>
+                                  </span>
+                                  <span>
+                                    Потеряли доступ <b>{t.lost}</b>
+                                  </span>
+                                  <span>
+                                    Быстрее <b>{t.improved}</b>
+                                  </span>
+                                  <span>
+                                    Получили доступ <b>{t.gained}</b>
+                                  </span>
+                                </>
+                              )}
+                            </span>
+                          );
+                        })
+                      ) : (
+                        <span className={s.muted}>Нет сводки по целям</span>
+                      ))}
                   </Link>
                 </li>
               );
