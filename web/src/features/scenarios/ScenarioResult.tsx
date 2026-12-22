@@ -46,7 +46,7 @@ function ScenarioResult() {
   const { scenarioId } = useParams({ from: "/scenarios/$scenarioId" });
   const path = { params: { path: { scenarioId } } };
   const q = $api.useQuery("get", "/scenarios/{scenarioId}", path, {
-    refetchInterval: (q) => (q.state.data && isActive(q.state.data.status) ? 15000 : false),
+    refetchInterval: (q) => (q.state.data && isActive(q.state.data.status) ? 3000 : false),
   });
   const sc = q.data;
   const done = sc?.status === "done";

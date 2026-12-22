@@ -215,51 +215,52 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 	if err != nil {
 		return nil, &built, err
 	}
-	// База без правил зон на том же графе — показатели доступности (тот же расчёт матрицами).
-	reuse := !p.Zones
-
+	// При открытых зонах базовая матрица совпадает с физической доступностью.
+	// Новый объект и пробелы в показателях рассчитываем отдельно. Перекрытия
+	// оцениваются для всего реестра, даже если изменился только один участок.
+	cache := newBaseCache()
+	if routing.ClosedZone(base.zones) == "" {
+		if err := cache.load(ctx, s, prof.Code, built, p.Targets); err != nil {
+			return nil, &built, err
+		}
+	}
 	results := make(map[string]kindResult, len(p.Targets))
-
-	// В прогресс включаем только те матрицы, которые нужно рассчитать.
+	missing := make(map[string][]int, len(p.Targets))
 	for _, k := range p.Targets {
-		n := batchCount(len(ents), len(targets[k]))
-		if reuse {
-			b, ok, e := s.reuseBase(ctx, ents, prof.Code, k, built)
-			if e != nil {
-				return nil, &built, e
-			}
-			if ok {
-				results[k] = kindResult{base: b}
-				summary.BaseReused = true
-			}
+		values, indices := cache.partition(k, ents)
+		if len(indices) < len(ents) {
+			summary.BaseReused = true
 		}
-		if results[k].base == nil {
-			tr.p.Total += n
-		} else if p.NewFacility != nil {
-			tr.p.Total++
-		}
+		results[k] = kindResult{base: values}
+		missing[k] = indices
+		tr.p.Total += batchCount(len(indices), len(targets[k]))
 		if !sameNetwork(p) {
-			tr.p.Total += n
+			tr.p.Total += batchCount(len(ents), len(targets[k]))
 		}
 	}
 	tr.p.Total += 2 * len(isoOrigins(p))
 	for _, kind := range p.Targets {
 		ts := targets[kind]
 		r := results[kind]
-		if r.base != nil {
-			if p.NewFacility != nil {
-				tr.stage(ctx, "Новый объект · "+targetTitle(kind))
-				last := len(ents) - 1
-				v, err := s.nearest(ctx, tr, ents[last:], ts, prof, base, true)
-				if err != nil {
-					return nil, &built, err
-				}
-				r.base[last] = v[0]
+		if indices := missing[kind]; len(indices) > 0 {
+			stage := "Доступность " + targetTitle(kind) + ": база"
+			if len(indices) == 1 && ents[indices[0]].key == newEntity {
+				stage = "Новый объект · " + targetTitle(kind)
 			}
-		} else {
-			tr.stage(ctx, "Доступность "+targetTitle(kind)+": база")
-			if r.base, err = s.nearest(ctx, tr, ents, ts, prof, base, true); err != nil {
-				return nil, &built, err
+			tr.stage(ctx, stage)
+			input := ents
+			if len(indices) != len(ents) {
+				input = make([]entity, len(indices))
+				for j, i := range indices {
+					input[j] = ents[i]
+				}
+			}
+			v, e := s.nearest(ctx, tr, input, ts, prof, base, true)
+			if e != nil {
+				return nil, &built, e
+			}
+			for j, i := range indices {
+				r.base[i] = v[j]
 			}
 		}
 		if sameNetwork(p) {
@@ -484,42 +485,20 @@ func lineGeoJSON(ring [][2]float64) string {
 	return string(b)
 }
 
-// reuseBase — время до ближайшей цели из показателей доступности, если они посчитаны на текущем
-// графе для всех объектов реестра. Новый объект (последний) — -1, его считают отдельно.
-func (s *Service) reuseBase(ctx context.Context, ents []entity, profile, kind string, built time.Time) ([]float64, bool, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT facility_id::text, coalesce(minutes, -1)::float8 FROM analytics.accessibility
-		WHERE profile_code = $1 AND target_kind = $2 AND graph_built_at = $3`, profile, kind, built)
-	if err != nil {
-		return nil, false, err
-	}
-	have := map[string]float64{}
-	for rows.Next() {
-		var id string
-		var m float64
-		if err := rows.Scan(&id, &m); err != nil {
-			rows.Close()
-			return nil, false, err
-		}
-		have[id] = m
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, false, err
-	}
-	out := make([]float64, len(ents))
+// partition сохраняет порядок реестра. Отсутствие пути (-1) — готовый результат.
+// Если действует закрытая зона, кэш пуст и индексы совпадают с исходными.
+func (b *baseCache) partition(kind string, ents []entity) ([]float64, []int) {
+	values := make([]float64, len(ents))
+	var missing []int
 	for i, e := range ents {
-		if e.key == newEntity {
-			out[i] = -1
+		m, ok := b.m[kind][e.key]
+		if !ok {
+			missing = append(missing, i)
 			continue
 		}
-		m, ok := have[e.key]
-		if !ok {
-			return nil, false, nil
-		}
-		out[i] = m
+		values[i] = m
 	}
-	return out, true, nil
+	return values, missing
 }
 
 // nearest — время до ближайшей цели для объектов вне закрытых зон варианта (закрытые — -1).

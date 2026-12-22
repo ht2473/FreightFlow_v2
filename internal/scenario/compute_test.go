@@ -26,6 +26,7 @@ type fakeRouting struct {
 	built   time.Time
 	target  routing.Point
 	calls   atomic.Int64
+	sources atomic.Int64
 	isoReqs atomic.Int64
 	// top — рейтинг критичности для пакета устойчивости.
 	top []routing.CriticalElementRef
@@ -62,6 +63,7 @@ func inside(p routing.Point, r routing.Ring) bool {
 
 func (f *fakeRouting) Nearest(_ context.Context, in routing.NearestInput) ([]float64, []float64, error) {
 	f.calls.Add(1)
+	f.sources.Add(int64(len(in.Sources)))
 	mins, kms := make([]float64, len(in.Sources)), make([]float64, len(in.Sources))
 	for i, s := range in.Sources {
 		d := km(s, in.Targets[0])
@@ -522,5 +524,52 @@ func TestConcurrentScenarioLimitPerUser(t *testing.T) {
 	}
 	if _, err = create(first); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPartialBase(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	pool := dbtest.New(t)
+	user := uuid.New()
+	if _, err := pool.Exec(ctx, "insert into core.app_user (id,email,name) values ($1,'partial@example.com','Тест')", user); err != nil {
+		t.Fatal(err)
+	}
+	client, err := jobs.NewInserter(pool, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fr := &fakeRouting{built: time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC), target: routing.Point{Lon: 37.84, Lat: 55.74}}
+	svc := New(pool, client, fr, nil)
+	if _, err = pool.Exec(ctx, `INSERT INTO infra.facility (id,type_code,point,confidence,osm_type,osm_id,source_code)
+ SELECT gen_random_uuid(),'warehouse',ST_SetSRID(ST_Point(37.71+i*0.0001,55.7),4326),1,'w',i,'test' FROM generate_series(1,105) i`); err != nil {
+		t.Fatal(err)
+	}
+	// Недостижимая цель — готовый результат. Другая версия графа и пробел в базе — нет.
+	if _, err = pool.Exec(ctx, `INSERT INTO analytics.accessibility(facility_id,profile_code,target_kind,minutes,graph_built_at)
+ SELECT id,'truck_12','mkad', CASE WHEN osm_id=3 THEN NULL ELSE 7 END,
+ $1::timestamptz - CASE WHEN osm_id=10 THEN interval '1 day' ELSE interval '0' END FROM infra.facility WHERE osm_id<>18`, fr.built); err != nil {
+		t.Fatal(err)
+	}
+	sc, err := svc.Create(ctx, user, "Новый склад", "", Params{Profile: "truck_12", NewFacility: &NewFacility{Name: "Склад", Lon: 37.73, Lat: 55.735}, IsochroneMinutes: []int{15}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = svc.run(ctx, sc.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Get(ctx, user, sc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Summary == nil || !got.Summary.BaseReused || fr.sources.Load() != 3 || got.Progress.Done != 3 || got.Progress.Total != 3 {
+		t.Fatalf("requests %d, progress %+v", fr.sources.Load(), got.Progress)
+	}
+	var total, known, unreachable, changed int
+	if err = pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER(WHERE base_min=7), count(*) FILTER(WHERE base_status='unreachable'), count(*) FILTER(WHERE base_min IS DISTINCT FROM scenario_min OR base_status<>scenario_status) FROM scenario.facility_delta WHERE scenario_id=$1`, sc.ID).Scan(&total, &known, &unreachable, &changed); err != nil {
+		t.Fatal(err)
+	}
+	if total != 106 || known != 102 || unreachable != 1 || changed != 0 {
+		t.Fatalf("rows %d known %d unreachable %d changed %d", total, known, unreachable, changed)
 	}
 }

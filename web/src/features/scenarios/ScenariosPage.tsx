@@ -22,7 +22,7 @@ function ScenarioList() {
     "get",
     "/scenarios",
     {},
-    { refetchInterval: (q) => (q.state.data?.some((sc) => isActive(sc.status)) ? 12000 : false) },
+    { refetchInterval: (q) => (q.state.data?.some((sc) => isActive(sc.status)) ? 5000 : false) },
   );
   return (
     <>

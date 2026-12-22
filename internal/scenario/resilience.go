@@ -152,7 +152,7 @@ func (s *Service) RunResilience(ctx context.Context, force bool) (ResilienceStat
 	}
 
 	base := newBaseCache()
-	if err := base.load(ctx, s, prof.Code, built); err != nil {
+	if err := base.load(ctx, s, prof.Code, built, resilienceTargets); err != nil {
 		return fail(err)
 	}
 	for _, el := range top {
@@ -297,10 +297,10 @@ type baseCache struct {
 
 func newBaseCache() *baseCache { return &baseCache{m: map[string]map[string]float64{}} }
 
-func (b *baseCache) load(ctx context.Context, s *Service, profile string, built time.Time) error {
+func (b *baseCache) load(ctx context.Context, s *Service, profile string, built time.Time, kinds []string) error {
 	rows, err := s.pool.Query(ctx, `
 		SELECT target_kind, facility_id::text, coalesce(minutes, -1)::float8 FROM analytics.accessibility
-		WHERE profile_code = $1 AND graph_built_at = $2 AND target_kind = ANY ($3)`, profile, built, resilienceTargets)
+		WHERE profile_code = $1 AND graph_built_at = $2 AND target_kind = ANY ($3)`, profile, built, kinds)
 	if err != nil {
 		return err
 	}
