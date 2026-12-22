@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/shared/api/client";
-import { formatSort, parseSort, sortRows } from "./search";
+import { districtName, formatSort, parseSort, sortRows } from "./search";
 
 const row = (name: string, over: Partial<Schemas["TerritoryRow"]>) =>
   ({
@@ -42,4 +42,16 @@ describe("список территорий", () => {
     expect(formatSort({ id: "facilities", desc: true })).toBeUndefined();
     expect(formatSort({ id: "density", desc: false })).toBe("density");
   });
+});
+
+it("тип территории не меняет порядок отображаемых названий", () => {
+  const names = ["район Внуково", "Бутырский район", "район Арбат"];
+  expect(
+    sortRows(
+      names.map((name) => row(name, {})),
+      "",
+      parseSort("name"),
+    ).map((r) => districtName(r.name)),
+  ).toEqual(["Арбат", "Бутырский", "Внуково"]);
+  expect(districtName("Микрорайон Северный")).toBe("Микрорайон Северный");
 });

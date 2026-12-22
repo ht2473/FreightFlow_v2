@@ -120,7 +120,7 @@ function ProfileSection({ me }: { me: Me }) {
 function AppearanceSection() {
   const { theme, change } = useThemePreference();
   return (
-    <Section title="Оформление" description="Тема сохраняется в профиле и применяется на всех устройствах.">
+    <Section title="Оформление" description="Тема профиля действует на всех устройствах.">
       <div className={s.form}>
         <Select label="Тема" options={themeOptions} value={theme} onChange={(id) => change(id as Theme)} />
       </div>
@@ -280,10 +280,7 @@ function DisableTwoFactor({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
 function DeviceOptions({ id }: { id: string }) {
   const { prefs, change, reset } = useWorkspace(id);
   return (
-    <Section
-      title="Рабочее пространство"
-      description="Для вашей учётной записи в этом браузере. Изменения применяются сразу."
-    >
+    <Section title="Рабочее пространство" description="Только для вашего аккаунта в этом браузере. Сразу после выбора.">
       <div className={s.prefs}>
         <Select
           label="Интервалы в таблицах"

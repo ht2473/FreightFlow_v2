@@ -4,6 +4,7 @@ import type { Schemas } from "@/shared/api/client";
 /** Список территорий в адресе: уровень, подстрока названия, сортировка («-population»). */
 export const territorySearchSchema = z.object({
   kind: z.enum(["district", "okrug"]).optional().catch(undefined),
+  view: z.literal("full").optional().catch(undefined),
   q: z.string().optional().catch(undefined),
   sort: z.string().optional().catch(undefined),
 });
@@ -12,9 +13,12 @@ export type TerritorySearch = z.infer<typeof territorySearchSchema>;
 
 type Row = Schemas["TerritoryRow"];
 
-/** Показатели для сортировки и колонок; пустое значение — в конце списка при любом порядке. */
+export function districtName(name: string) {
+  return name.replace(/^район\s+|\s+район$/gi, "") || name;
+}
+
 export const metrics: Record<string, (r: Row) => number | string | undefined> = {
-  name: (r) => r.name,
+  name: (r) => (r.kind === "district" ? districtName(r.name) : r.name),
   parent: (r) => r.parentName,
   area: (r) => r.areaKm2,
   population: (r) => r.population,

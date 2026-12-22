@@ -453,7 +453,7 @@ function CreateUserDialog({ isOpen, onClose, onDone }: { isOpen: boolean; onClos
       isOpen={isOpen}
       onOpenChange={(open) => !open && close()}
       title="Новый пользователь"
-      description="Передайте пароль пользователю лично; при первом входе его стоит сменить."
+      description="Передайте пароль лично. Попросите сменить его при первом входе."
     >
       <form onSubmit={form.handleSubmit((v) => create.mutate({ body: v }))} noValidate>
         <FormTextField control={form.control} name="email" label="Электронная почта" type="email" autoFocus />
@@ -543,7 +543,7 @@ function InviteDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
       isOpen={isOpen}
       onOpenChange={(open) => !open && close()}
       title="Пригласить пользователя"
-      description="Ссылка для создания учётной записи придёт на почту и действует 72 часа; её также можно будет скопировать."
+      description="Приглашение придёт на почту. Ссылку можно скопировать, она действует 72 часа."
     >
       <form onSubmit={form.handleSubmit((v) => invite.mutate({ body: v }))} noValidate>
         <FormTextField control={form.control} name="email" label="Электронная почта" type="email" autoFocus />

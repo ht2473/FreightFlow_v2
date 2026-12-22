@@ -130,7 +130,7 @@ export function ReportIssue({ c }: { c: Card }) {
         isOpen={open}
         onOpenChange={setOpen}
         title="Сообщить о неточности"
-        description="Редактор реестра проверит запись и исправит её или ответит, почему она верна."
+        description="Редактор проверит запись, внесёт правку или объяснит отказ."
         actions={
           <>
             <Button onPress={() => setOpen(false)}>Отмена</Button>
@@ -204,7 +204,7 @@ export function CurateFacility({ c }: { c: Card }) {
         isOpen={open}
         onOpenChange={setOpen}
         title="Уточнить запись"
-        description="Правка действует поверх данных источников и сохраняется при их обновлении; её можно отменить во вкладке «История»."
+        description="Правка имеет приоритет и сохранится после обновления источников. Отмена во вкладке «История»."
         actions={
           <>
             <Button onPress={() => setOpen(false)}>Отмена</Button>

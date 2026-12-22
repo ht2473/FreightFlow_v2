@@ -248,3 +248,23 @@ kbd {
     overflow-wrap: anywhere;
   }
 }
+
+.explanation {
+  color: var(--tx2);
+  font-size: 13px;
+  line-height: 1.55;
+  margin-block: 4px 10px;
+}
+.explanation > summary {
+  color: var(--tx);
+  font-weight: 500;
+  cursor: pointer;
+  padding-block: 5px;
+}
+.explanation > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.explanation[open] > summary {
+  margin-bottom: 6px;
+}

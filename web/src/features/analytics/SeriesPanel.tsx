@@ -141,10 +141,10 @@ export function SeriesPanel({ metric, onChange }: { metric: string | undefined; 
         </div>
       </div>
       {code ? <SeriesView code={code} /> : <Skeleton height={300} />}
-      <p className={s.note}>
-        MASE — средняя абсолютная ошибка прогноза на скользящей проверке, делённая на ошибку сезонной наивной модели на
-        одном шаге: меньше 1 — модель точнее повторения прошлого сезона.
-      </p>
+      <details className="explanation">
+        <summary>MASE ниже 1 — прогноз точнее повторения прошлого сезона</summary>
+        Среднюю абсолютную ошибку на скользящей проверке делим на ошибку сезонной наивной модели на одном шаге.
+      </details>
     </>
   );
 }

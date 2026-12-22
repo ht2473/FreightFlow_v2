@@ -182,3 +182,29 @@
     }
   }
 }
+
+.ruleInfo {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.ruleInfo > summary {
+  cursor: pointer;
+  color: var(--tx2);
+  padding: 4px 0;
+  min-height: 24px;
+}
+.ruleInfo > summary:hover,
+.ruleInfo[open] > summary {
+  color: var(--tx);
+}
+.ruleInfo > div {
+  margin-top: 5px;
+}
+.ruleTitle::first-letter,
+.ruleMeta::first-letter {
+  text-transform: uppercase;
+}
+.ruleTitle {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

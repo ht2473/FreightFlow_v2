@@ -73,10 +73,7 @@ function SettingsSection({ manage }: { manage: boolean }) {
   const quiet = form.quietFrom !== undefined && form.quietTo !== undefined;
   const set = (patch: Partial<Settings>) => setForm((f) => (f ? { ...f, ...patch } : f));
   return (
-    <Section
-      title="Уведомления"
-      description="Алерты всегда видны в системе (колокольчик). Здесь — почта и Telegram по каналам ваших правил."
-    >
+    <Section title="Уведомления" description="Алерты остаются в системе. Почта и Telegram зависят от каналов правила.">
       <div className={s.stack}>
         <Select
           label="Письма об алертах"
@@ -249,7 +246,7 @@ function WebhooksSection() {
   return (
     <Section
       title="Вебхуки"
-      description="POST с JSON на ваш адрес HTTPS при новых алертах правил с каналом «Вебхук». Запрос подписан HMAC-SHA256."
+      description="Канал «Вебхук» отправляет JSON по HTTPS (POST) с подписью HMAC-SHA256."
       flush
       actions={
         <Button size="sm" onPress={() => setAdding(true)} isDisabled={(list.data?.length ?? 0) >= 5}>
@@ -377,7 +374,7 @@ function WebhooksSection() {
         isOpen={secret !== null}
         onOpenChange={(open) => !open && setSecret(null)}
         title="Секрет подписи"
-        description="Сохраните его в получающей системе: повторно он не показывается. Подпись — заголовок X-FreightFlow-Signature."
+        description="Сохраните секрет сейчас. Он показан один раз. Подпись в заголовке X-FreightFlow-Signature."
         actions={
           <Button variant="primary" onPress={() => setSecret(null)}>
             Готово

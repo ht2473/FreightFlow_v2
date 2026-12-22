@@ -106,7 +106,7 @@ export function TokensSection({ me }: { me: Me }) {
         isOpen={created !== null}
         onOpenChange={(open) => !open && setCreated(null)}
         title="Токен выпущен"
-        description="Скопируйте значение сейчас: повторно оно не показывается."
+        description="Скопируйте токен сейчас. Он показан один раз."
         actions={
           <Button variant="primary" onPress={() => setCreated(null)}>
             Готово

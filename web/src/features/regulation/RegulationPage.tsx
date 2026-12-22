@@ -19,7 +19,6 @@ import {
   ruleBasis,
   ruleRequirement,
   ruleSubject,
-  zoneScope,
   zoneTitle,
 } from "./labels";
 import s from "./regulation.module.css";
@@ -43,8 +42,12 @@ function Regulation() {
   const o = overview.data;
   return (
     <>
-      <PageHeader title="Регулирование" subtitle="Правила движения грузового транспорта" />
-      {overview.isPending || !o ? (
+      <PageHeader title="Регулирование" illustration />
+      {overview.isError ? (
+        <div role="alert" className="notice notice-error">
+          Не удалось загрузить правила. Обновите страницу.
+        </div>
+      ) : overview.isPending || !o ? (
         <Section>
           <Skeleton height={120} />
         </Section>
@@ -86,7 +89,7 @@ function Notices({ o }: { o: Overview }) {
           <span>
             {unconfirmed}{" "}
             {plural(unconfirmed, "правило не подтверждено", "правила не подтверждены", "правил не подтверждены")}{" "}
-            официальным источником — в расчётах они используются с предупреждением.
+            официальным источником. Они учтены в расчётах с предупреждением.
           </span>
         </div>
       )}
@@ -111,8 +114,8 @@ function Zones({ o }: { o: Overview }) {
   const ring = new Map(o.zones.map((z) => [z.code, z]));
   return (
     <Section
-      title="Зоны и правила"
-      description="Правило действует в пределах кольца и на самом кольце; более строгое правило внутренней зоны дополняет внешнее."
+      title="Правила для грузовиков"
+      description="Правила действуют на кольце и внутри него. Внутренние зоны добавляют ограничения."
     >
       <div
         className={s.zones}
@@ -130,11 +133,9 @@ function Zones({ o }: { o: Overview }) {
               <div className={s.zoneHead}>
                 <h3>{zoneTitle[code]}</h3>
                 <div className={s.muted}>
-                  {zoneScope[code]}
                   {z && (
                     <>
-                      {" "}
-                      · кольцо {num(z.lengthKm)} км{z.areaKm2 !== undefined && <>, зона {num(z.areaKm2)} км²</>}
+                      Кольцо {num(z.lengthKm)} км{z.areaKm2 !== undefined && <> · зона {num(z.areaKm2)} км²</>}
                     </>
                   )}
                 </div>
@@ -171,36 +172,39 @@ function RuleItem({ rule: r, docs }: { rule: Rule; docs: Map<string, Doc> }) {
           </Badge>
         )}
       </div>
-      <div className={s.ruleTitle}>{r.title}</div>
-      <div className={s.ruleMeta}>
-        {ruleSubject(r)}
-        {req && <> · {req}</>}
-        {r.validFrom && <> · с {date(r.validFrom)}</>}
+      <div className={s.ruleTitle}>
+        {r.massOverT !== undefined || r.ecoClassMin !== undefined ? ruleSubject(r) : r.title}
       </div>
-      <div className={s.ruleMeta}>
-        Основание:{" "}
-        {basis?.url ? (
-          <a href={basis.url} target="_blank" rel="noreferrer">
-            {ruleBasis(r, docs)}
-          </a>
-        ) : (
-          ruleBasis(r, docs)
-        )}
-        {confirmedBy && confirmedBy.code !== r.document && (
-          <>
-            {" "}
-            · сверено:{" "}
-            {confirmedBy.url ? (
-              <a href={confirmedBy.url} target="_blank" rel="noreferrer" title={confirmedBy.title}>
-                {docShort(confirmedBy)}
-              </a>
-            ) : (
-              docShort(confirmedBy)
-            )}
-          </>
-        )}
-      </div>
-      {r.note && <div className={s.ruleNote}>{r.note}</div>}
+      {req && <div className={s.ruleMeta}>{req}</div>}
+      {r.massOverT === undefined && r.ecoClassMin === undefined && <div className={s.ruleMeta}>{ruleSubject(r)}</div>}
+      <details className={s.ruleInfo}>
+        <summary>Условия и основание{r.validFrom && <> · с {date(r.validFrom)}</>}</summary>
+        {(r.massOverT !== undefined || r.ecoClassMin !== undefined) && <div>{r.title}</div>}
+        <div className={s.ruleMeta}>
+          Основание:{" "}
+          {basis?.url ? (
+            <a href={basis.url} target="_blank" rel="noreferrer">
+              {ruleBasis(r, docs)}
+            </a>
+          ) : (
+            ruleBasis(r, docs)
+          )}
+          {confirmedBy && confirmedBy.code !== r.document && (
+            <>
+              {" "}
+              · сверено:{" "}
+              {confirmedBy.url ? (
+                <a href={confirmedBy.url} target="_blank" rel="noreferrer" title={confirmedBy.title}>
+                  {docShort(confirmedBy)}
+                </a>
+              ) : (
+                docShort(confirmedBy)
+              )}
+            </>
+          )}
+        </div>
+        {r.note && <div className={s.ruleNote}>{r.note}</div>}
+      </details>
     </li>
   );
 }
@@ -210,7 +214,7 @@ function CargoFrame({ frame }: { frame: Schemas["CargoFrame"] }) {
   return (
     <Section
       title="Грузовой каркас"
-      description="Улицы внутри МКАД, по которым разрешено движение грузовиков более 2,5 т; в жилых зонах вне каркаса — только для обслуживания района."
+      description="Для грузовиков свыше 2,5 т внутри МКАД. Вне каркаса в жилых зонах разрешено только обслуживание района."
       actions={
         <Link to="/map" search={{ l: "rings,cargo_frame,restrictions", z: 11 }} className="btn btn-sm">
           <MapIcon size={14} aria-hidden /> На карте
@@ -273,7 +277,7 @@ function Signs() {
   return (
     <Section
       title="Знаки и ограничения"
-      description={`Знаки ограничений для грузового движения из реестра Москвы: привязка к участкам сети и расхождения с OSM${
+      description={`Привязка знаков из реестра Москвы к дорогам и расхождения с OSM${
         d?.updatedAt ? `; загружено ${ago(d.updatedAt)}` : ""
       }.`}
       actions={
@@ -410,7 +414,7 @@ function Passes() {
   return (
     <Section
       title="Пропуска грузового транспорта"
-      description={`Агрегаты реестра пропусков по месяцам без номеров и сведений о ТС${
+      description={`По месяцам, без номеров и данных о ТС${
         q.data?.updatedAt ? `; загружено ${ago(q.data.updatedAt)}` : ""
       }.`}
     >

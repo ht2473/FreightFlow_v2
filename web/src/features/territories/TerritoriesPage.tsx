@@ -7,8 +7,8 @@ import { num } from "@/shared/format";
 import { EmptyState, PageHeader, Section, Skeleton, TextField } from "@/shared/ui";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import t from "../facilities/facilities.module.css";
-import { area } from "../facilities/labels";
-import { formatSort, parseSort, sortRows, type TerritorySearch } from "./search";
+
+import { districtName, formatSort, parseSort, sortRows, type TerritorySearch } from "./search";
 import s from "./territories.module.css";
 
 type Row = Schemas["TerritoryRow"];
@@ -27,10 +27,12 @@ export function territoryColumns(withParent: boolean): Column[] {
   return [
     {
       id: "name",
-      title: "Территория",
+      title: withParent ? "Район" : "Округ",
       cell: (r) => (
         <Link to="/territories/$territoryId" params={{ territoryId: r.id }} className={t.rowLink}>
-          <span className={t.name}>{r.name}</span>
+          <span className={t.name} title={r.name}>
+            {withParent ? districtName(r.name) : r.name}
+          </span>
         </Link>
       ),
     },
@@ -38,34 +40,37 @@ export function territoryColumns(withParent: boolean): Column[] {
     { id: "area", title: "Площадь, км²", numeric: true, cell: (r) => num(r.areaKm2, r.areaKm2 < 10 ? 1 : 0) },
     { id: "population", title: "Население", numeric: true, cell: (r) => dash(r.population) },
     { id: "density", title: "Плотность, чел./км²", numeric: true, cell: (r) => dash(r.density) },
-    { id: "facilities", title: "Объектов", numeric: true, cell: (r) => num(r.facilities) },
-    { id: "building", title: "Площадь застройки", numeric: true, cell: (r) => area(r.buildingAreaM2) },
+    { id: "facilities", title: "Объекты", numeric: true, cell: (r) => num(r.facilities) },
+    { id: "building", title: "Застройка, м²", numeric: true, cell: (r) => num(r.buildingAreaM2) },
     {
       id: "buildingDensity",
-      title: "Застройка, м²/км²",
+      title: "Плотность, м²/км²",
       numeric: true,
       cell: (r) => (r.areaKm2 > 0 ? num(r.buildingAreaM2 / r.areaKm2) : "—"),
     },
     { id: "poi", title: "Инфраструктура", numeric: true, cell: (r) => num(r.poi) },
-    { id: "works", title: "Работ идёт", numeric: true, cell: (r) => num(r.worksActive) },
+    { id: "works", title: "Активные работы", numeric: true, cell: (r) => num(r.worksActive) },
   ];
 }
 
 /** Таблица территорий с сортировкой по любой колонке. */
+const supplementary = new Set(["density", "buildingDensity", "poi"]);
 export function TerritoryTable({
+  full = true,
   rows,
   label,
   withParent,
   sort,
   onSort,
 }: {
+  full?: boolean;
   rows: Row[];
   label: string;
   withParent: boolean;
   sort: { id: string; desc: boolean };
   onSort: (next: { id: string; desc: boolean }) => void;
 }) {
-  const columns = territoryColumns(withParent);
+  const columns = territoryColumns(withParent).filter((c) => full || !supplementary.has(c.id));
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: прокрутка таблицы с клавиатуры
     <section className={t.scroll} aria-label={`Прокрутка таблицы «${label}»`} tabIndex={0}>
@@ -127,12 +132,13 @@ function Territories() {
   const kind = search.kind ?? "district";
   const list = $api.useQuery("get", "/territories", { params: { query: { kind } } }, { staleTime: 60_000 });
   const sort = parseSort(search.sort);
+  const full = search.view === "full" || supplementary.has(sort.id);
   const rows = useMemo(() => sortRows(list.data ?? [], search.q, sort), [list.data, search.q, sort]);
   const year = list.data?.find((r) => r.populationYear)?.populationYear;
 
   return (
     <>
-      <PageHeader title="Территории" subtitle="Округа и районы Москвы" />
+      <PageHeader title="Территории" illustration />
       <Section>
         <div className={s.toolbar}>
           <SegmentedControl
@@ -145,10 +151,24 @@ function Territories() {
             onChange={(k) => set({ kind: k === "district" ? undefined : (k as "okrug") })}
           />
           <TextField
-            label="Поиск по названию"
+            label={kind === "district" ? "Поиск по районам" : "Поиск по округам"}
             value={search.q ?? ""}
             onChange={(q) => set({ q: q || undefined })}
-            placeholder="Например, «Нижегородский»"
+            placeholder={kind === "district" ? "Название района" : "Название или сокращение"}
+          />
+          <SegmentedControl
+            label="Показатели таблицы"
+            options={[
+              { id: "core", label: "Основные" },
+              { id: "full", label: "Все показатели" },
+            ]}
+            value={full ? "full" : "core"}
+            onChange={(v) =>
+              set({
+                view: v === "full" ? "full" : undefined,
+                sort: v === "core" && supplementary.has(sort.id) ? undefined : search.sort,
+              })
+            }
           />
         </div>
         {list.error ? (
@@ -163,14 +183,16 @@ function Territories() {
           <>
             <TerritoryTable
               rows={rows}
+              full={full}
               label={kind === "okrug" ? "Округа" : "Районы"}
               withParent={kind === "district"}
               sort={sort}
               onSort={(next) => set({ sort: formatSort(next) })}
             />
             <p className={s.note}>
-              Население — Росстат, на 1 января {year ?? "последнего года"} (у округа — сумма районов). Объекты — по
-              привязке реестра; инфраструктура и работы — в границах территории.
+              Население по Росстату{year ? ` на 1 января ${year} г.` : " (год не указан)"}
+              {kind === "okrug" && ", сумма по районам"}. Объекты по реестру.{" "}
+              {full ? "Инфраструктура и работы" : "Работы"} в границах территории.
             </p>
           </>
         )}

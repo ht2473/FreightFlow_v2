@@ -110,11 +110,13 @@ function Hotspots() {
         <Skeleton height={520} />
       ) : (
         <>
-          <p className={s.note}>
-            Getis–Ord Gi* по {num(q.data.cells)} ячейкам: соседство — диск из {q.data.k} колец (сама ячейка входит),
-            бинарные веса; среднее {num(q.data.mean, 2)}, σ = {num(q.data.sd, 2)}. Значимых: горячих {num(q.data.hot)},
-            холодных {num(q.data.cold)}.
-          </p>
+          <details className="explanation">
+            <summary>
+              Значимые ячейки · горячих {num(q.data.hot)} · холодных {num(q.data.cold)} из {num(q.data.cells)}
+            </summary>
+            Getis–Ord Gi* · {q.data.k} колец с центральной ячейкой · бинарные веса · среднее {num(q.data.mean, 2)} · σ ={" "}
+            {num(q.data.sd, 2)}
+          </details>
           <MetricMap
             geo={geo}
             label="Горячие и холодные точки"
@@ -218,8 +220,8 @@ function Clusters() {
         <div className={s.layout}>
           <div>
             <p className={s.note}>
-              DBSCAN по {num(q.data.total)} объектам: радиус {num(q.data.epsM)} м, не меньше {q.data.minPoints}{" "}
-              объектов; кластеров {num(q.data.clusters.length)}, вне кластеров {num(q.data.noise)}.
+              Кластеров {num(q.data.clusters.length)} · вне групп {num(q.data.noise)} из {num(q.data.total)} · DBSCAN,{" "}
+              {num(q.data.epsM)} м, от {q.data.minPoints} объектов.
             </p>
             <div className={s.clusterTools}>
               <label className="label">
