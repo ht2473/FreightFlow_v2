@@ -464,3 +464,63 @@ func TestRunningCancel(t *testing.T) {
 		t.Fatalf("unexpected worker log: %s", workerLog.String())
 	}
 }
+
+func TestConcurrentScenarioLimitPerUser(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	ctx := t.Context()
+	first, second := uuid.New(), uuid.New()
+	if _, err := pool.Exec(ctx, `INSERT INTO core.app_user(id,email,name) VALUES($1,'first@example.com','Первый'),($2,'second@example.com','Второй')`, first, second); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO core.setting(key,value) VALUES('workspace','{"ScenarioLimit":1}')`); err != nil {
+		t.Fatal(err)
+	}
+	client, err := jobs.NewInserter(pool, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := New(pool, client, &fakeRouting{}, nil)
+	create := func(user uuid.UUID) (*Scenario, error) {
+		return svc.Create(ctx, user, "Тест очереди", "", Params{Profile: "truck_12", NewFacility: &NewFacility{Name: "Склад", Lon: 37.73, Lat: 55.735}})
+	}
+	type result struct {
+		user uuid.UUID
+		sc   *Scenario
+		err  error
+	}
+	done := make(chan result, 4)
+	start := make(chan struct{})
+	for _, user := range []uuid.UUID{first, second, first, second} {
+		go func() { <-start; sc, err := create(user); done <- result{user, sc, err} }()
+	}
+	close(start)
+	active := map[uuid.UUID]uuid.UUID{}
+	for range 4 {
+		r := <-done
+		var invalid *ErrInvalid
+		if errors.As(r.err, &invalid) {
+			continue
+		}
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		if _, ok := active[r.user]; ok {
+			t.Fatal("limit exceeded")
+		}
+		active[r.user] = r.sc.ID
+	}
+	if len(active) != 2 {
+		t.Fatal(active)
+	}
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM scenario.scenario`).Scan(&count); err != nil || count != 2 {
+		t.Fatal(count, err)
+	}
+	if _, err = svc.Cancel(ctx, first, active[first]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = create(first); err != nil {
+		t.Fatal(err)
+	}
+}
