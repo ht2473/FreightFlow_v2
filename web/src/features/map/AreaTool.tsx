@@ -4,10 +4,16 @@ import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { num } from "@/shared/format";
 import { Button, IconButton } from "@/shared/ui";
+import { Tooltip } from "@/shared/ui/overlays";
 import { toast } from "@/shared/ui/toast";
 import s from "./map.module.css";
 
-export type DrawMode = "area" | "measure" | "point";
+export const drawTools = [
+  { mode: "point", label: "Что здесь? Выбрать точку", icon: MapPin },
+  { mode: "area", label: "Выделить область", icon: PenLine },
+  { mode: "measure", label: "Измерить расстояние", icon: Ruler },
+] as const;
+export type DrawMode = (typeof drawTools)[number]["mode"];
 type Vertex = [number, number];
 export interface Drawn {
   mode: DrawMode;
@@ -67,15 +73,13 @@ export function AreaTool({
   if (!mode)
     return (
       <fieldset className={s.drawButtons} aria-label="Инструменты карты">
-        <IconButton label="Что здесь? Выбрать точку" isDisabled={!map} onPress={() => onMode("point")}>
-          <MapPin size={17} />
-        </IconButton>
-        <IconButton label="Выделить область" isDisabled={!map} onPress={() => onMode("area")}>
-          <PenLine size={17} />
-        </IconButton>
-        <IconButton label="Измерить расстояние" isDisabled={!map} onPress={() => onMode("measure")}>
-          <Ruler size={17} />
-        </IconButton>
+        {drawTools.map(({ mode, label, icon: Icon }) => (
+          <Tooltip key={mode} content={label}>
+            <IconButton label={label} isDisabled={!map} onPress={() => onMode(mode)}>
+              <Icon size={17} />
+            </IconButton>
+          </Tooltip>
+        ))}
       </fieldset>
     );
   return map ? <Sketch key={mode} map={map} mode={mode} close={() => onMode(null)} finish={onDrawn} /> : null;

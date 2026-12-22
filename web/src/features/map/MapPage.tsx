@@ -35,7 +35,7 @@ import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { ViewsMenu } from "@/shared/ViewsMenu";
 import { FacilityDrawer } from "../facilities/FacilityDrawer";
 import { AreaSummary } from "./AreaSummary";
-import { AreaTool, type DrawMode, type Drawn, distanceText, isPolygon, lineLength } from "./AreaTool";
+import { AreaTool, type DrawMode, type Drawn, distanceText, drawTools, isPolygon, lineLength } from "./AreaTool";
 import { mapImage } from "./exportImage";
 import { FeatureCard, type Selection } from "./FeatureCard";
 import { LayersPanel } from "./LayersPanel";
@@ -66,6 +66,14 @@ export function MapPage() {
 }
 
 function MapWorkspace() {
+  const [compactTools, setCompactTools] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 600px), (max-height: 520px)");
+    const sync = () => setCompactTools(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const search = useSearch({ from: "/map" });
   const navigate = useNavigate({ from: "/map" });
   const router = useRouter();
@@ -624,23 +632,25 @@ function MapWorkspace() {
               <Minus size={17} />
             </IconButton>
           </div>
-          <AreaTool
-            map={map}
-            mode={drawMode}
-            onMode={(m) => {
-              clearTools();
-              setDrawMode(m);
-            }}
-            onDrawn={(d) => {
-              drawnAt.current = Date.now();
-              setDrawMode(null);
-              if (d.geometry.type === "Point") {
-                setHere(d.geometry.coordinates as [number, number]);
-                return;
-              }
-              setDrawn(d);
-            }}
-          />
+          {(!compactTools || drawMode) && (
+            <AreaTool
+              map={map}
+              mode={drawMode}
+              onMode={(m) => {
+                clearTools();
+                setDrawMode(m);
+              }}
+              onDrawn={(d) => {
+                drawnAt.current = Date.now();
+                setDrawMode(null);
+                if (d.geometry.type === "Point") {
+                  setHere(d.geometry.coordinates as [number, number]);
+                  return;
+                }
+                setDrawn(d);
+              }}
+            />
+          )}
           <div className={`${s.float} ${s.exportTool}`}>
             <IconButton
               label="Сохранить изображение карты"
@@ -658,9 +668,10 @@ function MapWorkspace() {
                   aria-label="Действия с картой"
                   onAction={(key) => {
                     if (!map) return;
-                    if (key === "here" || key === "measure" || key === "area") {
+                    const tool = drawTools.find((t) => t.mode === key);
+                    if (tool) {
                       clearTools();
-                      setDrawMode(key === "here" ? "point" : key);
+                      setDrawMode(tool.mode);
                       return;
                     }
                     if (key === "removePin" || key === "reset") {
@@ -701,15 +712,12 @@ function MapWorkspace() {
                     );
                   }}
                 >
-                  <MenuItem id="here" className={menuItemClass}>
-                    Узнать адрес и район точки
-                  </MenuItem>
-                  <MenuItem id="area" className={menuItemClass}>
-                    Посчитать объекты в области
-                  </MenuItem>
-                  <MenuItem id="measure" className={menuItemClass}>
-                    Измерить длину линии
-                  </MenuItem>
+                  {compactTools &&
+                    drawTools.map(({ mode, label }) => (
+                      <MenuItem key={mode} id={mode} className={menuItemClass}>
+                        {label}
+                      </MenuItem>
+                    ))}
                   {(here || search.pin) && (
                     <MenuItem id="removePin" className={menuItemClass}>
                       Убрать метку
