@@ -9,7 +9,7 @@ import { can, type Me, useMe } from "@/shared/auth";
 import { roleTitle } from "@/shared/names";
 import { clearRecent } from "@/shared/search";
 import type { Theme } from "@/shared/theme";
-import { useThemePreference } from "@/shared/themePreference";
+import { themeOptions, useThemePreference } from "@/shared/themePreference";
 import { Badge, Button, Checkbox, Modal, PageHeader, Section, Select } from "@/shared/ui";
 import { applyServerErrors, FormTextField } from "@/shared/ui/form";
 import { toast } from "@/shared/ui/toast";
@@ -116,12 +116,6 @@ function ProfileSection({ me }: { me: Me }) {
     </Section>
   );
 }
-
-const themeOptions = [
-  { id: "system", label: "Как в системе" },
-  { id: "light", label: "Светлая" },
-  { id: "dark", label: "Тёмная" },
-];
 
 function AppearanceSection() {
   const { theme, change } = useThemePreference();

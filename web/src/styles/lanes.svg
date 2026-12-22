@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 224" fill="none" stroke="#828ae1">
+<title>Линии маршрутов</title>
+  <g stroke-width="1" opacity=".48">
+    <path d="M-20 142 300-18M-20 196 408-18M-20 250 516-18M80 254 620-16M207 245 670 14M336 246 670 79M492 238 670 149"/>
+    <path d="m-20 9 480 240M-20 79l348 174M-20 150l210 105M54-20l540 270M195-20l480 240M335-20l330 165M475-20l183 91"/>
+  </g>
+  <path d="m-30 201 238-119q12-6 24 0l100 50q12 6 24 0L659-20" stroke-width="3" stroke-dasharray="6 6"/>
+  <g fill="#f3f4ff" stroke-width="3"><circle cx="220" cy="80" r="6"/><circle cx="344" cy="134" r="6"/><circle cx="472" cy="74" r="6"/></g>
+</svg>

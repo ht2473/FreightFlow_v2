@@ -28,8 +28,8 @@ import { navGroups, titleFor } from "@/app/nav";
 import { useServerDataSync } from "@/shared/api/events";
 import { can, initials, useMe } from "@/shared/auth";
 import { roleTitle } from "@/shared/names";
-import type { Theme } from "@/shared/theme";
-import { useThemePreference, useThemeSync } from "@/shared/themePreference";
+
+import { themeOptions, useThemePreference, useThemeSync } from "@/shared/themePreference";
 import { IconButton, menuItemClass, menuSeparatorClass, popoverClass } from "@/shared/ui";
 import { ToastRegion } from "@/shared/ui/toast";
 import { useCompact } from "@/shared/useCompact";
@@ -39,12 +39,6 @@ import { CommandPalette, useCommandPalette } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import s from "./shell.module.css";
 import { startTour, Tour } from "./Tour";
-
-const themes: { id: Theme; title: string }[] = [
-  { id: "light", title: "Светлая тема" },
-  { id: "dark", title: "Тёмная тема" },
-  { id: "system", title: "Как в системе" },
-];
 
 /** Оболочка рабочего пространства: меню разделов, верхняя строка, содержимое. */
 export function AppShell() {
@@ -232,7 +226,7 @@ function UserMenu({ name }: { name: string }) {
       startTour();
       return;
     }
-    const t = themes.find((x) => x.id === k);
+    const t = themeOptions.find((x) => x.id === k);
     if (t) {
       change(t.id);
     }
@@ -255,12 +249,12 @@ function UserMenu({ name }: { name: string }) {
             <Compass size={15} aria-hidden /> Знакомство с системой
           </MenuItem>
           <Separator className={menuSeparatorClass} />
-          {themes.map((t) => (
+          {themeOptions.map((t) => (
             <MenuItem key={t.id} id={t.id} className={menuItemClass}>
               <span style={{ width: 15, display: "inline-grid" }}>
                 {theme === t.id && <Check size={15} aria-hidden />}
               </span>
-              {t.title}
+              {t.id === "system" ? t.label : `${t.label} тема`}
             </MenuItem>
           ))}
           <Separator className={menuSeparatorClass} />

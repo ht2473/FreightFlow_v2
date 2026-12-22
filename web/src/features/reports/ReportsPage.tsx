@@ -146,7 +146,7 @@ function ReportList({ highlight }: { highlight?: string }) {
     );
   if ((list.data ?? []).length === 0) {
     return (
-      <EmptyState icon={<FileText size={20} strokeWidth={1.7} />} title="Отчётов пока нет">
+      <EmptyState illustration icon={<FileText size={20} strokeWidth={1.7} />} title="Отчётов пока нет">
         <p>Паспорт объекта, сводка по территории, проходимость, работы, сценарий, оценка локации, качество данных.</p>
       </EmptyState>
     );

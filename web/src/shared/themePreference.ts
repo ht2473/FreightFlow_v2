@@ -45,3 +45,9 @@ export function useThemePreference() {
 
   return { theme, change };
 }
+
+export const themeOptions: { id: Theme; label: string }[] = [
+  { id: "light", label: "Светлая" },
+  { id: "dark", label: "Тёмная" },
+  { id: "system", label: "Как в системе" },
+];

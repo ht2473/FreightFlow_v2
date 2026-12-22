@@ -630,13 +630,13 @@
   }
 }
 @media (min-width: 640px) and (min-height: 600px) {
-  .empty:has(.emptyAction) .emptyIcon {
+  .empty:is(:has(.emptyAction), [data-art="true"]) .emptyIcon {
     background: var(--report-art) center / contain no-repeat;
     width: 116px;
     height: 80px;
     border-radius: 0;
   }
-  .empty:has(.emptyAction) .emptyIcon svg {
+  .empty:is(:has(.emptyAction), [data-art="true"]) .emptyIcon svg {
     display: none;
   }
 }
@@ -652,5 +652,23 @@
   }
   .pageHeader[data-illustration="true"] .pageActions {
     order: 2;
+  }
+}
+@media (min-width: 700px) {
+  .empty:is(:has(.emptyAction), [data-art="true"]) {
+    background:
+      linear-gradient(to bottom, transparent 0, var(--panel) 46%),
+      url("../../styles/lanes.svg") center 4px / 100% auto no-repeat;
+    border-radius: var(--r3);
+  }
+  .empty:is(:has(.emptyAction), [data-art="true"]) .emptyIcon {
+    filter: drop-shadow(0 3px 8px var(--panel));
+  }
+  .pageHeader[data-illustration="true"]::before {
+    background:
+      var(--freight-art) center / contain no-repeat,
+      linear-gradient(90deg, var(--canvas), transparent 30%, transparent 70%, var(--canvas)),
+      url("../../styles/lanes.svg") center / cover;
+    width: clamp(170px, 19vw, 285px);
   }
 }

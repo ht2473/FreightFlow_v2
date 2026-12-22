@@ -224,18 +224,20 @@ export function Skeleton({ width = "100%", height = 14 }: { width?: number | str
 
 /** Пустое состояние: что здесь будет и что сделать. */
 export function EmptyState({
+  illustration,
   icon,
   title,
   children,
   action,
 }: {
+  illustration?: boolean;
   icon?: ReactNode;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
 }) {
   return (
-    <div className={s.empty}>
+    <div className={s.empty} data-art={illustration}>
       {icon && <div className={s.emptyIcon}>{icon}</div>}
       <div className={s.emptyTitle}>{title}</div>
       {children && <div>{children}</div>}
