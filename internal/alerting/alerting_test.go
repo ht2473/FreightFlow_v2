@@ -487,8 +487,12 @@ func TestClosureOnTrip(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	now := time.Now().UTC()
-	in := alerting.RuleInput{Name: "Маршрут", Kind: alerting.KindRoadworks, Scope: alerting.Scope{Type: alerting.ScopeCorridor, Line: json.RawMessage(corridor), BufferM: 50},
-		Params: alerting.Params{ClosureOnly: true, TripFrom: now.Add(time.Hour).Format(time.RFC3339), TripUntil: now.Add(2 * time.Hour).Format(time.RFC3339)}}
+	in := alerting.RuleInput{
+		Name:   "Маршрут",
+		Kind:   alerting.KindRoadworks,
+		Scope:  alerting.Scope{Type: alerting.ScopeCorridor, Line: json.RawMessage(corridor), BufferM: 50},
+		Params: alerting.Params{ClosureOnly: true, TripFrom: now.Add(time.Hour).Format(time.RFC3339), TripUntil: now.Add(2 * time.Hour).Format(time.RFC3339)},
+	}
 	r := e.rule(t, in)
 	id := uuid.New()
 	addWork(t, e, id, 901, "closure", 37.630, 55.756)
