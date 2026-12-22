@@ -37,7 +37,7 @@
 .stack small {
   color: var(--tx2);
 }
-.row a {
+.row a:not(:only-child) {
   margin-left: auto;
 }
 .chart {
@@ -52,4 +52,32 @@
   flex: 1;
   background: var(--acc);
   border-radius: 3px 3px 0 0;
+}
+.settings {
+  padding: 16px;
+}
+.settings summary,
+.history summary {
+  cursor: pointer;
+  font-weight: 550;
+  color: var(--acc-tx);
+}
+.settings[open] summary {
+  margin-bottom: 16px;
+}
+.history {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.history p {
+  color: var(--tx2);
+  margin: 10px 0;
+}
+.chart span[data-gap="true"] {
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px);
+  opacity: 0.65;
+}
+.settings :is(input, button) {
+  min-width: 0;
+  max-width: 100%;
 }

@@ -31,6 +31,7 @@ import {
 import { applyServerErrors, FormTextField } from "@/shared/ui/form";
 import { toast } from "@/shared/ui/toast";
 import s from "./admin.module.css";
+import { RevokeSessions } from "./SystemControls";
 
 type User = Schemas["User"];
 type Dialog =
@@ -339,6 +340,10 @@ function UserList() {
             <dt>Роли</dt>
             <dd>{user.roles.map((r) => roleTitle(r)).join(", ")}</dd>
           </dl>
+          {user.status === "active" &&
+            user.id !== me.data?.id &&
+            can(me.data, "audit.view") &&
+            can(me.data, "settings.manage") && <RevokeSessions id={user.id} name={user.name} close={close} />}
           <h3>Права по всем ролям</h3>
           {perms.data && roles.data ? (
             <ul className={s.rights}>

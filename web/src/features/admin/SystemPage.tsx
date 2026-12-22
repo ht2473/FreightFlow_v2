@@ -4,8 +4,9 @@ import { Guard } from "@/app/Guard";
 import { $api } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { ago, dateTime } from "@/shared/format";
-import { Badge, Button, Modal, PageHeader, Section, Skeleton, TextField } from "@/shared/ui";
+import { Badge, Button, PageHeader, Section, Skeleton } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
+import { type Command, Confirmation, endpoint, type Options, SystemControls } from "./SystemControls";
 import s from "./system.module.css";
 
 const impacts = {
@@ -27,19 +28,53 @@ type Status = {
   Used: number;
   Capacity: number;
   Heap: number;
-  Probe: { At: string; Graph: number; Database: boolean; Routing: boolean; Worker: boolean; Delayed: number };
-  Traffic: { Count: number; Client: number; Server: number; P50: number; P95: number; Series: number[] };
+  Probe: {
+    At: string;
+    Graph: number;
+    Database: boolean;
+    Routing: boolean;
+    Worker: boolean;
+    Delayed: number;
+    Waiting: number;
+    FreeMB: number;
+    LongestSec: number;
+  };
+  Traffic: {
+    Count: number;
+    Client: number;
+    Server: number;
+    P50: number;
+    P95: number;
+    Series: number[];
+    First: number;
+    Coverage: number[];
+    Modules: { Name: string; Count: number; Client: number; Server: number; P50: number; P95: number }[] | null;
+  };
+  HistoryAvailable: boolean;
+  Days:
+    | {
+        Day: string;
+        Minutes: number;
+        Count: number;
+        Errors: number;
+        FreeMB: number;
+        PeakWaiting: number;
+        Version: string;
+      }[]
+    | null;
+  Options: Options | null;
+  MailConfigured: boolean;
+  MailEnabled: boolean;
   Failed: { ID: number; Kind: string; At: string }[] | null;
   Incidents: Incident[] | null;
 };
-type Command = { action: "ack" | "mute" | "retry" | "check"; id: string; title: string; description: string };
 const intervals = [
   [15, "15 мин"],
   [60, "Час"],
   [1440, "Сутки"],
   [10080, "Неделя"],
 ] as const;
-const endpoint = "/admin/system/status";
+
 const pending = (i: Incident) =>
   !i.Recovered && !i.Acknowledged && (!i.MutedUntil || Date.parse(i.MutedUntil) <= Date.now());
 const states: Record<string, string> = { running: "В работе", available: "В очереди", retryable: "Ждёт повтора" };
@@ -56,9 +91,8 @@ function System() {
   const manage = can(me, "settings.manage");
   const dataAccess = can(me, "data.manage");
   const [minutes, setMinutes] = useState<number>(60);
-  const [command, set] = useState<Command | null>(null);
-  const [reason, write] = useState("");
-  const [busy, lock] = useState(false);
+  const [command, open] = useState<Command | null>(null);
+
   const [live, toggle] = useState(true);
   const interval = live ? 30000 : false;
   const q = useQuery({
@@ -96,30 +130,6 @@ function System() {
     }
     last.current = next;
   }, [d]);
-  function open(c: Command) {
-    write("");
-    set(c);
-  }
-  async function submit() {
-    if (!command || busy || !reason.trim()) return;
-    lock(true);
-    try {
-      const r = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-FreightFlow-Action": "system" },
-        body: JSON.stringify({ Action: command.action, ID: command.id, Reason: reason.trim() }),
-      });
-      if (!r.ok) throw Error();
-      set(null);
-      toast.success("Действие записано в журнал");
-    } catch {
-      toast.error("Действие не подтверждено. Проверьте состояние и права доступа.");
-    } finally {
-      lock(false);
-      void q.refetch();
-      void audit.refetch();
-    }
-  }
   if (!d)
     return q.isPending ? (
       <Skeleton height={120} />
@@ -135,9 +145,38 @@ function System() {
   const active = incidents.filter((i) => !i.Recovered);
   const percentile = (v: number) => (!t.Count ? "—" : v < 0 ? "> 60 с" : `≤ ${v} мс`);
   const max = Math.max(1, ...t.Series);
+  const start = Math.floor(q.dataUpdatedAt / 60000) - minutes + 1;
+  const series = t.Series.map((count, i) => ({
+    at: new Date((start + Math.floor((i * minutes) / t.Series.length)) * 60000).toISOString(),
+    count,
+    coverage: t.Coverage[i],
+  }));
   const summary = audit.data;
   const badSources = sources.data?.filter((v) => v.lastRun?.status === "failed");
-  const elapsed = Math.max(1, Math.min(minutes, (Date.now() - Date.parse(d.Start)) / 60000));
+  const elapsed = t.Coverage.reduce((n, x) => n + x, 0);
+  const days = [...(d.Days ?? [])].reverse();
+  function exportSummary() {
+    if (!d) return;
+    const report = {
+      at: new Date(q.dataUpdatedAt).toISOString(),
+      minutes,
+      version: d.Version,
+      start: d.Start,
+      probe: d.Probe,
+      used: d.Used,
+      capacity: d.Capacity,
+      heap: d.Heap,
+      traffic: d.Traffic,
+      days: d.Days,
+      incidents: d.Incidents,
+      jobs: summary ? { running: summary.activeJobs, waiting: summary.waitingJobs, retry: summary.retryJobs } : null,
+    };
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+    link.download = `freightflow-diagnostics-${q.dataUpdatedAt}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
   return (
     <>
       <PageHeader
@@ -175,8 +214,16 @@ function System() {
           <span>
             Проверка {ago(p.At)} · {live ? "обновление каждые 30 с" : "просмотр на паузе"}
           </span>
+          <Button size="sm" onPress={exportSummary}>
+            Скачать сводку
+          </Button>
           <a href="/admin/audit">Журнал аудита →</a>
         </div>
+        {!d.HistoryAvailable && (
+          <p role="status" className="notice">
+            История на диске недоступна. Показываем имеющиеся замеры.
+          </p>
+        )}
         {active.length > 0 && (
           <Section title="Требуют внимания">
             {active.map((i) => {
@@ -261,21 +308,63 @@ function System() {
         >
           <div className={s.row}>
             <b>{t.Count} всего</b>
-            <span>≈ {(t.Count / elapsed).toFixed(1)} в минуту</span>
+            <span>
+              {elapsed
+                ? `≈ ${(t.Count / elapsed).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} в минуту`
+                : "Нет данных"}
+            </span>
             <span>4xx · {t.Client}</span>
             <span>5xx · {t.Server}</span>
             <span>p50 {percentile(t.P50)}</span>
             <span>p95 {percentile(t.P95)}</span>
           </div>
           <div className={s.chart} aria-hidden>
-            {t.Series.map((n, j) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: позиция столбца соответствует постоянному интервалу шкалы
-              <span key={`${minutes}-${j}`} title={`Запросов · ${n}`} style={{ height: `${(100 * n) / max}%` }} />
+            {series.map(({ at, count, coverage }) => (
+              <span
+                key={at}
+                data-gap={!coverage}
+                title={`${dateTime(at)} · ${coverage ? `Запросов · ${count} за ${coverage} мин` : "Нет данных"}`}
+                style={{ height: coverage ? `${(100 * count) / max}%` : "100%" }}
+              />
             ))}
           </div>
           <small>
-            С момента запуска, без потока событий и опроса состояния. Для p50 и p95 указаны верхние границы интервалов.
+            Замеры за {elapsed} из {minutes} мин. Пропуски отмечены штриховкой. p50 и p95 — верхние границы времени
+            ответа.
           </small>
+          <details className={s.history}>
+            <summary>По разделам и дням</summary>
+            <p>
+              Поток событий и опрос состояния исключены. Дни сгруппированы по UTC. В сводке только завершённые минуты.
+            </p>
+            {t.Modules?.map((m) => (
+              <div key={m.Name} className={s.row}>
+                <b>{m.Name}</b>
+                <span>Запросов · {m.Count}</span>
+                <span>4xx · {m.Client}</span>
+                <span>5xx · {m.Server}</span>
+                <span>p50 {percentile(m.P50)}</span>
+                <span>p95 {percentile(m.P95)}</span>
+              </div>
+            ))}
+            {!t.Modules?.length && <p>Запросов за период нет</p>}
+            <h3>Последние 31 день</h3>
+            {days.length ? (
+              days.map((day) => (
+                <div className={s.row} key={day.Day}>
+                  <b>{day.Day}</b>
+                  <span>{day.Version}</span>
+                  <span>{day.Minutes} мин</span>
+                  <span>Запросов · {day.Count}</span>
+                  <span>5xx · {day.Errors}</span>
+                  <span>Макс. в очереди · {day.PeakWaiting}</span>
+                  <span>Свободно · {day.FreeMB ? (day.FreeMB / 1024).toFixed(1) + " ГБ" : "—"}</span>
+                </div>
+              ))
+            ) : (
+              <p>Данные ещё не накоплены</p>
+            )}
+          </details>
         </Section>
         <Section
           title="Фоновые задания"
@@ -289,6 +378,11 @@ function System() {
                 <span>Повтор · {summary.retryJobs}</span>
                 <span>Задержаны расписания · {p.Database ? p.Delayed : "—"}</span>
               </div>
+              {p.LongestSec > 0 && (
+                <div className={s.row}>
+                  Самый долгий активный расчёт · {Math.floor(p.LongestSec / 60)} мин {p.LongestSec % 60} с
+                </div>
+              )}
               {summary.jobs?.map((j) => (
                 <div className={s.row} key={j.kind + j.state}>
                   <span>{j.kind}</span>
@@ -352,6 +446,9 @@ function System() {
                     <span>{dateTime(v.at)}</span>
                     <b>{String(v.details.route ?? v.action)}</b>
                     <span>{String(v.details.code ?? "")}</span>
+                    {typeof v.details.module === "string" && <span>{v.details.module}</span>}
+                    {typeof v.details.version === "string" && <span>{v.details.version}</span>}
+                    {typeof v.details.durationMs === "number" && <span>{v.details.durationMs} мс</span>}
                     <a href={`/admin/audit?request=${v.id}`}>{v.entityId || v.id} →</a>
                   </div>
                 ))
@@ -364,32 +461,32 @@ function System() {
               .filter((i) => i.Recovered)
               .map((i) => (
                 <div className={s.row} key={i.Component + i.Since}>
-                  {impacts[i.Component]} · {dateTime(i.Since)} — {dateTime(i.Recovered ?? "")}
+                  {impacts[i.Component]} · {dateTime(i.Since)} — {dateTime(i.Recovered ?? "")} ·{" "}
+                  {Math.max(1, Math.ceil((Date.parse(i.Recovered ?? "") - Date.parse(i.Since)) / 1000))} с
                 </div>
               ))}
           </Section>
         )}
+        {manage && d.Options && (
+          <SystemControls
+            key={d.Options.Revision}
+            options={d.Options}
+            open={open}
+            mail={d.MailConfigured}
+            subscribed={d.MailEnabled}
+          />
+        )}
       </div>
-      <Modal
-        title={command?.title ?? ""}
-        isOpen={!!command}
-        onOpenChange={(v) => {
-          if (!v && !busy) set(null);
-        }}
-        description={command?.description}
-        actions={
-          <>
-            <Button isDisabled={busy} onPress={() => set(null)}>
-              Отмена
-            </Button>
-            <Button variant="primary" isDisabled={busy || !reason.trim()} onPress={() => void submit()}>
-              Подтвердить
-            </Button>
-          </>
-        }
-      >
-        <TextField label="Причина" maxLength={150} value={reason} onChange={write} />
-      </Modal>
+      {command && (
+        <Confirmation
+          command={command}
+          onClose={() => open(null)}
+          onSuccess={() => {
+            void q.refetch();
+            void audit.refetch();
+          }}
+        />
+      )}
     </>
   );
 }

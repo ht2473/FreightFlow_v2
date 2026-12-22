@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Check,
@@ -52,6 +53,18 @@ export function AppShell() {
 
 function Workspace({ pathname }: { pathname: string }) {
   const me = useMe();
+  const notice = useQuery({
+    queryKey: ["workspace-notice", me.data?.id],
+    enabled: !!me.data?.id,
+    staleTime: 30000,
+    refetchInterval: 60000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch("/api/system/notice", { signal, cache: "no-store" });
+      if (!response.ok) throw Error();
+      return (await response.json()) as { Announcement: string; Incidents: number };
+    },
+  });
   const title = titleFor(pathname);
   const palette = useCommandPalette();
   useThemeSync();
@@ -183,6 +196,17 @@ function Workspace({ pathname }: { pathname: string }) {
           <NotificationBell />
           <UserMenu name={user.name} />
         </header>
+        {!notice.isError &&
+          notice.data &&
+          (notice.data.Announcement ||
+            (notice.data.Incidents > 0 && can(user, "audit.view") && pathname !== "/admin/system")) && (
+            <div className={s.notice} role="status">
+              {notice.data.Announcement}
+              {notice.data.Incidents > 0 && can(user, "audit.view") && pathname !== "/admin/system" && (
+                <Link to="/admin/system">Система · требуют внимания {notice.data.Incidents} →</Link>
+              )}
+            </div>
+          )}
         <main id="content" tabIndex={-1} className={fullBleed ? s.contentFull : s.content}>
           <Outlet />
         </main>

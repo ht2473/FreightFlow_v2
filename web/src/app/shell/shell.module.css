@@ -678,3 +678,20 @@
     padding-block: 8px 4px;
   }
 }
+.notice {
+  flex: none;
+  background: var(--acc-soft);
+  border-bottom: 1px solid var(--line);
+  color: var(--tx);
+  font-size: 13px;
+  line-height: 1.55;
+  max-height: 16dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 7px 16px;
+}
+.notice a {
+  margin-inline: 8px;
+  color: var(--acc-tx);
+  font-weight: 550;
+}
