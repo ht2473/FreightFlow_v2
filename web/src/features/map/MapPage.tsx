@@ -39,8 +39,6 @@ import { AreaSummary } from "./AreaSummary";
 import { AreaTool, type DrawMode, type Drawn, distanceText, drawTools, isPolygon, lineLength } from "./AreaTool";
 import { mapImage } from "./exportImage";
 import { FeatureCard, type Selection } from "./FeatureCard";
-import { ImageryControls, Swipe } from "./ImageryControls";
-import { type Background, bounds, dates, detailUrl, displayMode, overviewZoom, withImagery } from "./imagery";
 import { LayersPanel } from "./LayersPanel";
 import { Legend } from "./Legend";
 import s from "./map.module.css";
@@ -178,18 +176,6 @@ function MapWorkspace() {
     const filters = { road_works: workDayFilter(workDay), ...facilityFilters({ ft, fc, fm }) };
     return buildDataLayers(catalog, layerStates(catalog, visible, opacity, filters), palette, undefined, points);
   }, [catalog, visible, opacity, palette, workDay, ft, fc, fm, points]);
-  const background = search.background ?? "scheme";
-  const archive = search.archive === 1;
-  const [pictureOpacity, setPictureOpacity] = useState(100);
-  const [compare, setCompare] = useState(false);
-  const [outside, setOutside] = useState(false);
-  const activeBase = displayMode(background, zoom);
-  const picture = activeBase !== "scheme";
-  const detail = !picture && background !== "scheme";
-  const [lon, lat] = parseCenter(search.c) ?? DEFAULT_VIEW.center;
-  useEffect(() => {
-    if (!picture) setCompare(false);
-  }, [picture]);
   useEffect(() => {
     if (!map) return;
     const root = map.getContainer().parentElement?.parentElement;
@@ -215,83 +201,18 @@ function MapWorkspace() {
     return () => root.removeEventListener("wheel", wheel);
   }, [map]);
 
-  function changeBase(mode: Background, old: boolean) {
-    if (mode === "scheme") setCompare(false);
-    void navigate({
-      search: (prev: MapSearch) => ({
-        ...prev,
-        background: mode === "scheme" ? undefined : mode,
-        archive: mode !== "scheme" && old ? 1 : undefined,
-      }),
-      replace: true,
-      resetScroll: false,
-    });
-  }
-  useEffect(() => {
-    if (!map || !picture) return;
-    const check = () => {
-      const c = map.getCenter();
-      setOutside(c.lng < bounds[0] || c.lng > bounds[2] || c.lat < bounds[1] || c.lat > bounds[3]);
-    };
-    const error = (e: object) => {
-      if (!("sourceId" in e) || e.sourceId !== "imagery") return;
-      setCompare(false);
-      toast.error("Снимок недоступен. Включена схема.");
-      void navigate({
-        search: (prev: MapSearch) => ({ ...prev, background: undefined, archive: undefined }),
-        replace: true,
-      });
-    };
-    const task = new AbortController();
-    const edition = archive ? "20260910" : "20261101";
-    void fetch(`/map/imagery/${edition}/5/19/10.webp`, { method: "HEAD", signal: task.signal })
-      .then((r) => {
-        if (!r.ok && !task.signal.aborted) error({ sourceId: "imagery" });
-      })
-      .catch(() => {
-        if (!task.signal.aborted) error({ sourceId: "imagery" });
-      });
-    check();
-    map.on("moveend", check);
-    map.on("error", error);
-    return () => {
-      task.abort();
-      map.off("moveend", check);
-      map.off("error", error);
-    };
-  }, [map, navigate, picture, archive]);
-  const comparison = useMemo(
-    () =>
-      compare && picture
-        ? withImagery(basemap.data ? basemapStyle(theme) : emptyStyle(theme, palette), background, !archive, 1)
-        : null,
-    [compare, picture, theme, palette, background, archive, basemap.data],
-  );
   const style = useMemo(() => {
     if (basemap.data === undefined) {
       return null;
     }
     const base = basemap.data ? basemapStyle(theme) : emptyStyle(theme, palette);
     return fullStyle(
-      withImagery(base, activeBase, archive, pictureOpacity / 100),
+      base,
       catalog,
       data,
       drawnOverlay(drawn, palette, here ?? parseCenter(search.pin), here ? undefined : search.pt),
     );
-  }, [
-    basemap.data,
-    theme,
-    palette,
-    catalog,
-    data,
-    drawn,
-    here,
-    search.pin,
-    search.pt,
-    activeBase,
-    archive,
-    pictureOpacity,
-  ]);
+  }, [basemap.data, theme, palette, catalog, data, drawn, here, search.pin, search.pt]);
 
   const interactive = useRef<string[]>([]);
   interactive.current = interactiveLayerIds(data.layers);
@@ -356,7 +277,6 @@ function MapWorkspace() {
       if (formatCenter(...center) === formatCenter(c.lng, c.lat) && (view.z ?? DEFAULT_VIEW.zoom) === z) return;
       void navigate({ search: (prev: MapSearch) => ({ ...prev, c: formatCenter(c.lng, c.lat), z }), replace: true });
     };
-    setZoom(map.getZoom());
     map.on("moveend", onMove);
     return () => {
       map.off("moveend", onMove);
@@ -539,7 +459,6 @@ function MapWorkspace() {
         workDate: layers.some((l) => l.code === "road_works") ? dayLabel(workDay) : undefined,
         palette,
         basemap: Boolean(basemap.data),
-        imagery: picture ? dates[archive ? 1 : 0] : undefined,
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -653,8 +572,6 @@ function MapWorkspace() {
               c: search.c,
               z: search.z,
               l: search.l,
-              background: search.background,
-              archive: search.archive,
               day: search.day,
               ft: search.ft,
               fc: search.fc,
@@ -672,8 +589,6 @@ function MapWorkspace() {
                   c: typeof p.c === "string" ? p.c : undefined,
                   z,
                   day: typeof p.day === "number" ? p.day : undefined,
-                  background: p.background === "satellite" || p.background === "hybrid" ? p.background : undefined,
-                  archive: p.archive === 1 ? 1 : undefined,
                   l: typeof p.l === "string" ? p.l : undefined,
                   ft: typeof p.ft === "string" ? p.ft : undefined,
                   fc: typeof p.fc === "number" ? p.fc : undefined,
@@ -720,17 +635,6 @@ function MapWorkspace() {
       </MapPanel>
       <section className={s.mapArea} data-busy={!!(drawMode || drawn || here)} aria-label={m.mapLabel}>
         <div ref={hostRef} className={s.mapHost} />
-        {comparison && map && !drawMode && (
-          <Swipe
-            map={map}
-            style={comparison}
-            archive={archive}
-            onFailure={() => {
-              setCompare(false);
-              toast.error("Второй снимок недоступен");
-            }}
-          />
-        )}
         {waiting && basemap.data !== false && (
           <div className={s.progress} role="status">
             {slow ? "Карта загружается дольше обычного" : "Загрузка карты…"}
@@ -775,22 +679,10 @@ function MapWorkspace() {
             />
           )}
           <div className={`${s.float} ${s.exportTool}`}>
-            <ImageryControls
-              mode={background}
-              detail={detail}
-              back={() => map?.zoomTo(overviewZoom, { duration: 0 })}
-              url={detailUrl(lon, lat, zoom)}
-              archive={archive}
-              opacity={pictureOpacity}
-              setOpacity={setPictureOpacity}
-              change={changeBase}
-              compare={compare}
-              setCompare={setCompare}
-            />
             <IconButton
-              label={comparison ? "Завершите сравнение для сохранения" : "Сохранить изображение карты"}
+              label="Сохранить изображение карты"
               onPress={() => void saveImage()}
-              isDisabled={!!comparison || !!drawMode || saving || !map || !catalogQuery.data || pointsQuery.isPending}
+              isDisabled={!!drawMode || saving || !map || !catalogQuery.data || pointsQuery.isPending}
             >
               {saving ? <Hourglass size={17} /> : <ImageDown size={17} />}
             </IconButton>
@@ -906,19 +798,6 @@ function MapWorkspace() {
         )}
         <Legend catalog={catalog} visible={visible} palette={palette} />
         <div className={s.attribution}>
-          {detail && (
-            <span className={s.photoDate}>
-              <button type="button" className={s.overview} onClick={() => map?.zoomTo(overviewZoom, { duration: 0 })}>
-                Схема · вернуться к снимку 10 м/пикс.
-              </button>
-            </span>
-          )}
-          {picture && (
-            <span className={s.photoDate}>
-              {outside ? "В центре схема · " : ""}Содержит изменённые данные Copernicus Sentinel (2026) ·{" "}
-              {dates[archive ? 1 : 0]} · 10 м/пикс.
-            </span>
-          )}
           {basemap.data && (
             <>
               <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">

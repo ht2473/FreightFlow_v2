@@ -108,7 +108,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
 /** Карта целиком, затем подпись, легенда по слоям и источники. Все размеры до отрисовки — в CSS-пикселях. */
 export async function mapImage(
   map: MapLibreMap,
-  opts: { title: string; layers: MapLayer[]; palette: Palette; basemap: boolean; imagery?: string; workDate?: string },
+  opts: { title: string; layers: MapLayer[]; palette: Palette; basemap: boolean; workDate?: string },
 ): Promise<Blob> {
   const frame = await captureCanvas(map);
   const width = map.getCanvas().clientWidth;
@@ -160,17 +160,7 @@ export async function mapImage(
     y = Math.max(...bottoms);
   } else y += 12;
   const ruleY = y;
-  y =
-    block(
-      attributionText(opts.layers, opts.basemap) +
-        (opts.imagery ? ` · Contains modified Copernicus Sentinel data (2026) · ${opts.imagery} · 10 м/пикс.` : ""),
-      pad,
-      y + 12,
-      inner,
-      11,
-      false,
-      true,
-    ) + pad;
+  y = block(attributionText(opts.layers, opts.basemap), pad, y + 12, inner, 11, false, true) + pad;
   // Ограничиваем расход памяти на экранах с высокой плотностью пикселей и длинных легендах.
   const scale = Math.min(frame.width / width, 8192 / Math.max(width, y), Math.sqrt(14000000 / (width * y)));
   out.width = Math.round(width * scale);
