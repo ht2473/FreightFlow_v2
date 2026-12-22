@@ -262,6 +262,7 @@ func writeTile(w http.ResponseWriter, data []byte, compression uint8) {
 func tileCoords(r *http.Request) (uint8, uint32, uint32, bool) {
 	return parseTile(r, ".mvt")
 }
+
 func parseTile(r *http.Request, ext string) (uint8, uint32, uint32, bool) {
 	ys, ok := strings.CutSuffix(r.PathValue("y"), ext)
 	if !ok {

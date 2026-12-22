@@ -64,7 +64,8 @@ type Traffic struct {
 
 func (h *History) Window(now time.Time, n int) Traffic {
 	n = min(historyMinutes, max(n, 1))
-	out := Traffic{Series: make([]int, min(n, 60))}
+	var buckets [60]int
+	out := Traffic{Series: buckets[:min(n, len(buckets))]}
 	start := now.Unix()/60 - int64(n) + 1
 	var total distribution
 	h.mu.Lock()
