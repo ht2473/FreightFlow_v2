@@ -291,11 +291,10 @@ export function NotificationBell() {
                             size="sm"
                             variant="ghost"
                             isDisabled={read.isPending}
-                            aria-label={n.readAt ? "Отметить непрочитанным" : "Отметить прочитанным"}
                             onPress={() => update(n.readAt ? "unread" : "read", n.id)}
                           >
                             {n.readAt ? <Mail size={15} aria-hidden /> : <MailOpen size={15} aria-hidden />}
-                            {n.readAt ? "Не прочитано" : "Прочитать"}
+                            {n.readAt ? "В непрочитанные" : "Прочитать"}
                           </Button>
                         )}
                         <Button
