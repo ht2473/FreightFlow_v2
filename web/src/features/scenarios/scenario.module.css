@@ -497,3 +497,97 @@
     grid-template-columns: 1fr;
   }
 }
+
+.panel[aria-label] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panel > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.goal select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--tx);
+  border-radius: var(--r2);
+}
+.comparison {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.comparison caption {
+  text-align: left;
+  padding-bottom: 6px;
+  font-weight: 550;
+}
+.comparison :is(th, td) {
+  padding: 9px 3px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  font-weight: 450;
+}
+.comparison th:first-child {
+  text-align: left;
+}
+.comparison thead th {
+  font-size: 12px;
+  color: var(--tx2);
+  font-weight: 500;
+  background: var(--acc-soft);
+}
+.comparison abbr {
+  text-decoration: none;
+}
+.comparison th:nth-child(3):not(:last-child) {
+  width: 29%;
+}
+.comparison th:nth-child(2):not(:last-child) {
+  width: 23%;
+}
+.results {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.results li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.results dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0 0;
+}
+.results dl > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+.results dt {
+  color: var(--tx2);
+  font-size: 12px;
+}
+.results dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

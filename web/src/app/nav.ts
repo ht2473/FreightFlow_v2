@@ -84,6 +84,9 @@ export function navItemFor(pathname: string): NavItem | undefined {
 
 /** Название раздела по адресу (для хлебных крошек и заголовка вкладки). */
 export function titleFor(pathname: string): string {
+  if (pathname.startsWith("/scenarios/")) {
+    return pathname === "/scenarios/new" ? "Новый сценарий" : "Результаты сценария";
+  }
   if (pathname.startsWith("/profile")) {
     return "Профиль";
   }

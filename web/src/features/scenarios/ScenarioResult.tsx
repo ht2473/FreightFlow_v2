@@ -7,9 +7,9 @@ import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num, plural } from "@/shared/format";
 import { usePageState } from "@/shared/pageTrail";
-import { Badge, Button, cellClass, Modal, Skeleton, tableClass } from "@/shared/ui";
+import { Badge, Button, Modal, Skeleton } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
-import { Tabs } from "@/shared/ui/navigation";
+
 import { zoneName } from "../network/labels";
 import {
   areaChange,
@@ -158,11 +158,8 @@ function ScenarioResult() {
         <h1 className={s.title}>{sc.name}</h1>
         {sc.description && <p className={s.muted}>{sc.description}</p>}
         <ParamsBlock sc={sc} />
-        {done && (
-          <p className={s.muted}>
-            Переключайте «База» и «Сценарий» на карте. Положение и масштаб сохраняются. Пунктир на базовой карте
-            показывает место будущего перекрытия.
-          </p>
+        {done && !!sc.params.closures?.length && (
+          <p className={s.muted}>На базовой карте перекрытия отмечены пунктиром.</p>
         )}
         {done && [facilities, districts, isochrones, closures].some((q) => q.isError) && (
           <div role="alert" className="notice notice-error">
@@ -190,30 +187,30 @@ function ScenarioResult() {
         {done && sc.summary && (
           <>
             {sc.params.targets.length > 1 && (
-              <Tabs
-                label="Цель доступности"
-                selected={kind}
-                onChange={(id) => setTarget(id as TargetKind)}
-                items={sc.params.targets.map((t) => ({ id: t, title: targetTitle[t], content: null }))}
-              />
+              <label className={s.goal}>
+                Цель
+                <select value={kind} onChange={(event) => setTarget(event.target.value as TargetKind)}>
+                  {sc.params.targets.map((t) => (
+                    <option key={t} value={t}>
+                      {targetTitle[t]}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-            {sc.params.newFacility &&
-              !sc.params.closures?.length &&
-              !Object.keys(sc.params.zoneOverrides ?? {}).length && (
-                <p className={s.muted}>
-                  Новый объект не меняет дорожную сеть. Его время в пути показано отдельно, доступность остальных
-                  объектов остаётся прежней.
-                </p>
-              )}
             <TargetBlock summary={sc.summary.targets.find((t) => t.kind === kind)} />
             <NewFacilityBlock sc={sc} />
             <IsoBlock sc={sc} />
             <DistrictsBlock rows={districts.data} />
-            <FacilitiesBlock rows={facilities.data} />
+            {facilities.isPending ? (
+              <Skeleton height={40} />
+            ) : (
+              facilities.isSuccess && <FacilitiesBlock rows={facilities.data} />
+            )}
             <p className={s.muted}>
-              Посчитан {dateTime(sc.finishedAt)} за {num((sc.summary.durationMs ?? 0) / 1000)} с
+              Расчёт {dateTime(sc.finishedAt)} · {num((sc.summary.durationMs ?? 0) / 1000)} с
               {sc.graphBuiltAt ? `, граф маршрутизации от ${dateTime(sc.graphBuiltAt)}` : ""}.
-              {sc.summary.baseReused ? " База — показатели доступности на том же графе." : ""}
+              {sc.summary.baseReused ? " Использована база с тем же графом." : ""}
             </p>
           </>
         )}
@@ -271,7 +268,7 @@ function ParamsBlock({ sc }: { sc: Scenario }) {
     <section className={s.block}>
       <h2>Условия</h2>
       <p>
-        {profile};{" "}
+        {profile} ·{" "}
         {p.zones ? `с правилами зон${p.depart ? `, отправление ${dateTime(p.depart)}` : ""}` : "без правил зон"}
       </p>
       {sc.summary?.zones?.some((z) => z.baseClosed !== z.scenarioClosed) && (
@@ -302,7 +299,7 @@ function ParamsBlock({ sc }: { sc: Scenario }) {
           ))}
         </ul>
       )}
-      {p.newFacility && <p>Новый объект: {p.newFacility.name}</p>}
+      {p.newFacility && !sc.summary?.newFacility?.length && <p>Новый объект · {p.newFacility.name}</p>}
     </section>
   );
 }
@@ -366,17 +363,36 @@ function TargetBlock({ summary }: { summary: Schemas["ScenarioTargetSummary"] | 
   if (!summary) {
     return null;
   }
+  const unchanged = [
+    summary.affected,
+    summary.delayMin,
+    summary.meanDelay,
+    summary.maxDelay,
+    summary.lost,
+    summary.gained,
+    summary.improved,
+  ].every((n) => n === 0);
+  const metrics = (
+    <div className={s.kpis}>
+      <Kpi label="Объектов с приростом времени" value={num(summary.affected)} />
+      <Kpi label="Суммарный прирост, объекто-мин" value={num(summary.delayMin)} />
+      <Kpi label="Средний прирост, мин" value={num(summary.meanDelay, 1)} />
+      <Kpi label="Наибольший прирост, мин" value={num(summary.maxDelay, 1)} />
+      <Kpi label="Потеряли доступ" value={num(summary.lost)} />
+      <Kpi label="Быстрее или получили доступ" value={num(summary.improved + summary.gained)} />
+    </div>
+  );
   return (
     <section className={s.block}>
-      <h2>{targetTitle[summary.kind]}</h2>
-      <div className={s.kpis}>
-        <Kpi label="Объектов с приростом времени" value={num(summary.affected)} />
-        <Kpi label="Суммарный прирост, объекто-мин" value={num(summary.delayMin)} />
-        <Kpi label="Средний прирост, мин" value={num(summary.meanDelay, 1)} />
-        <Kpi label="Наибольший прирост, мин" value={num(summary.maxDelay, 1)} />
-        <Kpi label="Потеряли доступ" value={num(summary.lost)} />
-        <Kpi label="Быстрее или получили доступ" value={num(summary.improved + summary.gained)} />
-      </div>
+      <h2>Реестр · {targetTitle[summary.kind]}</h2>
+      {unchanged ? (
+        <details className={s.guide}>
+          <summary>Без изменений · все показатели</summary>
+          {metrics}
+        </details>
+      ) : (
+        metrics
+      )}
       {unreachable(summary) ? (
         <p className={s.muted}>
           Цель недостижима ни в базе, ни в сценарии: при этих правилах зон и времени отправления она закрыта для
@@ -384,8 +400,8 @@ function TargetBlock({ summary }: { summary: Schemas["ScenarioTargetSummary"] | 
         </p>
       ) : (
         <p className={s.muted}>
-          Медиана времени: {num(summary.baseMedian, 1)} → {num(summary.scenarioMedian, 1)} мин
-          {summary.blocked > 0 ? `; в закрытой зоне в сценарии — ${num(summary.blocked)} объектов` : ""}.
+          Медиана в пути · {num(summary.baseMedian, 1)} → {num(summary.scenarioMedian, 1)} мин
+          {summary.blocked > 0 ? ` · в закрытой зоне в сценарии — ${num(summary.blocked)} объектов` : ""}.
         </p>
       )}
     </section>
@@ -394,30 +410,25 @@ function TargetBlock({ summary }: { summary: Schemas["ScenarioTargetSummary"] | 
 
 function NewFacilityBlock({ sc }: { sc: Scenario }) {
   const rows = sc.summary?.newFacility;
-  if (!rows?.length) {
-    return null;
-  }
+  if (!rows?.length) return null;
+  const name = sc.params.newFacility?.name;
   return (
     <section className={s.block}>
-      <h2>{sc.params.newFacility?.name ?? "Новый объект"}</h2>
-      <table className={tableClass}>
+      <h2>Новый объект{name && name !== "Новый объект" ? ` · ${name}` : ""}</h2>
+      <table className={s.comparison}>
         <thead>
           <tr>
             <th scope="col">Цель</th>
-            <th scope="col" className={cellClass.right}>
-              База
-            </th>
-            <th scope="col" className={cellClass.right}>
-              Сценарий
-            </th>
+            <th scope="col">База</th>
+            <th scope="col">Сценарий</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.kind}>
-              <td>{targetTitle[r.kind]}</td>
-              <td className={`${cellClass.right} num`}>{minutesText(r.baseMin, r.baseStatus)}</td>
-              <td className={`${cellClass.right} num`}>{minutesText(r.scenarioMin, r.scenarioStatus)}</td>
+              <th scope="row">{targetTitle[r.kind]}</th>
+              <td>{minutesText(r.baseMin, r.baseStatus)}</td>
+              <td>{minutesText(r.scenarioMin, r.scenarioStatus)}</td>
             </tr>
           ))}
         </tbody>
@@ -428,87 +439,81 @@ function NewFacilityBlock({ sc }: { sc: Scenario }) {
 
 function IsoBlock({ sc }: { sc: Scenario }) {
   const rows = sc.summary?.isochrones;
-  if (!rows?.length) {
-    return null;
+  if (!rows?.length) return null;
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const group = groups.get(row.origin);
+    if (group) group.push(row);
+    else groups.set(row.origin, [row]);
   }
   return (
     <section className={s.block}>
-      <h2>Изохроны</h2>
-      <table className={tableClass}>
-        <thead>
-          <tr>
-            <th scope="col">Объект</th>
-            <th scope="col" className={cellClass.right}>
-              Мин
-            </th>
-            <th scope="col" className={cellClass.right}>
-              База, км²
-            </th>
-            <th scope="col" className={cellClass.right}>
-              Сценарий, км²
-            </th>
-            <th scope="col" className={cellClass.right}>
-              Изменение
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={`${r.origin}-${r.minutes}`}>
-              <td>{r.name}</td>
-              <td className={`${cellClass.right} num`}>{r.minutes}</td>
-              <td className={`${cellClass.right} num`}>{num(r.baseKm2, 1)}</td>
-              <td className={`${cellClass.right} num`}>{num(r.scenarioKm2, 1)}</td>
-              <td className={`${cellClass.right} num`}>{areaChange(r.baseKm2, r.scenarioKm2)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-/** Районов в таблице до «Показать все». */
-const districtRows = 15;
-
-function DistrictsBlock({ rows }: { rows: Schemas["ScenarioDistrict"][] | undefined }) {
-  const [all, setAll] = usePageState("all", false);
-  if (!rows?.length) {
-    return null;
-  }
-  return (
-    <section className={s.block}>
-      <h2>По районам ({rows.length})</h2>
-      <div>
-        <table className={tableClass}>
+      <h2>Изохроны · площадь, км²</h2>
+      {[...groups].map(([origin, group]) => (
+        <table className={s.comparison} key={origin}>
+          <caption>{group[0]?.name || "Без названия"}</caption>
           <thead>
             <tr>
-              <th scope="col">Район</th>
-              <th scope="col" className={cellClass.right}>
-                Затронуто
-              </th>
-              <th scope="col" className={cellClass.right}>
-                Прирост, объекто-мин
-              </th>
-              <th scope="col" className={cellClass.right}>
-                Без доступа
+              <th scope="col">В пути</th>
+              <th scope="col">База</th>
+              <th scope="col">Сценарий</th>
+              <th scope="col">
+                <abbr title="Изменение площади" aria-label="Изменение площади">
+                  Δ, %
+                </abbr>
               </th>
             </tr>
           </thead>
           <tbody>
-            {(all ? rows : rows.slice(0, districtRows)).map((r) => (
-              <tr key={r.district}>
-                <td>{r.district}</td>
-                <td className={`${cellClass.right} num`}>
-                  {r.affected} из {r.facilities}
-                </td>
-                <td className={`${cellClass.right} num`}>{num(r.delayMin, 1)}</td>
-                <td className={`${cellClass.right} num`}>{r.lost}</td>
+            {group.map((r) => (
+              <tr key={r.minutes}>
+                <th scope="row">{r.minutes} мин</th>
+                <td>{num(r.baseKm2, 1)}</td>
+                <td>{num(r.scenarioKm2, 1)}</td>
+                <td>{areaChange(r.baseKm2, r.scenarioKm2)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      ))}
+      {rows.some((r) => r.baseKm2 <= 0) && (
+        <p className={s.muted}>При нулевой базовой площади процент не рассчитывается.</p>
+      )}
+    </section>
+  );
+}
+
+const districtRows = 15;
+
+function DistrictsBlock({ rows }: { rows: Schemas["ScenarioDistrict"][] | undefined }) {
+  const [all, setAll] = usePageState("all", false);
+  if (!rows?.length) return null;
+  return (
+    <section className={s.block}>
+      <h2>По районам ({rows.length})</h2>
+      <ul className={s.results}>
+        {(all ? rows : rows.slice(0, districtRows)).map((r) => (
+          <li key={r.district}>
+            <strong>{r.district}</strong>
+            <dl>
+              <div>
+                <dt>Затронуто</dt>
+                <dd>
+                  {r.affected} из {r.facilities}
+                </dd>
+              </div>
+              <div>
+                <dt>Прирост, объекто-мин</dt>
+                <dd>{num(r.delayMin, 1)}</dd>
+              </div>
+              <div>
+                <dt>Без доступа</dt>
+                <dd>{r.lost}</dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
       {rows.length > districtRows && (
         <Button size="sm" variant="ghost" onPress={() => setAll(!all)}>
           {all ? `Первые ${districtRows}` : `Показать все ${rows.length}`}
@@ -520,51 +525,43 @@ function DistrictsBlock({ rows }: { rows: Schemas["ScenarioDistrict"][] | undefi
 
 function FacilitiesBlock({ rows }: { rows: Schemas["ScenarioFacility"][] | undefined }) {
   const list = (rows ?? []).filter((r) => r.entity !== "new");
-  if (list.length === 0) {
-    return (
-      <section className={s.block}>
-        <h2>Объекты</h2>
-        <p className={s.muted}>Время объектов реестра до цели не изменилось.</p>
-      </section>
-    );
-  }
+  const [limit, setLimit] = useState(tableRows);
+  if (!list.length) return null;
   return (
     <section className={s.block}>
       <h2>Объекты с изменениями ({list.length})</h2>
-      <div>
-        <table className={tableClass}>
-          <thead>
-            <tr>
-              <th scope="col">Объект</th>
-              <th scope="col" className={cellClass.right}>
-                База
-              </th>
-              <th scope="col" className={cellClass.right}>
-                Изменение
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.slice(0, tableRows).map((r) => (
-              <tr key={r.entity}>
-                <td>
-                  <Link to="/facilities/$facilityId" params={{ facilityId: r.entity }}>
-                    {r.name || "Без названия"}
-                  </Link>
-                  {r.district && <span className={s.itemNote}>{r.district}</span>}
-                </td>
-                <td className={`${cellClass.right} num`}>{minutesText(r.baseMin, r.baseStatus)}</td>
-                <td className={`${cellClass.right} num`}>{deltaText(r)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {list.length > tableRows && <p className={s.muted}>Показаны первые {tableRows}; все — на карте.</p>}
+      <ul className={s.results}>
+        {list.slice(0, limit).map((r) => (
+          <li key={r.entity}>
+            <Link to="/facilities/$facilityId" params={{ facilityId: r.entity }}>
+              {r.name || "Без названия"}
+            </Link>
+            {r.district && <span className={s.itemNote}>{r.district}</span>}
+            <dl>
+              <div>
+                <dt>База</dt>
+                <dd>{minutesText(r.baseMin, r.baseStatus)}</dd>
+              </div>
+              <div>
+                <dt>Сценарий</dt>
+                <dd>{minutesText(r.scenarioMin, r.scenarioStatus)}</dd>
+              </div>
+              <div>
+                <dt>Изменение</dt>
+                <dd>{deltaText(r)}</dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
+      {list.length > limit && (
+        <Button size="sm" variant="ghost" onPress={() => setLimit((n) => n + tableRows)}>
+          Ещё {Math.min(tableRows, list.length - limit)}
+        </Button>
+      )}
     </section>
   );
 }
-
 function Actions({ sc }: { sc: Scenario }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
