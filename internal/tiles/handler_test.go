@@ -118,3 +118,16 @@ func TestBasemapMissing(t *testing.T) {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 }
+
+func TestRasterCoords(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("z", "13")
+	r.SetPathValue("x", "4951")
+	for _, name := range []string{"1.webp", "../1.webp", "65536.webp", "1.mvt", "4.webp.webp"} {
+		r.SetPathValue("y", name)
+		_, _, _, ok := parseTile(r, ".webp")
+		if ok != (name == "1.webp") {
+			t.Fatalf("%s: %v", name, ok)
+		}
+	}
+}

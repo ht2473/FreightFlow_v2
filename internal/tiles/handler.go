@@ -49,6 +49,9 @@ func New(d Deps) http.Handler {
 	h := &Handler{d: d, fonts: fonts, icons: icons}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /map/basemap.json", h.tileJSON)
+	if d.Auth != nil && d.Basemap != nil {
+		mux.HandleFunc("GET /map/imagery/{edition}/{z}/{x}/{y}", h.imagery)
+	}
 	mux.HandleFunc("GET /map/basemap/{version}/{z}/{x}/{y}", h.basemapTile)
 	mux.HandleFunc("GET /map/fonts/{stack}/{range}", h.glyphs)
 	mux.HandleFunc("GET /map/sprites/{file}", h.sprite)
@@ -257,7 +260,10 @@ func writeTile(w http.ResponseWriter, data []byte, compression uint8) {
 
 // tileCoords разбирает z/x/y из адреса вида …/{z}/{x}/{y}.mvt.
 func tileCoords(r *http.Request) (uint8, uint32, uint32, bool) {
-	ys, ok := strings.CutSuffix(r.PathValue("y"), ".mvt")
+	return parseTile(r, ".mvt")
+}
+func parseTile(r *http.Request, ext string) (uint8, uint32, uint32, bool) {
+	ys, ok := strings.CutSuffix(r.PathValue("y"), ext)
 	if !ok {
 		return 0, 0, 0, false
 	}
