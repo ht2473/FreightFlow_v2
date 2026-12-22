@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import type { Feature, FeatureCollection } from "geojson";
 import { ArrowDown, ArrowUp, Play, Save } from "lucide-react";
 import type { LayerSpecification, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
+import { can, useMe } from "@/shared/auth";
 import { dateTime, num } from "@/shared/format";
 import { color } from "@/shared/map/dataLayers";
 import { Badge, Button, Checkbox, cellClass, IconButton, Select, TextField, tableClass } from "@/shared/ui";
@@ -13,6 +15,8 @@ import { NumberField } from "@/shared/ui/fields";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
+import { useMetrics } from "../analytics/metrics";
+import { formatCenter } from "../map/state";
 import { extentOf, MainMap, type Overlay, type Palette, usePalette, useScenarioStyle } from "../scenarios/ScenarioMap";
 import s from "../scenarios/scenario.module.css";
 import { pairKey, pairs, pairwiseMatrix, saatyScale, scaleId, scaleValue } from "./pairwise";
@@ -47,6 +51,7 @@ export function SitePage() {
 }
 
 function SiteSelection() {
+  const me = useMe();
   const qc = useQueryClient();
   const catalog = $api.useQuery("get", "/site-selection/catalog", {}, { staleTime: Number.POSITIVE_INFINITY });
   const runs = $api.useQuery("get", "/site-selection/runs");
@@ -62,7 +67,7 @@ function SiteSelection() {
   const [share, setShare] = useState(50);
   const [spacing, setSpacing] = useState(2);
   const [top, setTop] = useState(15);
-  const [calculated, setResult] = useState<{ value: Result; key: string } | null>(null);
+  const [calculated, setResult] = useState<{ value: Result; key: string; at: string } | null>(null);
   const [used, setUsed] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [name, setName] = useState("");
@@ -120,7 +125,7 @@ function SiteSelection() {
       { body: p },
       {
         onSuccess: (r) => {
-          setResult({ value: r, key: keyOf(p) });
+          setResult({ value: r, key: keyOf(p), at: new Date().toISOString() });
           setUsed(p.criteria.map((c) => c.metric));
           setSelected(new Set(r.top.slice(0, 3).map((c) => c.h3)));
         },
@@ -184,6 +189,7 @@ function SiteSelection() {
       : weighting === "direct" && active.every((c) => !criteria[c.metric]?.weight)
         ? "Задайте положительный вес хотя бы одному критерию."
         : null;
+  const saved = runs.data?.find((r) => r.id === runId);
   const canRun = !reason && !evaluate.isPending;
 
   return (
@@ -192,7 +198,7 @@ function SiteSelection() {
         <div className={s.titleRow}>
           <h1 className={s.title}>Оценка локации</h1>
         </div>
-        <p className={s.muted}>Выберите критерии и нажмите «Оценить». На карте появятся подходящие участки Москвы.</p>
+
         <details className={s.muted}>
           <summary>Как устроена оценка</summary>
           <p>
@@ -391,6 +397,7 @@ function SiteSelection() {
         {result && (
           <ResultBlock
             result={result}
+            at={calculated?.at}
             defs={usedDefs}
             selected={selected}
             onSelect={setSelected}
@@ -428,6 +435,11 @@ function SiteSelection() {
               >
                 <Save size={14} aria-hidden /> Сохранить
               </Button>
+              {saved && keyOf(saved.params) === keyOf(params()) && can(me.data, "reports.create") && (
+                <Link className="btn btn-sm" to="/reports" search={{ template: "site", siteRunId: saved.id }}>
+                  Отчёт по оценке
+                </Link>
+              )}
               {runId && (
                 <ConfirmDelete
                   withText
@@ -480,26 +492,30 @@ function SiteSelection() {
 }
 
 function ResultBlock({
+  at,
   result,
   defs,
   selected,
   onSelect,
   onFocus,
 }: {
+  at?: string;
   result: Result;
   defs: CriterionDef[];
   selected: Set<string>;
   onSelect: (s: Set<string>) => void;
   onFocus: (c: Schemas["SiteCell"]) => void;
 }) {
+  const metrics = useMetrics();
+  const me = useMe();
   const compare = result.top.filter((c) => selected.has(c.h3));
   return (
     <>
       <section className={s.block}>
         <h2>Итог</h2>
         <p className={s.muted}>
-          Оценено {num(result.candidates)} ячеек из {num(result.cells)}; исключено {num(result.excluded.length)} по
-          исключающим зонам.
+          {dateTime(at)} · оценено {num(result.candidates)} из {num(result.cells)} · исключено{" "}
+          {num(result.excluded.length)}
         </p>
         {result.ahp && (
           <p>
@@ -550,7 +566,22 @@ function ResultBlock({
       </section>
 
       <section className={s.block}>
-        <h2>Кандидаты</h2>
+        <h2>Кандидаты · выбрано {selected.size}</h2>
+        <div className={s.actions}>
+          {[2, 3].map((n) => (
+            <Button
+              key={n}
+              size="sm"
+              isDisabled={result.top.length < n}
+              onPress={() => onSelect(new Set(result.top.slice(0, n).map((c) => c.h3)))}
+            >
+              Первые {n}
+            </Button>
+          ))}
+          <Button size="sm" variant="ghost" isDisabled={!selected.size} onPress={() => onSelect(new Set())}>
+            Снять выбор
+          </Button>
+        </div>
         <ol className={s.list}>
           {result.top.map((c) => (
             <li key={c.h3} className={site.candidate}>
@@ -597,43 +628,82 @@ function ResultBlock({
       {compare.length > 0 && (
         <section className={s.block}>
           <h2>Сравнение кандидатов</h2>
-          <table className={tableClass}>
-            <thead>
-              <tr>
-                <th scope="col">Критерий</th>
-                {compare.map((c) => (
-                  <th key={c.h3} scope="col" className={cellClass.right}>
-                    № {c.rank}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {defs.map((d, i) => (
-                <tr key={d.metric}>
-                  <td>
-                    {d.title}, {d.unit}
-                  </td>
-                  {compare.map((c) => {
-                    const v = c.values[i];
-                    return (
-                      <td key={c.h3} className={`${cellClass.right} num`}>
-                        {v === null || v === undefined ? "—" : num(v, v < 10 ? 1 : 0)}
-                      </td>
-                    );
-                  })}
+          <div className={site.comparison}>
+            <table className={tableClass}>
+              <thead>
+                <tr>
+                  <th scope="col">Критерий</th>
+                  {compare.map((c) => (
+                    <th key={c.h3} scope="col" className={cellClass.right}>
+                      № {c.rank}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-              <tr>
-                <td>Оценка TOPSIS</td>
-                {compare.map((c) => (
-                  <td key={c.h3} className={`${cellClass.right} num`}>
-                    {num(c.score, 3)}
-                  </td>
+              </thead>
+              <tbody>
+                {defs.map((d, i) => (
+                  <tr key={d.metric}>
+                    <td>
+                      {d.title}, {d.unit}
+                    </td>
+                    {compare.map((c) => {
+                      const v = c.values[i];
+                      return (
+                        <td key={c.h3} className={`${cellClass.right} num`}>
+                          {v === null || v === undefined ? "—" : num(v, v < 10 ? 1 : 0)}
+                        </td>
+                      );
+                    })}
+                  </tr>
                 ))}
-              </tr>
-            </tbody>
-          </table>
+                <tr>
+                  <td>Оценка TOPSIS</td>
+                  {compare.map((c) => (
+                    <td key={c.h3} className={`${cellClass.right} num`}>
+                      {num(c.score, 3)}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td>Есть данные</td>
+                  {compare.map((c) => (
+                    <td className={cellClass.right} key={c.h3}>
+                      {c.values.filter((v) => v != null).length} из {defs.length}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <details className={s.muted}>
+            <summary>Даты и источники показателей</summary>
+            <p>
+              Один расчёт · {dateTime(at)}. Даты расчёта показателей могут различаться. Прочерк означает отсутствие
+              данных.
+            </p>
+            {defs.map((d) => {
+              const info = metrics.byCode.get(d.metric);
+              return (
+                <p key={d.metric}>
+                  {can(me.data, "analytics.view") && info ? (
+                    <Link to="/analytics/methods" hash={d.metric}>
+                      {d.title}
+                    </Link>
+                  ) : (
+                    d.title
+                  )}{" "}
+                  · {info?.computedAt ? dateTime(info.computedAt) : "дата неизвестна"} · {d.note}
+                </p>
+              );
+            })}
+          </details>
+          <div className={s.actions}>
+            {compare.map((c) => (
+              <Link className="btn btn-sm" key={c.h3} to="/scenarios/new" search={{ site: formatCenter(c.lon, c.lat) }}>
+                № {c.rank} в сценарий
+              </Link>
+            ))}
+          </div>
         </section>
       )}
     </>

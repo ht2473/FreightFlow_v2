@@ -151,6 +151,7 @@ const routeTree = rootRoute.addChildren([
     validateSearch: (search: Record<string, unknown>) => ({
       from: typeof search.from === "string" ? search.from : undefined,
       element: typeof search.element === "number" ? search.element : undefined,
+      ...(typeof search.site === "string" && search.site.length < 70 ? { site: search.site } : {}),
     }),
     component: lazyRouteComponent(() => import("@/features/scenarios/ScenarioBuilder"), "ScenarioBuilderPage"),
   }),

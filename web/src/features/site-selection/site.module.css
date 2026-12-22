@@ -107,3 +107,16 @@
   grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
   align-items: start;
 }
+.comparison {
+  max-width: 100%;
+  min-width: 0;
+  overflow: auto;
+}
+.comparison td:first-child,
+.comparison th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+  min-width: 90px;
+}

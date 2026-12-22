@@ -13,6 +13,7 @@ import { SegmentedControl } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { useDebounced } from "@/shared/useDebounced";
 import { Sketch } from "../map/AreaTool";
+import { parseCenter } from "../map/state";
 import { passZoneLabel, passZones, zoneName } from "../network/labels";
 import { PlaceSearch } from "../network/PlaceSearch";
 import { type Closure, closureKindTitle, type TargetKind, targetKinds, targetTitle } from "./labels";
@@ -70,7 +71,9 @@ let seq = 0;
 const nextKey = () => `c${++seq}`;
 
 function ScenarioBuilder() {
-  const { from, element } = useSearch({ from: "/scenarios/new" });
+  const { from, element, site } = useSearch({ from: "/scenarios/new" });
+  const point = from || element !== undefined ? null : parseCenter(site);
+  const candidate = point ? { lon: point[0], lat: point[1], name: "Новый объект" } : null;
   const navigate = useNavigate();
   const profiles = $api.useQuery("get", "/routing/profiles");
   const create = $api.useMutation("post", "/scenarios");
@@ -89,7 +92,7 @@ function ScenarioBuilder() {
     { enabled: !!from },
   );
 
-  const [name, setName] = useState("");
+  const [name, setName] = useState(candidate ? "Проверка локации · " + site : "");
   const [description, setDescription] = useState("");
   const [profile, setProfile] = useState<string | null>(null);
   const [zones, setZones] = useState(false);
@@ -97,7 +100,7 @@ function ScenarioBuilder() {
   const [passes, setPasses] = useState<Set<string>>(new Set());
   const [overrides, setOverrides] = useState<Record<Zone, ZoneChoice>>({ mkad: "keep", ttk: "keep", sk: "keep" });
   const [closures, setClosures] = useState<DraftClosure[]>([]);
-  const [facility, setFacility] = useState<{ name: string; lon: number; lat: number } | null>(null);
+  const [facility, setFacility] = useState<{ name: string; lon: number; lat: number } | null>(candidate);
   const [targets, setTargets] = useState<Set<TargetKind>>(new Set(["mkad"]));
   const [isoMinutes, setIsoMinutes] = useState<Set<number>>(new Set([15, 30]));
   const [isoFacilities, setIsoFacilities] = useState<IsoFacility[]>([]);
@@ -119,7 +122,7 @@ function ScenarioBuilder() {
     return () => window.removeEventListener("keydown", stop);
   }, [tool]);
   const [map, setMap] = useState<MapLibreMap | null>(null);
-  const [fit, setFit] = useState<ReturnType<typeof extentOf>>(null);
+  const [fit, setFit] = useState<ReturnType<typeof extentOf>>(() => (point ? extentOf([point]) : null));
 
   // Профиль по умолчанию — грузовик 12 т (как в сетевом анализе) или первый в списке.
   useEffect(() => {
