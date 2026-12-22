@@ -2,10 +2,12 @@ package session
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"freightflow/internal/platform/dbtest"
 )
@@ -45,7 +47,11 @@ func TestSessionSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			t.Error(err)
+		}
+	}()
 	if m.RevokeLogins(ctx, tx, user, &third) == nil {
 		t.Fatal("different account")
 	}
