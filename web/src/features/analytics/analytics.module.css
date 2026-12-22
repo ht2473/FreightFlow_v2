@@ -38,15 +38,54 @@
   position: absolute;
   bottom: 12px;
   left: 12px;
-  margin: 0;
-  padding: 8px 10px;
-  list-style: none;
+  max-width: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 24px);
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: var(--panel);
   font-size: 12px;
 }
 
+.legend button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 20px;
+  min-height: 34px;
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--tx2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.legend button:is(:hover, :focus-visible) {
+  color: var(--acc-tx);
+  background: var(--acc-soft);
+  outline-offset: -3px;
+}
+.legend button[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+.legend ul {
+  list-style: none;
+  padding: 6px 10px 8px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .legend button {
+    min-height: 44px;
+  }
+}
 .legend li {
   display: flex;
   align-items: center;
@@ -54,6 +93,7 @@
 }
 
 .legend i {
+  flex: none;
   width: 14px;
   height: 10px;
   border-radius: 2px;

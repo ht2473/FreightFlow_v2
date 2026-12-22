@@ -77,7 +77,15 @@ test("аналитика: показатели с картограммой, ин
   const rating = page.getByRole("table", { name: /^Рейтинг: / });
   await expect(rating.getByRole("row").nth(1)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("region", { name: /^Картограмма: / }).locator("canvas")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Легенда картограммы" }).getByRole("listitem")).not.toHaveCount(0);
+  const toggle = page.getByRole("button", {name:"Легенда",exact:true});
+  const legend = page.getByRole("list", {name:"Легенда картограммы"});
+  await expect(toggle).toHaveAttribute("aria-expanded","true");
+  await expect(legend.getByRole("listitem")).not.toHaveCount(0);
+  await toggle.click();
+  await expect(legend).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded","false");
+  await toggle.press("Enter");
+  await expect(legend).toBeVisible();
   await page.waitForTimeout(1500);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: info.outputPath("analytics-metrics.png") });

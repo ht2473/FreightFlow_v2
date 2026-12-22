@@ -51,45 +51,57 @@ templ helpLayout(p page, current string) {
 					</ul>
 				</nav>
 				<main id="content" class="help-main">
-					if current == "/help/about" {
+					<div class="help-heading">
 						<h1>{ p.Title }</h1>
-					} else {
-						<div class="help-heading">
-							<h1>{ p.Title }</h1>
-							<div class="help-landscape">
-								<svg data-help-scene={ current } aria-hidden="true" viewBox="-25 -9 220 104" stroke-linecap="round" stroke-linejoin="round" fill="none">
-									switch current {
-										case "/help/guide":
-<path d="M-570 46H-63L-17 69H35M135 69H192L244 43H710" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 7" opacity=".45"></path>
-<path d="M-63 37L-54 46L-63 55L-72 46Z M244 34L253 43L244 52L235 43Z" fill="#4ab7ae"></path>
-											<path d="M85 70L39 49V13L85 32L131 13V49Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
-											<path d="M85 32V70M51 29L72 38M51 38L72 47M97 38L118 29" stroke="currentColor" stroke-width="3"></path>
-											<path d="M105 23L119 17V42L112 39L105 48Z" fill="#4ab7ae"></path>
-										case "/help/methods":
-<path d="M-550 76H730" stroke="currentColor" stroke-width="2" opacity=".5"></path>
-<path d="M-550 71H45M125 71H730" stroke="currentColor" stroke-dasharray="2 12" stroke-width="9" stroke-linecap="butt" opacity=".37"></path>
-											<ellipse cx="85" cy="58" rx="45" ry="15" stroke="#4ab7ae" stroke-width="3" stroke-dasharray="4 5"></ellipse>
-											<path d="M50 64L85 15L121 64M85 6V16" stroke="currentColor" stroke-width="6"></path>
-											<path d="M60 38H110" stroke="#4ab7ae" stroke-width="4"></path>
-											<circle cx="85" cy="16" r="8" fill="var(--panel)" stroke="currentColor" stroke-width="4"></circle>
-										case "/help/sources":
-<path d="M-560 21H-47L-5 41H37M133 41H191L233 62H730" stroke="#4ab7ae" stroke-width="3"></path>
-<path d="M-560 65H-64L-18 54H37M133 27H210L260 14H730" stroke="currentColor" stroke-width="2" opacity=".5"></path>
-											<path d="M39 54L85 32L131 54L85 76Z" fill="currentColor"></path>
-											<path d="M39 40L85 18L131 40L85 62Z" fill="#4ab7ae" stroke="var(--canvas)" stroke-width="3"></path>
-											<path d="M39 26L85 5L131 26L85 48Z" fill="var(--panel)" stroke="currentColor" stroke-width="3"></path>
-											<path d="M66 26L77 31L102 20" stroke="#4ab7ae" stroke-width="4"></path>
-										default:
-<path d="M-530 76H720" stroke="currentColor" stroke-width="4" opacity=".35"></path>
-<path d="M-256 58L-184 24L-105 62L-34 27L23 55M146 54L214 23L280 55L398 12" stroke="currentColor" stroke-width="2" opacity=".16"></path>
-											<path d="M49 74V18L70 9V74ZM76 74V21L96 11V74Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
-											<path d="M101 23L116 16L134 67L119 74Z" fill="#4ab7ae"></path>
-											<path d="M55 29L64 25M80 34L89 30" stroke="currentColor" stroke-width="3"></path>
-									}
-								</svg>
-							</div>
+						<div class="help-landscape">
+							<svg data-help-scene={ current } aria-hidden="true" viewBox="-25 -9 220 104" stroke-linecap="round" stroke-linejoin="round" fill="none">
+								switch current {
+									case "/help/about":
+										<path d="M-570 74H734" stroke="currentColor" stroke-width="16" stroke-linecap="butt" opacity=".14"></path>
+										<path d="M-570 76H734" stroke="currentColor" stroke-width="2" stroke-dasharray="14 12" opacity=".5"></path>
+										<path d="M-215 65L-130 23H-48L-9 43H9M168 43H203L250 19H330L422 65" stroke="currentColor" opacity=".22" stroke-width="2"></path>
+										<circle cx="-48" cy="23" r="5" fill="#4ab7ae"></circle><circle cx="250" cy="19" r="5" fill="#4ab7ae"></circle>
+										<rect x="20" y="12" width="93" height="46" rx="4" fill="var(--panel)" stroke="currentColor" stroke-width="3"></rect>
+										<path d="M20 50H113" stroke="#4ab7ae" stroke-width="5" stroke-linecap="butt"></path>
+										<path d="M53 40V22H65M53 31H62M72 40V22H84M72 31H81" stroke="currentColor" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter"></path>
+										<path d="M120 59V25H138L153 45V59Z" fill="currentColor"></path>
+										<path d="M126 31H136L145 44H126Z" fill="var(--panel)"></path>
+										<path d="M20 60H154" stroke="currentColor" stroke-width="6"></path>
+										<g stroke="currentColor" stroke-width="5" fill="var(--panel)">
+											<circle cx="36" cy="61" r="8"></circle>
+											<circle cx="57" cy="61" r="8"></circle>
+											<circle cx="132" cy="61" r="8"></circle>
+										</g>
+									case "/help/guide":
+										<path d="M-570 46H-63L-17 69H35M135 69H192L244 43H710" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 7" opacity=".45"></path>
+										<path d="M-63 37L-54 46L-63 55L-72 46Z M244 34L253 43L244 52L235 43Z" fill="#4ab7ae"></path>
+										<path d="M85 70L39 49V13L85 32L131 13V49Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
+										<path d="M85 32V70M51 29L72 38M51 38L72 47M97 38L118 29" stroke="currentColor" stroke-width="3"></path>
+										<path d="M105 23L119 17V42L112 39L105 48Z" fill="#4ab7ae"></path>
+									case "/help/methods":
+										<path d="M-550 76H730" stroke="currentColor" stroke-width="2" opacity=".5"></path>
+										<path d="M-550 71H45M125 71H730" stroke="currentColor" stroke-dasharray="2 12" stroke-width="9" stroke-linecap="butt" opacity=".37"></path>
+										<ellipse cx="85" cy="58" rx="45" ry="15" stroke="#4ab7ae" stroke-width="3" stroke-dasharray="4 5"></ellipse>
+										<path d="M50 64L85 15L121 64M85 6V16" stroke="currentColor" stroke-width="6"></path>
+										<path d="M60 38H110" stroke="#4ab7ae" stroke-width="4"></path>
+										<circle cx="85" cy="16" r="8" fill="var(--panel)" stroke="currentColor" stroke-width="4"></circle>
+									case "/help/sources":
+										<path d="M-560 21H-47L-5 41H37M133 41H191L233 62H730" stroke="#4ab7ae" stroke-width="3"></path>
+										<path d="M-560 65H-64L-18 54H37M133 27H210L260 14H730" stroke="currentColor" stroke-width="2" opacity=".5"></path>
+										<path d="M39 54L85 32L131 54L85 76Z" fill="currentColor"></path>
+										<path d="M39 40L85 18L131 40L85 62Z" fill="#4ab7ae" stroke="var(--canvas)" stroke-width="3"></path>
+										<path d="M39 26L85 5L131 26L85 48Z" fill="var(--panel)" stroke="currentColor" stroke-width="3"></path>
+										<path d="M66 26L77 31L102 20" stroke="#4ab7ae" stroke-width="4"></path>
+									default:
+										<path d="M-530 76H720" stroke="currentColor" stroke-width="4" opacity=".35"></path>
+										<path d="M-256 58L-184 24L-105 62L-34 27L23 55M146 54L214 23L280 55L398 12" stroke="currentColor" stroke-width="2" opacity=".16"></path>
+										<path d="M49 74V18L70 9V74ZM76 74V21L96 11V74Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
+										<path d="M101 23L116 16L134 67L119 74Z" fill="#4ab7ae"></path>
+										<path d="M55 29L64 25M80 34L89 30" stroke="currentColor" stroke-width="3"></path>
+								}
+							</svg>
 						</div>
-					}
+					</div>
 					if current != "/help/about" {
 						<div class="help-find" hidden>
 							<label for="help-q" class="visually-hidden">Поиск на странице</label>
@@ -383,7 +395,6 @@ templ helpGuidePage(p page, current string, actor identity.Principal) {
 
 templ helpAboutPage(p page, current, version string) {
 	@helpLayout(p, current) {
-		<div class="about-terminal" aria-hidden="true"></div>
 		<p class="help-lead">Логистическая инфраструктура Москвы. Объекты, грузовые маршруты и оценка доступности.</p>
 		<dl class="help-glossary">
 			<div><dt>Версия</dt><dd>{ version }</dd></div>

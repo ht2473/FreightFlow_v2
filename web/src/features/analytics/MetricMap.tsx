@@ -1,8 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { FeatureCollection } from "geojson";
+import { ChevronDown } from "lucide-react";
 import type { ExpressionSpecification, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import { Marker } from "maplibre-gl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { basemapStyle } from "@/shared/map/basemap";
 import { color, readPalette } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
@@ -72,6 +73,8 @@ export function MetricMap({
   const basemap = useBasemapAvailable();
   const hostRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [expanded, setExpanded] = useState(true);
+  const legendId = useId();
   const [hover, setHover] = useState<{ x: number; y: number; f: ChoroplethFeature } | null>(null);
   const palette = useMemo(() => {
     void theme;
@@ -230,14 +233,24 @@ export function MetricMap({
     <div className={s.mapWrap}>
       <section ref={hostRef} className={s.map} aria-label={label} />
       {map && values.length > 0 && (
-        <ul className={s.legend} aria-label="Легенда картограммы">
-          {legend.map((l) => (
-            <li key={l.text}>
-              <i style={{ background: l.color }} aria-hidden />
-              {l.text}
-            </li>
-          ))}
-        </ul>
+        <div className={s.legend}>
+          <button
+            type="button"
+            aria-controls={legendId}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+          >
+            Легенда <ChevronDown size={16} aria-hidden />
+          </button>
+          <ul id={legendId} hidden={!expanded} aria-label="Легенда картограммы">
+            {legend.map((l) => (
+              <li key={l.text}>
+                <i style={{ background: l.color }} aria-hidden />
+                {l.text}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {hover && (
         <div className={s.tip} style={{ left: hover.x + 12, top: hover.y + 12 }} aria-hidden>
