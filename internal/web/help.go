@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,11 +76,21 @@ func (h *handler) helpGlossary(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, http.StatusOK, helpGlossaryPage(h.page(r, "Словарь"), "/help/glossary"))
 }
 
+var releaseTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+
+// Для промежуточных сборок сохраняем полный идентификатор git describe.
+func displayVersion(version string) string {
+	if releaseTag.MatchString(version) {
+		return strings.TrimPrefix(version, "v")
+	}
+	return version
+}
+
 func (h *handler) helpAbout(w http.ResponseWriter, r *http.Request) {
 	if !h.helpAuth(w, r) {
 		return
 	}
-	h.render(w, r, http.StatusOK, helpAboutPage(h.page(r, "О системе"), "/help/about", h.Version))
+	h.render(w, r, http.StatusOK, helpAboutPage(h.page(r, "О системе"), "/help/about", displayVersion(h.Version)))
 }
 
 var levelTitles = map[string]string{
