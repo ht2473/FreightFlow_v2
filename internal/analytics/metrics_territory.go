@@ -176,7 +176,7 @@ var territoryMetrics = []Metric{
 		GROUP BY a.level, a.entity, n.inputs`,
 	},
 	{
-		Code: "territory.median_mkad_min", Title: "Средняя доступность объектов", Unit: "мин", Levels: territoryLevels, Version: 1,
+		Code: "territory.median_mkad_min", Title: "Время до МКАД (медиана)", Unit: "мин", Levels: territoryLevels, Version: 1,
 		Formula:   "медиана времени до МКАД объектов территории",
 		Method:    "Медиана показателя «Время до МКАД» по объектам реестра территории; недостижимые объекты не учитываются.",
 		DependsOn: []string{"facility.mkad_min"},

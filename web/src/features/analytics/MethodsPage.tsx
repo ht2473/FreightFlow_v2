@@ -133,7 +133,7 @@ function Methods() {
     <>
       <PageHeader
         title="Методики показателей"
-        subtitle="Формулы, данные и ограничения каждого показателя и индекса"
+        subtitle="Формулы и ограничения показателей"
         actions={
           <ReturnLink to="/analytics">
             <ArrowLeft size={14} aria-hidden />К аналитике

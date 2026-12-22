@@ -25,13 +25,8 @@
 .auth-brand-mark {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  background: var(--acc);
-  color: var(--acc-on);
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 700;
+  background: url("/favicon.svg") center / contain no-repeat;
+  flex: none;
 }
 
 .auth-card h1 {
@@ -110,4 +105,35 @@
   font-family: var(--mono);
   font-size: 13px;
   text-align: center;
+}
+
+.auth-card .auth-brand-mark {
+  animation: enterBrand 180ms ease-out;
+}
+
+@keyframes enterBrand {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+.about-terminal {
+  height: clamp(135px, 23vh, 240px);
+  background: var(--terminal) center / contain no-repeat;
+}
+
+@media (min-width: 900px) and (min-height: 540px) {
+  .auth-page:has(form[action="/login"]) {
+    grid-template-columns: minmax(0, 490px) minmax(340px, 400px);
+    justify-content: center;
+    gap: clamp(18px, 4vw, 72px);
+    padding: 48px;
+  }
+  .auth-page:has(form[action="/login"])::before {
+    content: "";
+    width: 100%;
+    aspect-ratio: 600 / 440;
+    background: var(--terminal) center / contain no-repeat;
+  }
 }

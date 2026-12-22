@@ -217,7 +217,6 @@ function Registry() {
     <>
       <PageHeader
         title="Объекты"
-        subtitle="Реестр объектов логистики: склады, терминалы, холодильники, ж/д и оптовые площадки"
         actions={
           <>
             {compact && (

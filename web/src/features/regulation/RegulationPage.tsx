@@ -43,10 +43,7 @@ function Regulation() {
   const o = overview.data;
   return (
     <>
-      <PageHeader
-        title="Регулирование"
-        subtitle="Зоны ограничения грузового движения, правила с правовыми основаниями, пропуска и спецразрешения"
-      />
+      <PageHeader title="Регулирование" subtitle="Правила движения грузового транспорта" />
       {overview.isPending || !o ? (
         <Section>
           <Skeleton height={120} />

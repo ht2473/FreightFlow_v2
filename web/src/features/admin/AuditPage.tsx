@@ -177,7 +177,7 @@ function AuditLog() {
     <>
       <PageHeader
         title="Журнал аудита"
-        subtitle="События системы и пользователей. Время московское."
+        subtitle="Московское время"
         actions={
           <>
             <Button onPress={() => void log.refetch()} isDisabled={log.isFetching || invalid}>

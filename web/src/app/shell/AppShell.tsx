@@ -64,6 +64,10 @@ function Workspace({ pathname }: { pathname: string }) {
   const compact = useCompact();
   const [folded, setFolded] = useState(false);
   const { prefs } = useWorkspace(me.data?.id);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-motion-off", prefs.motion);
+    return () => document.documentElement.removeAttribute("data-motion-off");
+  }, [prefs.motion]);
   useEffect(() => setFolded(prefs.fold), [prefs.fold]);
   const NavIcon = folded ? PanelLeftOpen : PanelLeftClose;
 
@@ -110,9 +114,7 @@ function Workspace({ pathname }: { pathname: string }) {
         </div>
       )}
       <Link to="/dashboard" className={s.brand} onClick={close}>
-        <span className={s.brandMark} aria-hidden>
-          FF
-        </span>
+        <span className={s.brandMark} aria-hidden />
         <span className={s.brandText}>FreightFlow</span>
       </Link>
       <nav className={s.nav} aria-label="Разделы">

@@ -163,7 +163,12 @@ export function MetricMap({
 
   useEffect(() => {
     if (!map || focus === undefined) return;
-    map.easeTo({ center: focus ? [focus.lon, focus.lat] : DEFAULT_VIEW.center, zoom: focus ? 13 : 8.6, duration: 350 });
+    map.easeTo({
+      animate: !document.documentElement.hasAttribute("data-motion-off"),
+      center: focus ? [focus.lon, focus.lat] : DEFAULT_VIEW.center,
+      zoom: focus ? 13 : 8.6,
+      duration: 350,
+    });
     if (!focus) return;
     const marker = new Marker({ color: color(palette, "crit"), scale: 0.72 })
       .setLngLat([focus.lon, focus.lat])

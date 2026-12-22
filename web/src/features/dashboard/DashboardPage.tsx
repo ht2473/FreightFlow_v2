@@ -116,7 +116,8 @@ function Dashboard() {
     <>
       <PageHeader
         title="Дашборд"
-        subtitle="Логистическая инфраструктура Москвы: показатели, динамика, рейтинги, обновления данных"
+        illustration={!editing}
+        subtitle="Логистическая инфраструктура Москвы"
         actions={
           <>
             {me.data && widgets.length > 0 && (

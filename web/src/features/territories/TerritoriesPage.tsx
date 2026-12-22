@@ -132,10 +132,7 @@ function Territories() {
 
   return (
     <>
-      <PageHeader
-        title="Территории"
-        subtitle="Округа и районы Москвы: население, объекты логистики, инфраструктура, дорожные работы"
-      />
+      <PageHeader title="Территории" subtitle="Округа и районы Москвы" />
       <Section>
         <div className={s.toolbar}>
           <SegmentedControl

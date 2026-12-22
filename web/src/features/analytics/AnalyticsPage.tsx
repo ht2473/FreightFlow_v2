@@ -27,7 +27,6 @@ function Analytics() {
     <>
       <PageHeader
         title="Аналитика"
-        subtitle="Показатели по территориям и ячейкам H3, сводные индексы, ряды с прогнозами, пространственный анализ"
         actions={
           <Link to="/analytics/methods" className="btn btn-sm">
             <BookOpen size={14} aria-hidden /> Методики

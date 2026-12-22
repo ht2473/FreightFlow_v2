@@ -124,3 +124,28 @@ table,
 .nowrap {
   white-space: nowrap;
 }
+
+:root {
+  --terminal: url("./terminal.svg");
+  --report-art: url("./report.svg");
+  --freight-art: url("./freight.svg");
+}
+:root[data-theme="dark"] {
+  --terminal: url("./terminal-dark.svg");
+  --report-art: url("./report-dark.svg");
+  --freight-art: url("./freight-dark.svg");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --terminal: url("./terminal-dark.svg");
+    --report-art: url("./report-dark.svg");
+    --freight-art: url("./freight-dark.svg");
+  }
+}
+
+html[data-motion-off] *,
+html[data-motion-off] *::before,
+html[data-motion-off] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

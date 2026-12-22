@@ -43,7 +43,7 @@ function SearchResults() {
 
   return (
     <>
-      <PageHeader title="Поиск" subtitle="Объекты, адреса, улицы, территории, акты, работы и сохранённые виды" />
+      <PageHeader title="Поиск" />
       <form
         className={s.form}
         onSubmit={(e) => {

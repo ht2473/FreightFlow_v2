@@ -28,7 +28,6 @@ function ScenarioList() {
     <>
       <PageHeader
         title="Сценарии"
-        subtitle="Расчёты «что если»: перекрытия, правила зон, новые объекты — с количественной оценкой изменений доступности"
         actions={
           <>
             <Link to="/network/analysis" className="btn btn-sm">

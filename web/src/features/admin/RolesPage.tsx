@@ -29,10 +29,7 @@ function RoleMatrix() {
   );
   return (
     <>
-      <PageHeader
-        title="Роли и права"
-        subtitle="Нажмите на число прав, чтобы посмотреть их список. Роли назначаются в разделе «Пользователи»."
-      />
+      <PageHeader title="Роли и права" subtitle="Роли назначаются в разделе «Пользователи»" />
       <div className={s.roleCards}>
         {(roles.data ?? []).map((r) => (
           <div key={r.code} className={`card ${s.roleCard}`}>

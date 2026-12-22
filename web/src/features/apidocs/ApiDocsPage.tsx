@@ -312,10 +312,7 @@ function ApiDocs() {
 
   return (
     <div className={s.page}>
-      <PageHeader
-        title="API"
-        subtitle="Программный доступ к данным и расчётам FreightFlow: те же операции, что использует интерфейс"
-      />
+      <PageHeader title="API" subtitle="Доступ к данным и расчётам по токену" />
       <Section title="Начало работы">
         <ol className={s.steps}>
           <li>

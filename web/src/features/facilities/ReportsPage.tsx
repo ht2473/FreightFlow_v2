@@ -30,7 +30,7 @@ function Reports() {
     <>
       <PageHeader
         title="Сообщения о неточностях"
-        subtitle="Сообщения пользователей о записях реестра: проверьте объект, при необходимости уточните его и закройте сообщение"
+        subtitle="Проверка замечаний к реестру"
         actions={<ReturnLink to="/facilities">К реестру</ReturnLink>}
       />
       <Section

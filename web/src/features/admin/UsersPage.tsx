@@ -144,7 +144,6 @@ function UserList() {
     <>
       <PageHeader
         title="Пользователи"
-        subtitle="Учётные записи, роли и доступ"
         actions={
           <>
             <Button onPress={() => setDialog({ kind: "create" })}>Создать</Button>

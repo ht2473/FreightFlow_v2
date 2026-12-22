@@ -31,7 +31,7 @@ function NetworkAnalysis() {
     <>
       <PageHeader
         title="Анализ сети"
-        subtitle="Значимость участков для грузовика 12 т и узкие места по массе и габаритам"
+        subtitle="Критичность участков для грузовика 12 т и ограничения проезда"
         actions={
           <>
             <ReturnLink to="/network">

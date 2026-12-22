@@ -24,7 +24,7 @@ templ helpLayout(p page, current string) {
 			<a class="help-skip" href="#content">К содержанию</a>
 			<header class="help-header">
 				<div class="help-brand">
-					<a class="auth-brand" href="/dashboard" title="На главную системы"><span class="auth-brand-mark" aria-hidden="true">FF</span>FreightFlow</a>
+					<a class="auth-brand" href="/dashboard" title="На главную системы"><span class="auth-brand-mark" aria-hidden="true"></span>FreightFlow</a>
 					<span class="help-brand-sep" aria-hidden="true">/</span>
 					<a class="help-brand-section" href="/help/guide">Справка</a>
 				</div>
@@ -269,10 +269,8 @@ templ helpGuidePage(p page, current string) {
 
 templ helpAboutPage(p page, current, version string) {
 	@helpLayout(p, current) {
-		<p class="help-lead">
-			Информационная система мониторинга и анализа логистической инфраструктуры Москвы: реестр объектов, дорожная сеть
-			с ограничениями для грузового транспорта, маршруты, показатели и прогнозы, сценарии, оповещения и отчёты.
-		</p>
+		<div class="about-terminal" aria-hidden="true"></div>
+		<p class="help-lead">Логистическая инфраструктура Москвы. Объекты, грузовые маршруты и оценка доступности.</p>
 		<dl class="help-glossary">
 			<div><dt>Версия</dt><dd>{ version }</dd></div>
 			<div><dt>Данные</dt><dd>Открытые источники — см. <a href="/help/sources">Источники и лицензии</a>.</dd></div>

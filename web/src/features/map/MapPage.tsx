@@ -345,7 +345,14 @@ function MapWorkspace() {
         const src = map.getSource<GeoJSONSource>(POINTS_SOURCE);
         const clusterId = Number((f.properties as Record<string, unknown>).cluster_id);
         const center = f.geometry.type === "Point" ? (f.geometry.coordinates as [number, number]) : undefined;
-        void src?.getClusterExpansionZoom(clusterId).then((z) => map.easeTo({ center, zoom: z + 0.1, duration: 500 }));
+        void src?.getClusterExpansionZoom(clusterId).then((z) =>
+          map.easeTo({
+            animate: !document.documentElement.hasAttribute("data-motion-off"),
+            center,
+            zoom: z + 0.1,
+            duration: 500,
+          }),
+        );
         return;
       }
       const layer = f ? catalogRef.current.find((l) => l.code === codeOf(f.layer.id)) : undefined;
@@ -441,7 +448,12 @@ function MapWorkspace() {
     const loc = map.project(here);
     const compact = window.innerWidth <= 900 && h > 425;
     if ((loc.y > h - 300 && (compact || loc.x > w - 420)) || loc.x > w - 76 || loc.x < 24 || loc.y < 24) {
-      map.easeTo({ center: here, offset: compact ? [-30, -Math.min(h * 0.26, 145)] : [-120, 0], duration: 240 });
+      map.easeTo({
+        animate: !document.documentElement.hasAttribute("data-motion-off"),
+        center: here,
+        offset: compact ? [-30, -Math.min(h * 0.26, 145)] : [-120, 0],
+        duration: 240,
+      });
     }
   }, [here, map]);
   useEffect(() => {
@@ -659,7 +671,11 @@ function MapWorkspace() {
                           replace: true,
                         });
                       if (key === "removePin") return;
-                      map.easeTo({ ...DEFAULT_VIEW, duration: 350 });
+                      map.easeTo({
+                        animate: !document.documentElement.hasAttribute("data-motion-off"),
+                        ...DEFAULT_VIEW,
+                        duration: 350,
+                      });
                       return;
                     }
                     const c = map.getCenter();

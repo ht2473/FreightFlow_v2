@@ -80,7 +80,7 @@ function Reports() {
     <>
       <PageHeader
         title="Отчёты"
-        subtitle="Отчёты PDF и XLSX по шаблонам — с графиками, картами и источниками данных; хранятся неделю"
+        subtitle="PDF и XLSX"
         actions={
           creator ? (
             <Button variant="primary" size="sm" onPress={() => setCreating(true)}>

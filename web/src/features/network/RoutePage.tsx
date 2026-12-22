@@ -750,7 +750,12 @@ function RouteMap({
   // Точка, найденная поиском, — в центр карты.
   useEffect(() => {
     if (map && focus) {
-      map.flyTo({ center: focus, zoom: Math.max(map.getZoom(), 14), duration: 600 });
+      map.flyTo({
+        animate: !document.documentElement.hasAttribute("data-motion-off"),
+        center: focus,
+        zoom: Math.max(map.getZoom(), 14),
+        duration: 600,
+      });
     }
   }, [map, focus]);
 

@@ -67,7 +67,6 @@ function Alerts() {
     <>
       <PageHeader
         title="Алерты"
-        subtitle="Изменения работ, ограничений, доступности, реестра и источников по вашим правилам"
         actions={
           <Link to="/alerts/rules/new" className="btn btn-sm btn-primary">
             <Plus size={14} aria-hidden /> Новое правило

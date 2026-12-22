@@ -128,10 +128,7 @@ function Compare() {
   );
   return (
     <>
-      <PageHeader
-        title="Сравнение объектов"
-        subtitle="Площади, достоверность, доступность и окружение — лучшее значение выделено"
-      />
+      <PageHeader title="Сравнение объектов" subtitle="Лучшие значения выделены" />
       {ids.length < 2 ? (
         <Section>
           <EmptyState icon={<GitCompare size={20} />} title="Выберите от двух до четырёх объектов">

@@ -395,7 +395,11 @@ function SiteSelection() {
             selected={selected}
             onSelect={setSelected}
             onFocus={(c) =>
-              map?.flyTo({ center: [c.lon, c.lat], zoom: Math.max(map.getZoom(), resolution === 8 ? 12 : 13.5) })
+              map?.flyTo({
+                animate: !document.documentElement.hasAttribute("data-motion-off"),
+                center: [c.lon, c.lat],
+                zoom: Math.max(map.getZoom(), resolution === 8 ? 12 : 13.5),
+              })
             }
           />
         )}

@@ -90,7 +90,7 @@ function SourceList() {
 
   return (
     <>
-      <PageHeader title="Источники данных" subtitle="Свежесть данных, способы обновления и история проверок" />
+      <PageHeader title="Источники данных" />
       <div className={s.filters}>
         <TextField
           type="search"

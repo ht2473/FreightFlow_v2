@@ -35,7 +35,7 @@ templ authLayout(p page) {
 		<body>
 			<main class="auth-page">
 				<div class="card auth-card">
-					<div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true">FF</span>FreightFlow</div>
+					<div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true"></span>FreightFlow</div>
 					{ children... }
 				</div>
 			</main>
@@ -79,7 +79,7 @@ templ textField(id, label, typ, autocomplete string, f formState, required bool,
 templ loginPage(p page, f formState, next string) {
 	@authLayout(p) {
 		<h1>Вход</h1>
-		<p class="auth-lead">Система мониторинга логистической инфраструктуры Москвы</p>
+		<p class="auth-lead">Логистическая инфраструктура Москвы</p>
 		@notices(f)
 		<form method="post" action="/login" novalidate>
 			<input type="hidden" name="next" value={ next }/>

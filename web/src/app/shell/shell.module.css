@@ -35,13 +35,8 @@
 .brandMark {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
-  background: var(--acc);
-  color: var(--acc-on);
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 700;
+  background: url("/favicon.svg") center / contain no-repeat;
+  flex: none;
 }
 
 .nav {
