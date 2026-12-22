@@ -300,6 +300,8 @@ details > summary.disclosure.learn {
   flex: none;
 }
 .disclosure-state {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
   font-size: 12px;
 }

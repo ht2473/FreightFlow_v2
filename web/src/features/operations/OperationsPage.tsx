@@ -109,7 +109,7 @@ function Operations() {
       <PageHeader
         illustration="works"
         title="Оперативная обстановка"
-        subtitle={`Текущие работы и планы на ${days} дней. Влияние на сеть и объекты`}
+        subtitle={`Текущие работы и планы на ${days}\u00a0дней. Влияние на сеть и объекты`}
         actions={
           <div className={s.planTools}>
             <Select
