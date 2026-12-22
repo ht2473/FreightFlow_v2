@@ -679,7 +679,6 @@
   background:
     radial-gradient(ellipse at 50% 42%, var(--panel) 8%, transparent 60%),
     linear-gradient(transparent, var(--panel) 70%),
-    url("../../styles/lanes.svg") center top / max(560px, 85%) auto no-repeat,
     linear-gradient(
       110deg,
       color-mix(in srgb, var(--panel), #a1a1ff 9%),

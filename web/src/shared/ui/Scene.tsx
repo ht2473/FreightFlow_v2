@@ -216,15 +216,16 @@ function Vignette({ kind }: { kind: keyof typeof subjects }) {
     case "access":
       return (
         <>
-          <path d="M82 34L142 10 203 34Q219 99 142 145Q66 99 82 34Z" fill={paper} stroke={edge} strokeWidth="3" />
-          {glyph(101, 32, 89)}
-          <circle cx="203" cy="110" r="13" fill={mint} />
+          <path d="M85 34L150 9 215 34V51Q215 110 150 148Q85 110 85 51Z" fill={paper} stroke={edge} strokeWidth="3" />
+          <path d="M98 45L150 25 202 45" stroke={mint} strokeWidth="5" fill="none" />
+          {glyph(111, 39, 78)}
         </>
       );
     case "hooks":
       return (
         <>
-          <path d="M67 124L149 13 232 124Z" fill={paper} />
+          <path d="M10 80H40L56 64H80M220 93H243L259 77H290" stroke={edge} strokeWidth="4" fill="none" />
+          <path d="M27 72L36 80L27 88M265 69L274 77L265 85" stroke={mint} strokeWidth="5" fill="none" />
           {glyph(76, 4, 146)}
         </>
       );
