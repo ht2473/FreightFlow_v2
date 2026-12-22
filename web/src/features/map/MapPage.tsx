@@ -39,7 +39,7 @@ import { AreaTool, type DrawMode, type Drawn, distanceText, drawTools, isPolygon
 import { mapImage } from "./exportImage";
 import { FeatureCard, type Selection } from "./FeatureCard";
 import { ImageryControls, Swipe } from "./ImageryControls";
-import { type Background, bounds, dates, withImagery } from "./imagery";
+import { type Background, bounds, dates, detailUrl, displayMode, overviewZoom, withImagery } from "./imagery";
 import { LayersPanel } from "./LayersPanel";
 import { Legend } from "./Legend";
 import s from "./map.module.css";
@@ -181,7 +181,38 @@ function MapWorkspace() {
   const [pictureOpacity, setPictureOpacity] = useState(100);
   const [compare, setCompare] = useState(false);
   const [outside, setOutside] = useState(false);
-  const picture = background !== "scheme";
+  const activeBase = displayMode(background, zoom);
+  const picture = activeBase !== "scheme";
+  const detail = !picture && background !== "scheme";
+  const [lon, lat] = parseCenter(search.c) ?? DEFAULT_VIEW.center;
+  useEffect(() => {
+    if (!picture) setCompare(false);
+  }, [picture]);
+  useEffect(() => {
+    if (!map) return;
+    const root = map.getContainer().parentElement?.parentElement;
+    if (!root) return;
+    // Жест над плавающими инструментами не должен масштабировать всю страницу.
+    function wheel(e: WheelEvent) {
+      if (
+        !map ||
+        !e.ctrlKey ||
+        !e.cancelable ||
+        e.defaultPrevented ||
+        !(e.target instanceof Element) ||
+        map.getContainer().contains(e.target) ||
+        e.target.closest("input,textarea,select")
+      )
+        return;
+      e.preventDefault();
+      const box = map.getCanvas().getBoundingClientRect();
+      const point = map.unproject([e.clientX - box.left, e.clientY - box.top]);
+      map.zoomTo(map.getZoom() - Math.max(-1, Math.min(1, e.deltaY / 100)), { around: point, duration: 0 });
+    }
+    root.addEventListener("wheel", wheel, { passive: false });
+    return () => root.removeEventListener("wheel", wheel);
+  }, [map]);
+
   function changeBase(mode: Background, old: boolean) {
     if (mode === "scheme") setCompare(false);
     void navigate({
@@ -209,14 +240,24 @@ function MapWorkspace() {
         replace: true,
       });
     };
+    const task = new AbortController();
+    const edition = archive ? "20260910" : "20261101";
+    void fetch(`/map/imagery/${edition}/5/19/10.webp`, { method: "HEAD", signal: task.signal })
+      .then((r) => {
+        if (!r.ok && !task.signal.aborted) error({ sourceId: "imagery" });
+      })
+      .catch(() => {
+        if (!task.signal.aborted) error({ sourceId: "imagery" });
+      });
     check();
     map.on("moveend", check);
     map.on("error", error);
     return () => {
+      task.abort();
       map.off("moveend", check);
       map.off("error", error);
     };
-  }, [map, navigate, picture]);
+  }, [map, navigate, picture, archive]);
   const comparison = useMemo(
     () =>
       compare && picture
@@ -230,7 +271,7 @@ function MapWorkspace() {
     }
     const base = basemap.data ? basemapStyle(theme) : emptyStyle(theme, palette);
     return fullStyle(
-      withImagery(base, background, archive, pictureOpacity / 100),
+      withImagery(base, activeBase, archive, pictureOpacity / 100),
       catalog,
       data,
       drawnOverlay(drawn, palette, here ?? parseCenter(search.pin), here ? undefined : search.pt),
@@ -245,7 +286,7 @@ function MapWorkspace() {
     here,
     search.pin,
     search.pt,
-    background,
+    activeBase,
     archive,
     pictureOpacity,
   ]);
@@ -313,6 +354,7 @@ function MapWorkspace() {
       if (formatCenter(...center) === formatCenter(c.lng, c.lat) && (view.z ?? DEFAULT_VIEW.zoom) === z) return;
       void navigate({ search: (prev: MapSearch) => ({ ...prev, c: formatCenter(c.lng, c.lat), z }), replace: true });
     };
+    setZoom(map.getZoom());
     map.on("moveend", onMove);
     return () => {
       map.off("moveend", onMove);
@@ -733,6 +775,9 @@ function MapWorkspace() {
           <div className={`${s.float} ${s.exportTool}`}>
             <ImageryControls
               mode={background}
+              detail={detail}
+              back={() => map?.zoomTo(overviewZoom, { duration: 0 })}
+              url={detailUrl(lon, lat, zoom)}
               archive={archive}
               opacity={pictureOpacity}
               setOpacity={setPictureOpacity}
@@ -845,6 +890,13 @@ function MapWorkspace() {
         )}
         <Legend catalog={catalog} visible={visible} palette={palette} />
         <div className={s.attribution}>
+          {detail && (
+            <span className={s.photoDate}>
+              <button type="button" className={s.overview} onClick={() => map?.zoomTo(overviewZoom, { duration: 0 })}>
+                Схема · вернуться к снимку 10 м/пикс.
+              </button>
+            </span>
+          )}
           {picture && (
             <span className={s.photoDate}>
               {outside ? "В центре схема · " : ""}Содержит изменённые данные Copernicus Sentinel (2026) ·{" "}

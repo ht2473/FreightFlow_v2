@@ -1056,3 +1056,45 @@
     font-size: 10px;
   }
 }
+
+.mapHost,
+.mapHost :global(.maplibregl-canvas),
+.rail {
+  touch-action: none;
+}
+.rail {
+  touch-action: pan-y;
+}
+.overview {
+  border: 0;
+  color: var(--acc-tx);
+  font: inherit;
+  font-weight: 550;
+  padding: 5px 2px;
+  background: transparent;
+  cursor: pointer;
+}
+.overview:hover {
+  text-decoration: underline;
+}
+.imagery {
+  max-height: min(460px, calc(100dvh - 44px));
+  overflow: auto;
+}
+@container (max-width: 760px) {
+  .mapArea:has(.photoDate) .legend {
+    bottom: 74px;
+  }
+  .mapArea:has(.slider) .legend {
+    bottom: 118px;
+  }
+  .slider {
+    bottom: 68px;
+  }
+  .slider input {
+    min-width: 40px;
+  }
+  .mapArea:has(.photoDate) .rail {
+    max-height: calc(100% - 78px);
+  }
+}

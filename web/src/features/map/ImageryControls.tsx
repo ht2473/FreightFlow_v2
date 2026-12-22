@@ -9,6 +9,9 @@ import s from "./map.module.css";
 
 export function ImageryControls({
   mode,
+  detail,
+  back,
+  url,
   archive,
   opacity,
   change,
@@ -17,6 +20,9 @@ export function ImageryControls({
   setCompare,
 }: {
   mode: Background;
+  detail: boolean;
+  back: () => void;
+  url: string;
   archive: boolean;
   opacity: number;
   change: (b: Background, a: boolean) => void;
@@ -47,37 +53,56 @@ export function ImageryControls({
           </div>
           {mode !== "scheme" && (
             <>
-              <label>
-                Съёмка · 10 м/пикс.
-                <select
-                  className="input"
-                  value={archive ? "1" : "0"}
-                  onChange={(e) => change(mode, e.target.value === "1")}
-                >
-                  {dates.map((d, i) => (
-                    <option key={d} value={i}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Непрозрачность снимка · {opacity}%
-                <input
-                  type="range"
-                  min="10"
-                  max="100"
-                  step="5"
-                  value={opacity}
-                  onChange={(e) => setOpacity(Number(e.target.value))}
-                />
-              </label>
-              <Button size="sm" onPress={() => setCompare(!compare)}>
-                {compare ? "Завершить сравнение" : "Сравнить две даты"}
-              </Button>
-              <small>
-                Copernicus Sentinel-2 · вне покрытия видна схема. Для проверки въездов детализации недостаточно.
-              </small>
+              {detail && (
+                <>
+                  <small role="status">Здесь показана схема. Предел детализации Sentinel-2 — 10 м/пикс.</small>
+                  <Button size="sm" onPress={back}>
+                    К масштабу снимка
+                  </Button>
+                </>
+              )}
+              {!detail && (
+                <>
+                  <label>
+                    Съёмка · 10 м/пикс.
+                    <select
+                      className="input"
+                      value={archive ? "1" : "0"}
+                      onChange={(e) => change(mode, e.target.value === "1")}
+                    >
+                      {dates.map((d, i) => (
+                        <option key={d} value={i}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Непрозрачность снимка · {opacity}%
+                    <input
+                      type="range"
+                      min="10"
+                      max="100"
+                      step="5"
+                      value={opacity}
+                      onChange={(e) => setOpacity(Number(e.target.value))}
+                    />
+                  </label>
+                  <Button size="sm" onPress={() => setCompare(!compare)}>
+                    {compare ? "Завершить сравнение" : "Сравнить две даты"}
+                  </Button>
+                  <small>Снимок для обзора района. При большем приближении и за границей покрытия видна схема.</small>
+                </>
+              )}
+              <a
+                className="btn btn-sm"
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Открыть центр карты в новой вкладке"
+              >
+                Спутник в Google Картах ↗
+              </a>
             </>
           )}
         </Dialog>

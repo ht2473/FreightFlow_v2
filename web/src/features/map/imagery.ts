@@ -60,3 +60,19 @@ export function withImagery(
     layers: [...base.layers.filter((l) => l.type !== "symbol"), image, ...overlays],
   };
 }
+
+// В проекции карты на широте Москвы при z=12 один пиксель экрана занимает около 10,8 м.
+export const overviewZoom = 12;
+export function displayMode(mode: Background, zoom: number): Background {
+  return zoom > 12.35 ? "scheme" : mode;
+}
+export function detailUrl(lon: number, lat: number, zoom: number) {
+  const params = new URLSearchParams({
+    api: "1",
+    map_action: "map",
+    center: `${lat.toFixed(5)},${lon.toFixed(5)}`,
+    zoom: String(Math.max(17, Math.min(20, Math.round(zoom) + 1))),
+    basemap: "satellite",
+  });
+  return `https://www.google.com/maps/@?${params}`;
+}
