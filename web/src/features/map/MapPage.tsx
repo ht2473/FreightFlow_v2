@@ -1,6 +1,18 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection, Point } from "geojson";
-import { Hourglass, ImageDown, Minus, MoreHorizontal, Plus, X } from "lucide-react";
+import {
+  Crosshair,
+  Hourglass,
+  ImageDown,
+  Link2,
+  LocateFixed,
+  MapPinOff,
+  Minus,
+  MoreHorizontal,
+  Plus,
+  Scan,
+  X,
+} from "lucide-react";
 import type { ExpressionSpecification, GeoJSONSource, MapGeoJSONFeature, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -27,7 +39,7 @@ import {
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
 import { useCloseCard, usePageState } from "@/shared/pageTrail";
-import { Button, IconButton, menuItemClass, popoverClass } from "@/shared/ui";
+import { Button, IconButton, Modal, menuItemClass, popoverClass } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { Tabs } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
@@ -68,6 +80,8 @@ export function MapPage() {
 
 function MapWorkspace() {
   const areas = useAreas();
+  const [manual, setManual] = useState<{ label: string; value: string } | null>(null);
+  const [centerLabel, setCenterLabel] = useState("");
   const [compactTools, setCompactTools] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 600px), (max-height: 520px)");
@@ -477,20 +491,71 @@ function MapWorkspace() {
     }
   };
 
+  const cardOpen = !!search.open || !!(selection && !facilityId(selection));
+  const selectedPoint = useMemo<[number, number] | null>(() => {
+    const f = search.open ? pointsQuery.data?.find((v) => v.id === search.open) : null;
+    if (f) return [f.lon, f.lat];
+    return selection?.lngLat ?? here ?? parseCenter(search.pin);
+  }, [search.open, search.pin, selection, here, pointsQuery.data]);
   useEffect(() => {
-    if (!map || !here) return;
-    const { clientWidth: w, clientHeight: h } = map.getContainer();
-    const loc = map.project(here);
-    const compact = window.innerWidth <= 900 && h > 425;
-    if ((loc.y > h - 300 && (compact || loc.x > w - 420)) || loc.x > w - 76 || loc.x < 24 || loc.y < 24) {
-      map.easeTo({
-        animate: !document.documentElement.hasAttribute("data-motion-off"),
-        center: here,
-        offset: compact ? [-30, -Math.min(h * 0.26, 145)] : [-120, 0],
-        duration: 240,
+    if (!map || !selectedPoint) return;
+    const host = map.getContainer();
+    const area = host.parentElement;
+    let frame = 0;
+    const reveal = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = host.getBoundingClientRect();
+        const pt = map.project(selectedPoint);
+        const x = box.left + pt.x,
+          y = box.top + pt.y;
+        let left = box.left + 36,
+          right = box.right - 54,
+          top = box.top + 26,
+          bottom = box.bottom - 28;
+        const occupied = [
+          ...(area?.querySelectorAll<HTMLElement>("." + s.legend + ",." + s.here + ",." + s.workDate) ?? []),
+        ];
+        const drawer = cardOpen ? document.querySelector<HTMLElement>("[data-ff-drawer]") : null;
+        if (drawer) occupied.push(drawer);
+        let covered = x < left || x > right || y < top || y > bottom;
+        for (const element of occupied) {
+          const rect = element.getBoundingClientRect();
+          if (!rect.width || !rect.height) continue;
+          if (x > rect.left - 16 && x < rect.right + 16 && y > rect.top - 16 && y < rect.bottom + 16) covered = true;
+          if (element === drawer) {
+            if (rect.width >= window.innerWidth - 1) bottom = Math.min(bottom, rect.top - 20);
+            else right = Math.min(right, rect.left - 20);
+          } else if (rect.top > box.top + box.height * 0.32) bottom = Math.min(bottom, rect.top - 12);
+          else if (rect.bottom < box.top + box.height * 0.5) top = Math.max(top, rect.bottom + 12);
+          else if (rect.left < box.left + 20) left = Math.max(left, rect.right + 14);
+          else right = Math.min(right, rect.left - 14);
+        }
+        if (!covered || right <= left || bottom <= top) return;
+        const target = map.unproject([
+          pt.x + box.width / 2 - ((left + right) / 2 - box.left),
+          pt.y + box.height / 2 - ((top + bottom) / 2 - box.top),
+        ]);
+        map.easeTo({
+          center: target,
+          animate: !document.documentElement.hasAttribute("data-motion-off"),
+          duration: 180,
+        });
       });
-    }
-  }, [here, map]);
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(host);
+    const handle = window.setTimeout(() => {
+      for (const node of document.querySelectorAll("[data-ff-drawer],." + s.legend + ",." + s.here))
+        observer.observe(node);
+      reveal();
+    }, 185);
+    return () => {
+      window.clearTimeout(handle);
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [map, cardOpen, selectedPoint]);
   useEffect(() => {
     if (!map || !drawn || drawn.geometry.type !== "Polygon") return;
     const ring = drawn.geometry.coordinates[0];
@@ -506,7 +571,12 @@ function MapWorkspace() {
           [Math.min(...x), Math.min(...y)],
           [Math.max(...x), Math.max(...y)],
         ],
-        { padding: { left: 44, top: 26, right, bottom }, duration: 320, maxZoom: 17 },
+        {
+          animate: !document.documentElement.hasAttribute("data-motion-off"),
+          padding: { left: 44, top: 26, right, bottom },
+          duration: 320,
+          maxZoom: 17,
+        },
       );
   }, [drawn, map]);
   const clearTools = () => {
@@ -546,8 +616,30 @@ function MapWorkspace() {
   };
 
   return (
-    <div className={s.workspace}>
-      <MapPanel className={s.panel} label={m.panelTabs} layers mobileOpen={mobileOpen} onMobileChange={setMobileOpen}>
+    <div className={s.workspace} data-map-card={cardOpen}>
+      <Modal
+        isOpen={!!manual}
+        onOpenChange={(v) => {
+          if (!v) setManual(null);
+        }}
+        title={manual?.label ?? ""}
+        description="Браузер заблокировал копирование. Выделите текст и скопируйте вручную."
+      >
+        <textarea
+          readOnly
+          aria-label={manual?.label}
+          className={s.copyText}
+          value={manual?.value ?? ""}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      </Modal>
+      <MapPanel
+        className={s.panel}
+        label={m.panelTabs}
+        layers
+        mobileOpen={mobileOpen && !cardOpen}
+        onMobileChange={setMobileOpen}
+      >
         <div className={s.viewsRow}>
           {hasFacilityFilter(search) && (
             <span className={s.registryChip}>
@@ -686,11 +778,18 @@ function MapWorkspace() {
             >
               {saving ? <Hourglass size={17} /> : <ImageDown size={17} />}
             </IconButton>
-            <MenuTrigger>
+            <MenuTrigger
+              onOpenChange={(open) => {
+                if (open && map) {
+                  const c = map.getCenter();
+                  setCenterLabel(c.lat.toFixed(5) + ", " + c.lng.toFixed(5));
+                }
+              }}
+            >
               <IconButton label="Действия с картой" isDisabled={!map}>
                 <MoreHorizontal size={17} />
               </IconButton>
-              <Popover className={popoverClass} placement="left top" containerPadding={10}>
+              <Popover className={`${popoverClass} ${s.mapMenu}`} placement="left top" containerPadding={10}>
                 <Menu
                   aria-label="Действия с картой"
                   onAction={(key) => {
@@ -726,6 +825,8 @@ function MapWorkspace() {
                     const c = map.getCenter();
                     const url = new URL(location.href);
                     url.searchParams.delete("open");
+                    url.searchParams.delete("background");
+                    url.searchParams.delete("archive");
                     if (here) {
                       url.searchParams.set("pin", formatCenter(...here));
                       url.searchParams.delete("pt");
@@ -733,43 +834,54 @@ function MapWorkspace() {
                     url.searchParams.set("c", formatCenter(c.lng, c.lat));
                     url.searchParams.set("z", map.getZoom().toFixed(2));
                     const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : url.href;
+                    const fallback = () =>
+                      setManual({ label: key === "coords" ? "Координаты центра" : "Ссылка на карту", value: text });
                     if (!navigator.clipboard) {
-                      toast.error("Копирование в браузере недоступно");
+                      fallback();
                       return;
                     }
-                    void navigator.clipboard.writeText(text).then(
-                      () =>
-                        toast.success(
-                          key === "coords" ? "Координаты центра скопированы" : "Ссылка на карту скопирована",
-                        ),
-                      () => toast.error("Браузер запретил копирование"),
-                    );
+                    void navigator.clipboard
+                      .writeText(text)
+                      .then(
+                        () =>
+                          toast.success(
+                            key === "coords" ? "Координаты центра скопированы" : "Ссылка на карту скопирована",
+                          ),
+                        fallback,
+                      );
                   }}
                 >
                   {compactTools &&
-                    drawTools.map(({ mode, label }) => (
-                      <MenuItem key={mode} id={mode} className={menuItemClass}>
+                    drawTools.map(({ mode, label, icon: Icon }) => (
+                      <MenuItem key={mode} id={mode} textValue={label} className={menuItemClass}>
+                        <Icon aria-hidden size={16} />
                         {label}
                       </MenuItem>
                     ))}
                   {(here || search.pin) && (
-                    <MenuItem id="removePin" className={menuItemClass}>
-                      Убрать метку
+                    <MenuItem id="removePin" textValue="Убрать метку" className={menuItemClass}>
+                      <MapPinOff size={16} aria-hidden />
+                      <span>Убрать метку</span>
                     </MenuItem>
                   )}
                   {areas.items.map((a) => (
                     <MenuItem key={a.id} id={a.id} className={menuItemClass}>
-                      Область · {a.name}
+                      <Scan size={16} aria-hidden /> <span>Область · {a.name}</span>
                     </MenuItem>
                   ))}
-                  <MenuItem id="reset" className={menuItemClass}>
-                    Вернуть общий вид Москвы
+                  <MenuItem id="reset" textValue="Вернуть общий вид Москвы" className={menuItemClass}>
+                    <LocateFixed size={16} aria-hidden />
+                    <span>Вернуть общий вид Москвы</span>
                   </MenuItem>
-                  <MenuItem id="link" className={menuItemClass}>
-                    Скопировать ссылку на карту
+                  <MenuItem id="link" textValue="Скопировать ссылку на карту" className={menuItemClass}>
+                    <Link2 size={16} aria-hidden />
+                    <span>Скопировать ссылку на карту</span>
                   </MenuItem>
-                  <MenuItem id="coords" className={menuItemClass}>
-                    Скопировать координаты центра
+                  <MenuItem id="coords" textValue="Скопировать координаты центра" className={menuItemClass}>
+                    <Crosshair size={16} aria-hidden />
+                    <span>
+                      Скопировать координаты центра<small>{centerLabel}</small>
+                    </span>
                   </MenuItem>
                 </Menu>
               </Popover>
@@ -796,7 +908,7 @@ function MapWorkspace() {
             onClose={() => setDrawn(null)}
           />
         )}
-        <Legend catalog={catalog} visible={visible} palette={palette} />
+        {!cardOpen && <Legend catalog={catalog} visible={visible} palette={palette} />}
         <div className={s.attribution}>
           {basemap.data && (
             <>

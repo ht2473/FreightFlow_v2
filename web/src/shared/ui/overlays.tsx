@@ -37,7 +37,7 @@ export function Drawer({
 }) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={s.drawerOverlay}>
-      <Modal className={s.drawer}>
+      <Modal className={s.drawer} data-ff-drawer="">
         <Dialog className={s.drawerDialog}>
           <header className={s.drawerHeader}>
             <div className={s.drawerTitles}>

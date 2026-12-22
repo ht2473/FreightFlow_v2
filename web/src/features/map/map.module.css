@@ -984,3 +984,56 @@
 .rail {
   touch-action: pan-y;
 }
+.mapMenu {
+  max-width: min(300px, calc(100vw - 72px));
+  overflow-wrap: anywhere;
+}
+.mapMenu svg {
+  flex: none;
+  color: var(--tx2);
+}
+.mapMenu small {
+  display: block;
+  margin-top: 3px;
+  color: var(--tx2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.copyText {
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  color: var(--tx);
+  background: var(--canvas);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+}
+@media (min-width: 320px) {
+  .panel {
+    position: relative;
+  }
+  .panel > .viewsRow:not(:has(.registryChip)) {
+    position: absolute;
+    inset: 0 10px auto auto;
+    z-index: 1;
+    height: 39px;
+    padding: 0;
+  }
+  .panel:not(:has(.registryChip)) [role="tablist"] {
+    padding-right: 100px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .workspace[data-map-card="true"] > :first-child:has(.panel) {
+    display: none;
+  }
+}
+@media (max-width: 680px) and (min-height: 500px) {
+  :global(body):has(.workspace[data-map-card="true"]) :global([data-ff-drawer]) {
+    width: 100vw;
+    top: auto;
+    height: 64dvh;
+    border-radius: var(--r3) var(--r3) 0 0;
+  }
+}

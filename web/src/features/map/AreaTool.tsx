@@ -9,9 +9,9 @@ import { toast } from "@/shared/ui/toast";
 import s from "./map.module.css";
 
 export const drawTools = [
-  { mode: "point", label: "Что здесь? Выбрать точку", icon: MapPin },
-  { mode: "area", label: "Выделить область", icon: PenLine },
-  { mode: "measure", label: "Измерить расстояние", icon: Ruler },
+  { mode: "point", label: "Что здесь? Выбрать точку", hint: "Узнать адрес и район точки", icon: MapPin },
+  { mode: "area", label: "Выделить область", hint: "Посчитать объекты в области", icon: PenLine },
+  { mode: "measure", label: "Измерить расстояние", hint: "Измерить длину линии", icon: Ruler },
 ] as const;
 export type DrawMode = (typeof drawTools)[number]["mode"];
 type Vertex = [number, number];
@@ -73,9 +73,9 @@ export function AreaTool({
   if (!mode)
     return (
       <fieldset className={s.drawButtons} aria-label="Инструменты карты">
-        {drawTools.map(({ mode, label, icon: Icon }) => (
-          <Tooltip key={mode} content={label}>
-            <IconButton label={label} isDisabled={!map} onPress={() => onMode(mode)}>
+        {drawTools.map(({ mode, label, hint, icon: Icon }) => (
+          <Tooltip key={mode} content={hint}>
+            <IconButton aria-description={hint} label={label} isDisabled={!map} onPress={() => onMode(mode)}>
               <Icon size={17} />
             </IconButton>
           </Tooltip>
@@ -196,7 +196,7 @@ export function Sketch({
         </b>
         <span role="status">
           {point
-            ? "Нажмите в любом месте карты. Метка покажет выбранную точку, адрес и район."
+            ? "Выберите точку для просмотра адреса и района."
             : area
               ? ready
                 ? "Вершин — " +
