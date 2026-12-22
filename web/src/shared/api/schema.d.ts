@@ -3881,7 +3881,7 @@ export interface components {
             name: string;
             title: string;
             /** @enum {string} */
-            kind: "uuid" | "int" | "profile";
+            kind: "uuid" | "int" | "profile" | "cells";
             required: boolean;
             min?: number;
             max?: number;

@@ -436,9 +436,22 @@ function SiteSelection() {
                 <Save size={14} aria-hidden /> Сохранить
               </Button>
               {saved && keyOf(saved.params) === keyOf(params()) && can(me.data, "reports.create") && (
-                <Link className="btn btn-sm" to="/reports" search={{ template: "site", siteRunId: saved.id }}>
-                  Отчёт по оценке
-                </Link>
+                <>
+                  <Link className="btn btn-sm" to="/reports" search={{ template: "site", siteRunId: saved.id }}>
+                    Отчёт по оценке
+                  </Link>
+                  {selected.size >= 2 &&
+                    selected.size <= 3 &&
+                    [...selected].every((id) => saved.top.some((c) => c.h3 === id)) && (
+                      <Link
+                        className="btn btn-sm"
+                        to="/reports"
+                        search={{ template: "site", siteRunId: saved.id, siteCells: [...selected].join(",") }}
+                      >
+                        Отчёт по выбранным ({selected.size})
+                      </Link>
+                    )}
+                </>
               )}
               {runId && (
                 <ConfirmDelete

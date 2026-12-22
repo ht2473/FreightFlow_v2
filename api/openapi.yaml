@@ -5351,7 +5351,7 @@ components:
       properties:
         name: { type: string }
         title: { type: string }
-        kind: { type: string, enum: [uuid, int, profile] }
+        kind: { type: string, enum: [uuid, int, profile, cells] }
         required: { type: boolean }
         min: { type: integer }
         max: { type: integer }

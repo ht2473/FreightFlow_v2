@@ -28281,6 +28281,8 @@ func (s *ReportTemplateParamKind) Decode(d *jx.Decoder) error {
 		*s = ReportTemplateParamKindInt
 	case ReportTemplateParamKindProfile:
 		*s = ReportTemplateParamKindProfile
+	case ReportTemplateParamKindCells:
+		*s = ReportTemplateParamKindCells
 	default:
 		*s = ReportTemplateParamKind(v)
 	}

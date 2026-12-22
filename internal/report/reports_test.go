@@ -239,3 +239,31 @@ func TestRenderReportNotifyAndMail(t *testing.T) {
 		t.Fatal("unknown template accepted")
 	}
 }
+
+func TestSiteSelectionReport(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := dbtest.New(t)
+	owner, other, run := uuid.New(), uuid.New(), uuid.New()
+	if _, err := pool.Exec(ctx, `INSERT INTO core.app_user (id,email,name,status) VALUES ($1,'a@example.com','А','active'),($2,'b@example.com','Б','active')`, owner, other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO scenario.site_selection (id,user_id,name,params,summary) VALUES ($1,$2,'Оценка','{}','{"top":[{"h3":"8811aa12345ffff"},{"h3":"8811aa12346ffff"},{"h3":"8811aa12347ffff"}]}')`, run, owner); err != nil {
+		t.Fatal(err)
+	}
+	s := New(pool, nil, nil, nil)
+	const two = "8811aa12345ffff,8811aa12346ffff"
+	for _, tc := range []struct {
+		user  uuid.UUID
+		cells string
+		valid bool
+	}{
+		{owner, "", true}, {owner, two, true}, {owner, two + ",8811aa12347ffff", true}, {other, two, false}, {owner, two + ",8811aa12348ffff", false}, {owner, two + ",8811aa12347ffff,8811aa12348ffff", false}, {owner, two + ",8811aa12346ffff", false}, {owner, "8811aa12345ffff", false}, {owner, "abc,def", false},
+	} {
+		rep, err := s.CreateReport(ctx, tc.user, "site", "xlsx", map[string]string{"siteRunId": run.String(), "siteCells": tc.cells})
+		var invalid *ErrInvalid
+		if tc.valid && (err != nil || rep.Params["siteCells"] != tc.cells) || !tc.valid && !errors.As(err, &invalid) {
+			t.Fatalf("выборка %q, ожидается успех %t, ошибка %v", tc.cells, tc.valid, err)
+		}
+	}
+}

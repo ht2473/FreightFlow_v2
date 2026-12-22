@@ -8004,6 +8004,8 @@ func (s ReportTemplateParamKind) Validate() error {
 		return nil
 	case "profile":
 		return nil
+	case "cells":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

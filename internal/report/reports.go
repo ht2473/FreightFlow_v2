@@ -79,7 +79,7 @@ var Templates = []Template{
 	},
 	{
 		"site", "Оценка локации", "Кандидаты TOPSIS, веса критериев, чувствительность, карта пригодности",
-		[]Param{{Name: "siteRunId", Title: "Сохранённая оценка", Kind: "uuid", Required: true}},
+		[]Param{{Name: "siteRunId", Title: "Сохранённая оценка", Kind: "uuid", Required: true}, {Name: "siteCells", Title: "Выбранные локации", Kind: "cells"}},
 		identity.PermScenariosManage,
 	},
 	{
@@ -116,6 +116,16 @@ func (t Template) ValidateParams(in map[string]string) (map[string]string, error
 			continue
 		}
 		switch p.Kind {
+		case "cells":
+			cells := strings.Split(v, ",")
+			if len(cells) < 2 || len(cells) > 3 {
+				return nil, invalid("выберите две или три локации")
+			}
+			for i, id := range cells {
+				if _, err := strconv.ParseUint(id, 16, 64); err != nil || len(id) != 15 || slices.Contains(cells[:i], id) {
+					return nil, invalid("проверьте идентификаторы выбранных локаций")
+				}
+			}
 		case "uuid":
 			if _, err := uuid.Parse(v); err != nil {
 				return nil, invalid("параметр «%s» — не идентификатор", p.Title)
@@ -203,6 +213,19 @@ func (s *Service) createReport(ctx context.Context, tx pgx.Tx, userID uuid.UUID,
 	clean, err := t.ValidateParams(params)
 	if err != nil {
 		return nil, err
+	}
+	if clean["siteCells"] != "" {
+		cells := strings.Split(clean["siteCells"], ",")
+		var n int
+		err := tx.QueryRow(ctx, `SELECT count(DISTINCT el->>'h3') FROM scenario.site_selection s
+ CROSS JOIN LATERAL jsonb_array_elements(NULLIF(s.summary->'top','null'::jsonb)) AS el
+ WHERE s.user_id=$1 AND s.id=$2 AND el->>'h3'=ANY($3::text[])`, userID, clean["siteRunId"], cells).Scan(&n)
+		if err != nil {
+			return nil, err
+		}
+		if n != len(cells) {
+			return nil, invalid("выбранные локации не найдены в сохранённой оценке")
+		}
 	}
 	raw, err := json.Marshal(clean)
 	if err != nil {

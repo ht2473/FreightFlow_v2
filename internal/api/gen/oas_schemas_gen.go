@@ -14732,6 +14732,7 @@ const (
 	ReportTemplateParamKindUUID    ReportTemplateParamKind = "uuid"
 	ReportTemplateParamKindInt     ReportTemplateParamKind = "int"
 	ReportTemplateParamKindProfile ReportTemplateParamKind = "profile"
+	ReportTemplateParamKindCells   ReportTemplateParamKind = "cells"
 )
 
 // AllValues returns all ReportTemplateParamKind values.
@@ -14740,6 +14741,7 @@ func (ReportTemplateParamKind) AllValues() []ReportTemplateParamKind {
 		ReportTemplateParamKindUUID,
 		ReportTemplateParamKindInt,
 		ReportTemplateParamKindProfile,
+		ReportTemplateParamKindCells,
 	}
 }
 
@@ -14751,6 +14753,8 @@ func (s ReportTemplateParamKind) MarshalText() ([]byte, error) {
 	case ReportTemplateParamKindInt:
 		return []byte(s), nil
 	case ReportTemplateParamKindProfile:
+		return []byte(s), nil
+	case ReportTemplateParamKindCells:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -14768,6 +14772,9 @@ func (s *ReportTemplateParamKind) UnmarshalText(data []byte) error {
 		return nil
 	case ReportTemplateParamKindProfile:
 		*s = ReportTemplateParamKindProfile
+		return nil
+	case ReportTemplateParamKindCells:
+		*s = ReportTemplateParamKindCells
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

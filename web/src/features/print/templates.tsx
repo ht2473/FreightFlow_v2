@@ -654,6 +654,10 @@ export function SiteReport({ params }: { params: P }) {
   const run = $api.useQuery("get", "/site-selection/runs/{runId}", { params: { path: { runId: id } } });
   const catalog = $api.useQuery("get", "/site-selection/catalog");
   const r = run.data;
+  const candidates = useMemo(() => {
+    const ids = params.siteCells?.split(",");
+    return (r?.top ?? []).filter((c) => !ids || ids.includes(c.h3));
+  }, [r, params.siteCells]);
   const titles = useMemo(() => new Map((catalog.data?.criteria ?? []).map((c) => [c.metric, c])), [catalog.data]);
   const sheets = useMemo<Sheet[]>(() => {
     if (!r) {
@@ -671,7 +675,7 @@ export function SiteReport({ params }: { params: P }) {
         ]),
       },
       {
-        name: "Кандидаты",
+        name: params.siteCells ? "Выбранные кандидаты" : "Кандидаты",
         columns: [
           "Место",
           "Оценка TOPSIS",
@@ -680,7 +684,7 @@ export function SiteReport({ params }: { params: P }) {
           "Широта",
           ...crit.map((c) => titles.get(c.metric)?.title ?? c.metric),
         ],
-        rows: r.top.map((c) => [
+        rows: candidates.map((c) => [
           c.rank,
           Math.round(c.score * 1000) / 1000,
           c.district ?? "",
@@ -690,8 +694,11 @@ export function SiteReport({ params }: { params: P }) {
         ]),
       },
     ];
-  }, [r, titles]);
-  const mapData = useMemo(() => fc((r?.top ?? []).map((c) => point(c.lon, c.lat, c.rank <= 3 ? "crit" : "acc"))), [r]);
+  }, [r, titles, candidates, params.siteCells]);
+  const mapData = useMemo(
+    () => fc(candidates.map((c) => point(c.lon, c.lat, c.rank <= 3 ? "crit" : "acc"))),
+    [candidates],
+  );
   return (
     <PrintDoc
       title={`Оценка локации: ${r?.name ?? ""}`}
@@ -707,7 +714,7 @@ export function SiteReport({ params }: { params: P }) {
     >
       {r && (
         <>
-          <PrintSection title="Лучшие кандидаты">
+          <PrintSection title={params.siteCells ? "Выбранные локации" : "Лучшие кандидаты"}>
             <PrintMap data={mapData} bounds={boundsOf(mapData, 0.03)} label="Кандидаты оценки локации" height={300} />
           </PrintSection>
           {sheets.map((sh) => (

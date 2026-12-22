@@ -337,6 +337,18 @@ function ParamFields({
                   .map((x) => ({ id: x.id, label: x.name }))}
               />
             );
+          case "siteCells":
+            return values.siteCells ? (
+              <div key={p.name}>
+                <p>
+                  В отчёт войдут только выбранные локации ({values.siteCells.split(",").length}). Места в общем рейтинге
+                  сохранятся.
+                </p>
+                <Button variant="ghost" size="sm" onPress={() => set(p.name, "")}>
+                  Включить всех кандидатов
+                </Button>
+              </div>
+            ) : null;
           case "siteRunId":
             if (runs.error)
               return (
@@ -357,7 +369,13 @@ function ParamFields({
                 key={p.name}
                 label={p.title}
                 value={values.siteRunId ?? null}
-                onChange={(v) => set(p.name, v)}
+                onChange={(v) =>
+                  onChange({
+                    ...values,
+                    siteRunId: v,
+                    siteCells: v === values.siteRunId ? (values.siteCells ?? "") : "",
+                  })
+                }
                 options={(runs.data ?? []).map((x) => ({ id: x.id, label: x.name }))}
               />
             );
