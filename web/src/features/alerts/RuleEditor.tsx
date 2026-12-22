@@ -36,6 +36,7 @@ import {
   scopeTitle,
   severityTitle,
 } from "./labels";
+import { usePreset } from "./preset";
 
 type Params = Schemas["AlertRuleParams"];
 
@@ -156,12 +157,14 @@ function RuleEditor() {
   const create = $api.useMutation("post", "/alert-rules");
   const update = $api.useMutation("put", "/alert-rules/{ruleId}");
 
-  const [name, setName] = useState("");
+  const preset = usePreset();
+  const [seed] = useState(ruleId ? undefined : preset);
+  const [name, setName] = useState(seed?.name ?? "");
   const [kind, setKind] = useState<RuleKind>("roadworks");
-  const [scope, setScope] = useState<ScopeType>("corridor");
-  const [line, setLine] = useState<[number, number][]>([]);
+  const [scope, setScope] = useState<ScopeType>(seed?.scope ?? "corridor");
+  const [line, setLine] = useState<[number, number][]>(seed?.scope === "corridor" ? seed.coords : []);
   const [bufferM, setBufferM] = useState(200);
-  const [ring, setRing] = useState<[number, number][]>([]);
+  const [ring, setRing] = useState<[number, number][]>(seed?.scope === "area" ? seed.coords : []);
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [radiusM, setRadiusM] = useState(500);
   const [params, setParams] = useState<Params>({});
@@ -262,7 +265,10 @@ function RuleEditor() {
   );
   // Охват — при загрузке правила и добавлении объектов, не при каждом изменении рисунка.
   // biome-ignore lint/correctness/useExhaustiveDependencies: рисунок не сдвигает карту
-  const fit = useMemo(() => extentOf(coordsOf({ features: [...points, ...saved.features] })), [saved, points.length]);
+  const fit = useMemo(
+    () => extentOf(coordsOf({ features: [...points, ...saved.features, ...(seed ? draft : [])] })),
+    [saved, points.length],
+  );
 
   const scopeBody = (): Schemas["AlertScope"] => {
     switch (scope) {

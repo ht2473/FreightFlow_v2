@@ -4,15 +4,18 @@ import { $api, problemMessage } from "@/shared/api/client";
 import { num } from "@/shared/format";
 import { IconButton, Skeleton } from "@/shared/ui";
 import { area } from "../facilities/labels";
+import { AreaHistory, type useAreas } from "./AreaHistory";
 import s from "./map.module.css";
 
 /** Сводка по выделенной области: объекты, площади, инфраструктура, ограничения, работы. */
 export function AreaSummary({
   polygon,
+  areas,
   onOpen,
   onClose,
 }: {
   polygon: Polygon;
+  areas: ReturnType<typeof useAreas>;
   onOpen: (facilityId: string) => void;
   onClose: () => void;
 }) {
@@ -54,6 +57,7 @@ export function AreaSummary({
               идут {num(a.worksActive)}, запланировано {num(a.worksPlanned)}
             </dd>
           </dl>
+          <AreaHistory areas={areas} polygon={polygon} onOpen={onOpen} />
           {a.types.length > 0 && (
             <p className={s.areaLine}>{a.types.map((t) => `${t.label}: ${num(t.count)}`).join(" · ")}</p>
           )}

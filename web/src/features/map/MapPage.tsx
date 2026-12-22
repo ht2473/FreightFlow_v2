@@ -34,6 +34,7 @@ import { toast } from "@/shared/ui/toast";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { ViewsMenu } from "@/shared/ViewsMenu";
 import { FacilityDrawer } from "../facilities/FacilityDrawer";
+import { useAreas } from "./AreaHistory";
 import { AreaSummary } from "./AreaSummary";
 import { AreaTool, type DrawMode, type Drawn, distanceText, drawTools, isPolygon, lineLength } from "./AreaTool";
 import { mapImage } from "./exportImage";
@@ -68,6 +69,7 @@ export function MapPage() {
 }
 
 function MapWorkspace() {
+  const areas = useAreas();
   const [compactTools, setCompactTools] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 600px), (max-height: 520px)");
@@ -801,6 +803,13 @@ function MapWorkspace() {
                   aria-label="Действия с картой"
                   onAction={(key) => {
                     if (!map) return;
+                    const area = areas.items.find((v) => v.id === key);
+                    if (area) {
+                      clearTools();
+                      setDrawMode(null);
+                      setDrawn({ mode: "area", geometry: { type: "Polygon", coordinates: [area.ring] } });
+                      return;
+                    }
                     const tool = drawTools.find((t) => t.mode === key);
                     if (tool) {
                       clearTools();
@@ -856,6 +865,11 @@ function MapWorkspace() {
                       Убрать метку
                     </MenuItem>
                   )}
+                  {areas.items.map((a) => (
+                    <MenuItem key={a.id} id={a.id} className={menuItemClass}>
+                      Область · {a.name}
+                    </MenuItem>
+                  ))}
                   <MenuItem id="reset" className={menuItemClass}>
                     Вернуть общий вид Москвы
                   </MenuItem>
@@ -880,6 +894,8 @@ function MapWorkspace() {
         )}
         {drawn && drawn.mode === "area" && isPolygon(drawn.geometry) && (
           <AreaSummary
+            areas={areas}
+            key={JSON.stringify(drawn.geometry.coordinates)}
             polygon={drawn.geometry}
             onOpen={(open) => {
               setListOrigin(false);

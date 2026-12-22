@@ -56,6 +56,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /map/fonts/{stack}/{range}", h.glyphs)
 	mux.HandleFunc("GET /map/sprites/{file}", h.sprite)
 	if d.Data != nil && d.Auth != nil {
+		mux.HandleFunc("POST /map/snapshot", h.snapshot)
 		mux.HandleFunc("GET /tiles/{layer}/{z}/{x}/{y}", h.dataTile)
 	}
 	return mux
