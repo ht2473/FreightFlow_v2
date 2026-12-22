@@ -4,9 +4,10 @@ import { useMemo } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, type Schemas } from "@/shared/api/client";
 import { ago, date, num } from "@/shared/format";
-import { Badge, cellClass, EmptyState, PageHeader, Section, Skeleton, tableClass } from "@/shared/ui";
+import { Badge, cellClass, EmptyState, Section, Skeleton, tableClass } from "@/shared/ui";
 import { Chart, type ChartSeries } from "@/shared/ui/Chart";
 import { KpiTile } from "@/shared/ui/KpiTile";
+import { Checkpoint } from "./Checkpoint";
 import {
   conflictLabel,
   docRequisites,
@@ -42,7 +43,7 @@ function Regulation() {
   const o = overview.data;
   return (
     <>
-      <PageHeader illustration="gate" title="Регулирование" />
+      <Checkpoint />
       {overview.isError ? (
         <div role="alert" className="notice notice-error">
           Не удалось загрузить правила. Обновите страницу.
@@ -178,7 +179,7 @@ function RuleItem({ rule: r, docs }: { rule: Rule; docs: Map<string, Doc> }) {
       {req && <div className={s.ruleMeta}>{req}</div>}
       {r.massOverT === undefined && r.ecoClassMin === undefined && <div className={s.ruleMeta}>{ruleSubject(r)}</div>}
       <details className={s.ruleInfo}>
-        <summary>Условия и основание{r.validFrom && <> · с {date(r.validFrom)}</>}</summary>
+        <summary className="disclosure">Условия и основание{r.validFrom && <> · с {date(r.validFrom)}</>}</summary>
         {(r.massOverT !== undefined || r.ecoClassMin !== undefined) && <div>{r.title}</div>}
         <div className={s.ruleMeta}>
           Основание:{" "}

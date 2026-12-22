@@ -364,9 +364,9 @@
   padding: 18px 20px;
 }
 
-/* Отступ между секциями одной колонки; в сетках его снимают сами сетки (нулевая специфичность). */
-:where(.sectionCard + .sectionCard) {
-  margin-top: 14px;
+/* Специфичность выше общего сброса внешних отступов. */
+:where(.sectionCard) + .sectionCard {
+  margin-block-start: var(--section-space, 16px);
 }
 
 .sectionHead {
@@ -531,14 +531,28 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .sectionFlush:has(> .table[data-cards]:only-child) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .table[data-cards] tbody {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+  }
   .table[data-cards] tr {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--r3);
     display: grid;
     gap: 10px;
     padding: 16px 14px;
     grid-template-columns: minmax(0, 1fr);
   }
-  .table[data-cards] tr + tr {
-    border-top: 1px solid var(--line);
+  .sectionFlush:has(> .table[data-cards]:not(:only-child)) > .table[data-cards] {
+    padding: 10px;
   }
   .table[data-cards] tr td {
     display: block;
@@ -679,91 +693,96 @@
   margin-inline: auto;
 }
 
+.pageHeader:has(.headerArt),
+.strip {
+  border-radius: var(--r3);
+  background: linear-gradient(110deg, var(--panel), var(--acc-soft) 64%, color-mix(in srgb, var(--panel) 85%, #57c7bb));
+  border: 1px solid color-mix(in srgb, var(--line), var(--acc-soft));
+}
 .pageHeader:has(.headerArt) {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(110px, 1fr) minmax(0, auto);
+  grid-template-columns: minmax(0, auto) minmax(214px, 1fr) minmax(0, auto);
   align-items: center;
-  background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--acc-soft) 64%, transparent), transparent);
+  padding-inline: clamp(14px, 1.4vw, 24px);
+  column-gap: 8px;
+  margin-bottom: 16px;
 }
 .pageHeader:has(.headerArt) > :first-child {
   min-width: 0;
   overflow-wrap: anywhere;
+  padding-block: 12px;
 }
 .pageHeader:has(.headerArt) > .pageActions {
   min-width: 0;
   justify-content: flex-end;
+  padding-block: 10px;
 }
+.strip,
 .headerArt {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  container-type: inline-size;
-  min-width: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   pointer-events: none;
+  min-width: 0;
+  height: clamp(84px, 7vw, 112px);
+  --scene-sky: color-mix(in srgb, var(--panel), #909ef8 25%);
+  --scene-edge: color-mix(in srgb, var(--panel), #797fc9 56%);
+}
+.strip {
+  height: 50px;
+  flex: none;
+  width: 100%;
+  margin-bottom: 10px;
 }
 .panorama {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: min(100%, 560px);
-  height: clamp(56px, 5vw, 76px);
-  position: relative;
-  isolation: isolate;
-  background: radial-gradient(ellipse closest-side, var(--acc-soft), transparent);
-}
-.headerArt .scene {
-  width: auto;
-  max-width: 100%;
-  height: 100%;
-  margin: 0;
-}
-.headerArt .freight {
+  display: block;
   width: 100%;
   height: 100%;
-  background: var(--freight-art) center / contain no-repeat;
+  min-height: 0;
+  overflow: visible;
 }
-@media (max-width: 1180px) {
+.headerArt,
+.strip .panorama {
+  mask-image: linear-gradient(to right, transparent, #000 20% 80%, transparent);
+}
+@media (max-width: 1280px) {
   .pageHeader:has(.headerArt) {
-    grid-template-columns: minmax(0, 1fr) clamp(86px, 28vw, 260px);
-    gap: 10px 12px;
+    grid-template-columns: minmax(0, auto) minmax(168px, 1fr);
+    row-gap: 0;
   }
   .pageHeader:has(.headerArt) > .pageActions {
     grid-column: 1 / -1;
     justify-content: flex-start;
-  }
-  .panorama {
-    height: clamp(46px, 13vw, 62px);
+    padding-block: 2px 12px;
   }
 }
 @media (max-width: 600px) {
   .pageHeader:has(.headerArt) {
-    background: radial-gradient(ellipse closest-side at 74% 30%, var(--acc-soft), transparent);
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 12px;
+  }
+  .pageHeader:has(.headerArt) > :first-child {
+    padding-block: 12px 0;
+  }
+  .headerArt {
+    height: 74px;
   }
 }
-@container (min-width: 240px) {
-  .panorama::before,
-  .panorama::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    width: calc(50% - clamp(50px, 4.7vw, 68px));
-    inset-block: 6%;
-    background: url("../../styles/lanes.svg") center / auto 100% no-repeat;
-    mask-image: radial-gradient(ellipse closest-side, #0009, transparent);
-  }
-  .panorama::before {
-    left: 0;
-  }
-  .panorama::after {
-    right: 0;
-    transform: rotate(180deg);
+@media (max-height: 520px) {
+  .strip {
+    height: 35px;
+    margin-bottom: 4px;
   }
 }
 @media print {
   .pageHeader:has(.headerArt) {
     display: flex;
+    background: none;
+    border: 0;
+    padding: 0;
   }
-  .headerArt {
+  .headerArt,
+  .strip {
     display: none;
   }
 }

@@ -43,7 +43,7 @@ export function Trips({
     route && current.depart ? new Date(Date.parse(current.depart) + route.timeS * 1000).toISOString() : undefined;
   return (
     <details className={s.trips}>
-      <summary>Мои маршруты · {saved.items.length}</summary>
+      <summary className="disclosure">Мои маршруты · {saved.items.length}</summary>
       <p className={s.muted}>
         Точки, машина, пропуска и отправление сохраняются в этом браузере. После открытия проверьте дату и постройте
         маршрут заново.

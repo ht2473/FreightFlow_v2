@@ -56,29 +56,42 @@ templ helpLayout(p page, current string) {
 					} else {
 						<div class="help-heading">
 							<h1>{ p.Title }</h1>
-							<svg data-help-scene={ current } aria-hidden="true" viewBox="0 0 170 86" stroke-linecap="round" stroke-linejoin="round" fill="none">
-								<path d="M5 53L85 17L165 53L85 84Z" fill="var(--acc-soft)"></path>
-								switch current {
-									case "/help/guide":
-										<path d="M85 70L39 49V13L85 32L131 13V49Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
-										<path d="M85 32V70M51 29L72 38M51 38L72 47M97 38L118 29" stroke="currentColor" stroke-width="3"></path>
-										<path d="M105 23L119 17V42L112 39L105 48Z" fill="#4ab7ae"></path>
-									case "/help/methods":
-										<ellipse cx="85" cy="58" rx="45" ry="15" stroke="#4ab7ae" stroke-width="3" stroke-dasharray="4 5"></ellipse>
-										<path d="M50 64L85 15L121 64M85 6V16" stroke="currentColor" stroke-width="6"></path>
-										<path d="M60 38H110" stroke="#4ab7ae" stroke-width="4"></path>
-										<circle cx="85" cy="16" r="8" fill="var(--panel)" stroke="currentColor" stroke-width="4"></circle>
-									case "/help/sources":
-										<path d="M39 54L85 32L131 54L85 76Z" fill="currentColor"></path>
-										<path d="M39 40L85 18L131 40L85 62Z" fill="#4ab7ae" stroke="var(--canvas)" stroke-width="3"></path>
-										<path d="M39 26L85 5L131 26L85 48Z" fill="var(--panel)" stroke="currentColor" stroke-width="3"></path>
-										<path d="M66 26L77 31L102 20" stroke="#4ab7ae" stroke-width="4"></path>
-									default:
-										<path d="M49 55V18L70 9V46ZM73 66V21L96 11V56Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
-										<path d="M99 23L114 16L132 55L117 62Z" fill="#4ab7ae"></path>
-										<path d="M55 29L64 25M80 34L89 30" stroke="currentColor" stroke-width="3"></path>
-								}
-							</svg>
+							<div class="help-landscape">
+								<svg data-help-scene={ current } aria-hidden="true" viewBox="-25 -9 220 104" stroke-linecap="round" stroke-linejoin="round" fill="none">
+									<g opacity=".43" stroke="currentColor">
+										<path d="M-485 73L-349 5L-201 79L-89 23L6 70M159 69L284 7L398 64L513 7L655 78" stroke-width="8" opacity=".38"></path>
+										<path d="M-422 14L-298 76L-156 5L-33 66M186 31L283 79L417 12L555 81" stroke-width="2" stroke-dasharray="4 5"></path>
+										for _, at := range []string{"translate(-253 26)","translate(-144 42)","translate(200 29)","translate(336 36)"} {
+											<g transform={ at }>
+												<path d="M0 5L24 -7L48 5V29L24 41L0 29Z" fill="var(--panel)"></path>
+												<path d="M24 17L48 5V29L24 41Z" fill="currentColor"></path>
+												<path d="M0 5L24 17M6 17L18 23M6 23L18 29" stroke-width="2"></path>
+											</g>
+										}
+									</g>
+									<path d="M5 53L85 17L165 53L85 84Z" fill="var(--acc-soft)"></path>
+									switch current {
+										case "/help/guide":
+											<path d="M85 70L39 49V13L85 32L131 13V49Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
+											<path d="M85 32V70M51 29L72 38M51 38L72 47M97 38L118 29" stroke="currentColor" stroke-width="3"></path>
+											<path d="M105 23L119 17V42L112 39L105 48Z" fill="#4ab7ae"></path>
+										case "/help/methods":
+											<ellipse cx="85" cy="58" rx="45" ry="15" stroke="#4ab7ae" stroke-width="3" stroke-dasharray="4 5"></ellipse>
+											<path d="M50 64L85 15L121 64M85 6V16" stroke="currentColor" stroke-width="6"></path>
+											<path d="M60 38H110" stroke="#4ab7ae" stroke-width="4"></path>
+											<circle cx="85" cy="16" r="8" fill="var(--panel)" stroke="currentColor" stroke-width="4"></circle>
+										case "/help/sources":
+											<path d="M39 54L85 32L131 54L85 76Z" fill="currentColor"></path>
+											<path d="M39 40L85 18L131 40L85 62Z" fill="#4ab7ae" stroke="var(--canvas)" stroke-width="3"></path>
+											<path d="M39 26L85 5L131 26L85 48Z" fill="var(--panel)" stroke="currentColor" stroke-width="3"></path>
+											<path d="M66 26L77 31L102 20" stroke="#4ab7ae" stroke-width="4"></path>
+										default:
+											<path d="M49 55V18L70 9V46ZM73 66V21L96 11V56Z" fill="var(--panel)" stroke="currentColor" stroke-width="4"></path>
+											<path d="M99 23L114 16L132 55L117 62Z" fill="#4ab7ae"></path>
+											<path d="M55 29L64 25M80 34L89 30" stroke="currentColor" stroke-width="3"></path>
+									}
+								</svg>
+							</div>
 						</div>
 					}
 					if current != "/help/about" {
@@ -197,7 +210,7 @@ templ methodCard(m analytics.Def) {
 			<p class="help-formula"><span class="help-label">Формула</span> <code>{ m.Formula }</code></p>
 		}
 		if m.Method != "" {
-			<details><summary>Как рассчитан показатель</summary>@mdBlocks(markdown(m.Method))</details>
+			<details><summary class="disclosure learn"><span>Как рассчитан показатель</span><span class="disclosure-state" aria-hidden="true"></span></summary>@mdBlocks(markdown(m.Method))</details>
 		}
 	</article>
 }

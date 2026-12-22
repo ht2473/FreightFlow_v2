@@ -138,7 +138,7 @@ function Territories() {
 
   return (
     <>
-      <PageHeader illustration="districts" title="Территории" />
+      <PageHeader illustration={kind === "okrug" ? "boundary" : "districts"} title="Территории" />
       <Section>
         <div className={s.toolbar}>
           <SegmentedControl

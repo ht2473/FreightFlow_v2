@@ -19,14 +19,18 @@ export function AnalyticsPage() {
 }
 
 function Analytics() {
-  const search = useSearch({ from: "/analytics" });
+  const search: AnalyticsSearch = useSearch({ from: "/analytics" });
   const navigate = useNavigate({ from: "/analytics" });
   const set = (patch: Partial<AnalyticsSearch>) =>
     navigate({ search: (prev: AnalyticsSearch) => ({ ...prev, ...patch }), replace: true });
   return (
     <>
       <PageHeader
-        illustration="metrics"
+        illustration={
+          ({ metrics: "metrics", indexes: "ranking", series: "forecast", spatial: "clusters" } as const)[
+            search.tab ?? "metrics"
+          ]
+        }
         title="Аналитика"
         actions={
           <Link to="/analytics/methods" className="btn btn-sm">

@@ -9,6 +9,7 @@ import { dateTime, num, plural } from "@/shared/format";
 import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, Modal, Skeleton } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
+import { Panorama } from "@/shared/ui/Scene";
 
 import { zoneName } from "../network/labels";
 import {
@@ -156,6 +157,7 @@ function ScenarioResult() {
           <Badge tone={statusTone[sc.status]}>{statusTitle[sc.status]}</Badge>
         </div>
         <h1 className={s.title}>{sc.name}</h1>
+        <Panorama compact kind="impact" />
         {sc.description && <p className={s.muted}>{sc.description}</p>}
         <ParamsBlock sc={sc} />
         {done && !!sc.params.closures?.length && (
@@ -223,7 +225,7 @@ function ScenarioResult() {
           legend={
             done && !base && (facFeatures.length || closureFC?.features.length) ? (
               <details className={s.key}>
-                <summary>Условные обозначения</summary>
+                <summary className="disclosure">Условные обозначения</summary>
                 <div>{legend}</div>
               </details>
             ) : undefined
@@ -387,7 +389,7 @@ function TargetBlock({ summary }: { summary: Schemas["ScenarioTargetSummary"] | 
       <h2>Реестр · {targetTitle[summary.kind]}</h2>
       {unchanged ? (
         <details className={s.guide}>
-          <summary>Без изменений · все показатели</summary>
+          <summary className="disclosure">Без изменений · все показатели</summary>
           {metrics}
         </details>
       ) : (

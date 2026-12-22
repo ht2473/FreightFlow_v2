@@ -4,6 +4,7 @@ import { can, useMe } from "@/shared/auth";
 import { PageHeader, Section } from "@/shared/ui";
 import { CopyValue } from "@/shared/ui/CopyValue";
 import { Tabs } from "@/shared/ui/navigation";
+import { Panorama } from "@/shared/ui/Scene";
 import s from "./apidocs.module.css";
 
 const verifyPython = `import hashlib, hmac, time
@@ -170,16 +171,35 @@ export function QuickStart() {
             <Tabs
               label="Примеры вебхука"
               items={[
-                { id: "event", title: "POST", content: <Example title="Пример доставки" text={webhookSample} /> },
+                {
+                  id: "event",
+                  title: "POST",
+                  content: (
+                    <>
+                      <Panorama compact kind="post" />
+                      <Example title="Пример доставки" text={webhookSample} />
+                    </>
+                  ),
+                },
                 {
                   id: "python",
                   title: "Python",
-                  content: <Example title="Проверка подписи · Python" text={verifyPython} />,
+                  content: (
+                    <>
+                      <Panorama compact kind="python" />
+                      <Example title="Проверка подписи · Python" text={verifyPython} />
+                    </>
+                  ),
                 },
                 {
                   id: "node",
                   title: "Node.js",
-                  content: <Example title="Проверка подписи · Node.js" text={verifyNode} />,
+                  content: (
+                    <>
+                      <Panorama compact kind="node" />
+                      <Example title="Проверка подписи · Node.js" text={verifyNode} />
+                    </>
+                  ),
                 },
               ]}
             />

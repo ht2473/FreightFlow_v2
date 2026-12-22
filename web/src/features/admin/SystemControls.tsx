@@ -141,7 +141,7 @@ export function SystemControls({
   const label = subscribed ? "Отключить письма" : "Получать письма";
   return (
     <details className={`card ${s.settings}`}>
-      <summary>Управление приложением</summary>
+      <summary className="disclosure">Управление приложением</summary>
       <div className={s.stack}>
         <div className={s.grid}>
           <TextField
@@ -225,7 +225,7 @@ export function RevokeSessions({ id, name, close }: { id: string; name: string; 
   return (
     <>
       <details className={s.history} onToggle={(event) => expand(event.currentTarget.open)}>
-        <summary>Сеансы браузера</summary>
+        <summary className="disclosure">Сеансы браузера</summary>
         <p>Пользователь · {name}. Время входа указано по Москве. Токены API сохранят доступ.</p>
         {sessions.isError ? (
           <p role="alert">Не удалось получить сеансы.</p>

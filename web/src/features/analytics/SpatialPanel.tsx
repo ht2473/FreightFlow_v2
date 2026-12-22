@@ -39,7 +39,10 @@ export function SpatialPanel() {
         onChange={setMode}
       />
       <details className={s.explain}>
-        <summary>Как выбрать метод и прочитать результат?</summary>
+        <summary className="disclosure learn">
+          <span>Как выбрать метод и прочитать результат?</span>
+          <span className="disclosure-state" aria-hidden="true" />
+        </summary>
         <p>
           «Горячие точки» показывают, где рядом расположены ячейки с необычно высокими или низкими значениями
           показателя. Процент в легенде означает статистическую уверенность.
@@ -111,7 +114,7 @@ function Hotspots() {
       ) : (
         <>
           <details className="explanation">
-            <summary>
+            <summary className="disclosure">
               Значимые ячейки · горячих {num(q.data.hot)} · холодных {num(q.data.cold)} из {num(q.data.cells)}
             </summary>
             Getis–Ord Gi* · {q.data.k} колец с центральной ячейкой · бинарные веса · среднее {num(q.data.mean, 2)} · σ ={" "}

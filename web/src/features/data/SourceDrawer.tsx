@@ -5,6 +5,7 @@ import { dateTime, num } from "@/shared/format";
 import { Badge, EmptyState, Skeleton } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
 import { Drawer } from "@/shared/ui/overlays";
+import { Panorama } from "@/shared/ui/Scene";
 import s from "./data.module.css";
 import {
   domainLabel,
@@ -23,10 +24,14 @@ type Source = Schemas["SourceInfo"];
 
 /** Карточка источника: запуски с журналом и проверками, описание и лицензия. */
 export function SourceDrawer({ source, onClose }: { source: Source; onClose: () => void }) {
+  const [tab, setTab] = useState("runs");
   return (
     <Drawer isOpen onOpenChange={(o) => !o && onClose()} title={source.title} subtitle={source.publisher}>
       {loadNote(source) && <p className={s.loadNote}>{loadNote(source)}</p>}
+      <Panorama compact kind={tab === "runs" ? "refresh" : "license"} />
       <Tabs
+        selected={tab}
+        onChange={setTab}
         label="Разделы источника"
         items={[
           { id: "runs", title: "Запуски", content: <Runs source={source} /> },

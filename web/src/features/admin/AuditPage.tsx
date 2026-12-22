@@ -217,7 +217,7 @@ function AuditLog() {
         ))}
       </section>
       <details className={`card ${s.queue}`}>
-        <summary>Фоновые задачи · текущее состояние</summary>
+        <summary className="disclosure">Фоновые задачи · текущее состояние</summary>
         {!summary ? (
           "Сводка недоступна"
         ) : !summary.jobs?.length ? (

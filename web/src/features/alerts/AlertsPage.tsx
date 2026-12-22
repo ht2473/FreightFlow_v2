@@ -66,7 +66,7 @@ function Alerts() {
   return (
     <>
       <PageHeader
-        illustration="beacon"
+        illustration={tab === "rules" ? "triggers" : "beacon"}
         title="Алерты"
         actions={
           <Link to="/alerts/rules/new" className="btn btn-sm btn-primary">

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { Feature, FeatureCollection } from "geojson";
-import { ArrowDown, ArrowUp, Play, Save } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleHelp, Play, Save } from "lucide-react";
 import type { LayerSpecification, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
@@ -14,6 +14,7 @@ import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import { NumberField } from "@/shared/ui/fields";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
+import { Panorama } from "@/shared/ui/Scene";
 import { toast } from "@/shared/ui/toast";
 import { useMetrics } from "../analytics/metrics";
 import { formatCenter } from "../map/state";
@@ -199,11 +200,24 @@ function SiteSelection() {
           <h1 className={s.title}>Оценка локации</h1>
         </div>
 
-        <details className={s.muted}>
-          <summary>Как устроена оценка</summary>
+        <Panorama compact kind="rating" />
+        <details className="explanation">
+          <summary className="disclosure learn">
+            <CircleHelp size={17} aria-hidden />
+            <span>Как устроена оценка</span>
+            <span className="disclosure-state" aria-hidden="true" />
+          </summary>
           <p>
-            Система сравнивает ячейки H3 методом TOPSIS. Веса можно задать числами или попарным сравнением по методу
-            анализа иерархий.
+            Москва разделена на ячейки H3. Сначала система исключает неподходящие зоны, затем сравнивает оставшиеся
+            ячейки по выбранным критериям.
+          </p>
+          <p>
+            Стрелка задаёт, какое значение лучше. Например, для времени до МКАД лучше меньше. Вес определяет влияние
+            критерия. Его можно задать числом или сравнить критерии попарно по методу анализа иерархий.
+          </p>
+          <p>
+            Метод TOPSIS оценивает близость к лучшему сочетанию значений. Чем ближе оценка к 1, тем выше место. Если
+            значения нет, в расчёте оно принимается за худшее по этому критерию.
           </p>
         </details>
         {runs.error && (
@@ -689,7 +703,10 @@ function ResultBlock({
             </table>
           </div>
           <details className={s.muted}>
-            <summary>Даты и источники показателей</summary>
+            <summary className="disclosure learn">
+              <span>Даты и источники показателей</span>
+              <span className="disclosure-state" aria-hidden="true" />
+            </summary>
             <p>
               Один расчёт · {dateTime(at)}. Даты расчёта показателей могут различаться. Прочерк означает отсутствие
               данных.

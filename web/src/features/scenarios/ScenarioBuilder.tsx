@@ -10,6 +10,7 @@ import { Button, Checkbox, IconButton, Select, Switch, TextArea, TextField } fro
 import { SuggestField } from "@/shared/ui/fields";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
+import { Panorama } from "@/shared/ui/Scene";
 import { toast } from "@/shared/ui/toast";
 import { useDebounced } from "@/shared/useDebounced";
 import { Sketch } from "../map/AreaTool";
@@ -339,8 +340,12 @@ function ScenarioBuilder() {
             <ArrowLeft size={14} aria-hidden /> Все сценарии
           </Link>
         </div>
+        <Panorama compact kind="draft" />
         <details className={s.guide}>
-          <summary>Как проверить влияние перекрытия?</summary>
+          <summary className="disclosure learn">
+            <span>Как проверить влияние перекрытия?</span>
+            <span className="disclosure-state" aria-hidden="true" />
+          </summary>
           <p>
             Выберите грузовик и добавьте перекрытие на карте или из списка. Оставьте одну цель, например МКАД, для
             первого расчёта. Система сравнит время в пути до неё по обычной и изменённой сети.
@@ -352,7 +357,7 @@ function ScenarioBuilder() {
         </details>
         <TextField label="Название" value={name} onChange={setName} isRequired />
         <details open={description.length > 0 || undefined}>
-          <summary>Описание</summary>
+          <summary className="disclosure">Описание</summary>
           <TextArea label="Описание" value={description} onChange={setDescription} />
         </details>
 

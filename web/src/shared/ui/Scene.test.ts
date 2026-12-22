@@ -9,7 +9,7 @@ it("у каждого места с иллюстрацией свой сюжет
   const used = new Map<string, string>();
   for (const [page, markup] of Object.entries(pages)) {
     for (const [, value] of markup.matchAll(/\billustration=("[^"]+"|\{[^}]+\})/g)) {
-      for (const [name] of (value ?? "").matchAll(/"\w+"/g)) {
+      for (const [name] of (value ?? "").replace(/===?\s*"\w+"/g, "").matchAll(/"\w+"/g)) {
         expect(
           used.get(name),
           `${name} уже используется в ${used.get(name)}. Проверьте сюжет для ${page}.`,

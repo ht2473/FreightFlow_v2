@@ -61,7 +61,7 @@ export function AreaHistory({
           </Button>
           {result && (
             <details open className="explanation">
-              <summary>
+              <summary className="disclosure">
                 {dateTime(result.at)} · различий {result.diff.length}
               </summary>
               <p>Пропуск в новой выборке не подтверждает удаление.</p>
@@ -116,7 +116,7 @@ export function AreaHistory({
         </>
       ) : (
         <details className="explanation">
-          <summary>Сохранить для сравнения</summary>
+          <summary className="disclosure">Сохранить для сравнения</summary>
           <TextField label="Название области" value={name} onChange={setName} maxLength={70} />
           <p>Контур и текущая выборка сохранятся в этом браузере.</p>
           <Button size="sm" isDisabled={!name.trim() || busy} onPress={() => void capture()}>

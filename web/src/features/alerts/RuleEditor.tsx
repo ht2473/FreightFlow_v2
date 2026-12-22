@@ -14,6 +14,7 @@ import { Button, Checkbox, IconButton, Select, Switch, TextField } from "@/share
 import { NumberField } from "@/shared/ui/fields";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { SegmentedControl } from "@/shared/ui/navigation";
+import { Panorama } from "@/shared/ui/Scene";
 import { toast } from "@/shared/ui/toast";
 import { PlaceSearch } from "../network/PlaceSearch";
 import {
@@ -334,6 +335,7 @@ function RuleEditor() {
             <ArrowLeft size={14} aria-hidden /> К правилам
           </Link>
         </div>
+        <Panorama compact kind="rulebook" />
         <TextField label="Название" value={name} onChange={setName} maxLength={200} />
         <Select
           label="Что отслеживать"

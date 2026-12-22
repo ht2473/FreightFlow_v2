@@ -255,16 +255,82 @@ kbd {
   line-height: 1.55;
   margin-block: 4px 10px;
 }
-.explanation > summary {
-  color: var(--tx);
-  font-weight: 500;
-  cursor: pointer;
-  padding-block: 5px;
-}
-.explanation > summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .explanation[open] > summary {
   margin-bottom: 6px;
+}
+
+/* Нативное раскрытие сохраняет управление с клавиатуры и состояние для экранных дикторов. */
+details > summary.disclosure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  min-height: 34px;
+  padding: 5px 6px;
+  line-height: 1.4;
+  color: var(--acc-tx);
+  font-weight: 500;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  border-radius: var(--r2);
+}
+summary.disclosure::-webkit-details-marker {
+  display: none;
+}
+summary.disclosure::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -4px 5px 0 auto;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: rotate(45deg);
+}
+details[open] > summary.disclosure::after {
+  transform: rotate(225deg);
+  margin-block: 4px 0;
+}
+details > summary.disclosure.learn {
+  background: color-mix(in srgb, var(--acc-soft) 64%, var(--panel));
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--line), var(--acc-soft));
+}
+.disclosure.learn svg {
+  flex: none;
+}
+.disclosure-state {
+  margin-left: auto;
+  font-size: 12px;
+}
+.disclosure-state::before {
+  content: "Открыть";
+}
+details[open] > summary .disclosure-state::before {
+  content: "Свернуть";
+}
+summary.disclosure.learn::after {
+  margin-left: 1px;
+}
+.explanation > p {
+  margin-block: 8px;
+}
+details > summary.disclosure:hover,
+details[open] > summary.disclosure {
+  background: var(--acc-soft);
+}
+details > summary.disclosure:focus-visible {
+  outline: 2px solid var(--acc-tx);
+  outline-offset: -2px;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  details > summary.disclosure {
+    min-height: 44px;
+  }
+}
+@media print {
+  .disclosure-state,
+  summary.disclosure::after {
+    display: none;
+  }
 }

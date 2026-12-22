@@ -20,6 +20,7 @@ import { Badge, Button, Checkbox, IconButton, Select, Switch, TextField } from "
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { MapZoom } from "@/shared/ui/MapZoom";
 import { Tabs } from "@/shared/ui/navigation";
+import { Panorama } from "@/shared/ui/Scene";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { layerStates, parseCenter } from "../map/state";
 import { routeGeoJSON, routeGPX, saveFile } from "./exportRoute";
@@ -256,6 +257,7 @@ function RouteWorkspace() {
             <Network size={14} aria-hidden /> Анализ сети
           </Link>
         </div>
+        <Panorama compact kind={mode === "route" ? "trip" : "reach"} />
         <Tabs
           label="Режим"
           selected={mode}

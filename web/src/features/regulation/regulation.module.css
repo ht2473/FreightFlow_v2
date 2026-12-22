@@ -208,3 +208,56 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+
+.banner {
+  --wall: color-mix(in srgb, var(--panel) 73%, #b1b8ff);
+  --roof: color-mix(in srgb, var(--panel) 49%, white);
+  --shade: color-mix(in srgb, var(--panel) 38%, #8e9ddd);
+  --road: color-mix(in srgb, var(--panel) 17%, #8595e5);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-inline: clamp(14px, 1.6vw, 24px) 0;
+  border: 1px solid color-mix(in srgb, var(--line), var(--acc-soft));
+  border-radius: var(--r3);
+  background: linear-gradient(110deg, var(--panel), var(--acc-soft) 64%, color-mix(in srgb, var(--panel) 85%, #57c7bb));
+}
+.scenery {
+  display: grid;
+  place-items: center;
+  height: clamp(80px, 7.3vw, 114px);
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 23% 78%, transparent);
+}
+.checkpoint {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+@media (max-width: 600px) {
+  .banner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 12px 0 0;
+  }
+  .banner h1 {
+    margin-inline: 14px;
+  }
+  .scenery {
+    height: 80px;
+  }
+}
+@media print {
+  .banner {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .scenery {
+    display: none;
+  }
+}

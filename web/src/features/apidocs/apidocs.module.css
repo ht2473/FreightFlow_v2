@@ -50,10 +50,14 @@
   font: inherit;
 }
 .topics {
-  margin-bottom: -6px;
+  display: grid;
+  gap: 10px;
 }
-.topic + .topic {
-  border-top: 1px solid var(--line);
+.topic {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding-inline: 12px;
 }
 .topic > summary,
 .op > summary {

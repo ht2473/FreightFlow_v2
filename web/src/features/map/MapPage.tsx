@@ -31,6 +31,7 @@ import { Button, IconButton, Modal, menuItemClass, popoverClass } from "@/shared
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { MapZoom } from "@/shared/ui/MapZoom";
 import { Tabs } from "@/shared/ui/navigation";
+import { Panorama } from "@/shared/ui/Scene";
 import { toast } from "@/shared/ui/toast";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { ViewsMenu } from "@/shared/ViewsMenu";
@@ -689,26 +690,34 @@ function MapWorkspace() {
               id: "objects",
               title: m.tabObjects,
               content: (
-                <ObjectsPanel
-                  items={objects}
-                  layerOn={visible.has("facilities")}
-                  zoom={zoom}
-                  selectedId={search.open}
-                  onSelect={focusObject}
-                />
+                <>
+                  {" "}
+                  <Panorama compact kind="pinboard" />{" "}
+                  <ObjectsPanel
+                    items={objects}
+                    layerOn={visible.has("facilities")}
+                    zoom={zoom}
+                    selectedId={search.open}
+                    onSelect={focusObject}
+                  />
+                </>
               ),
             },
             {
               id: "layers",
               title: m.tabLayers,
               content: (
-                <LayersPanel
-                  catalog={catalogQuery.data}
-                  isError={catalogQuery.isError}
-                  visible={visible}
-                  zoom={zoom}
-                  onToggle={toggleLayer}
-                />
+                <>
+                  {" "}
+                  <Panorama compact kind="layers" />{" "}
+                  <LayersPanel
+                    catalog={catalogQuery.data}
+                    isError={catalogQuery.isError}
+                    visible={visible}
+                    zoom={zoom}
+                    onToggle={toggleLayer}
+                  />
+                </>
               ),
             },
           ]}

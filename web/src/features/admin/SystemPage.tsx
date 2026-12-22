@@ -338,7 +338,7 @@ function System() {
             ответа.
           </small>
           <details className={s.history}>
-            <summary>По разделам и дням</summary>
+            <summary className="disclosure">По разделам и дням</summary>
             <p>
               Поток событий и опрос состояния исключены. Дни сгруппированы по UTC. В сводке только завершённые минуты.
             </p>
@@ -447,7 +447,7 @@ function System() {
                 </div>
                 {issues.length > 0 && (
                   <details className={s.history}>
-                    <summary>Требуют внимания · {issues.length}</summary>
+                    <summary className="disclosure">Требуют внимания · {issues.length}</summary>
                     <p>Сначала показаны ошибки последнего запуска. Дата относится к последней успешной загрузке.</p>
                     {issues.map((v) => (
                       <div key={v.code} className={s.source}>

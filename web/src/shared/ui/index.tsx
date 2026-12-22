@@ -24,7 +24,7 @@ import {
   type SwitchProps,
   Text,
 } from "react-aria-components";
-import { Scene, type SceneKind } from "./Scene";
+import { Panorama, type PanoramaKind, Scene, type SceneKind } from "./Scene";
 import s from "./ui.module.css";
 
 type Variant = "default" | "primary" | "ghost" | "danger";
@@ -258,7 +258,7 @@ export function PageHeader({
   actions,
   illustration,
 }: {
-  illustration?: boolean | SceneKind;
+  illustration?: boolean | PanoramaKind;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
@@ -269,13 +269,7 @@ export function PageHeader({
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>
-      {illustration && (
-        <div className={s.headerArt} aria-hidden="true">
-          <div className={s.panorama}>
-            {typeof illustration === "string" ? <Scene kind={illustration} /> : <span className={s.freight} />}
-          </div>
-        </div>
-      )}
+      {illustration && <Panorama kind={typeof illustration === "string" ? illustration : "terminal"} />}
       {actions && <div className={s.pageActions}>{actions}</div>}
     </div>
   );

@@ -11,7 +11,7 @@ import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
 import { Badge, PageHeader, Section, Skeleton } from "@/shared/ui";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { layerStates } from "../map/state";
-import { Actions, CardTabs } from "./FacilityDrawer";
+import { Actions, facilityArt, Sections, useFacilityTab } from "./FacilityDrawer";
 import s from "./facilities.module.css";
 import { confidenceLevel } from "./labels";
 
@@ -21,22 +21,23 @@ type Card = Schemas["FacilityCard"];
 const contextLayers = new Set(["restrictions", "road_works", "truck_parking", "freight_points"]);
 
 export function FacilityPage() {
+  const { facilityId } = useParams({ from: "/facilities/$facilityId" });
   return (
     <Guard permission="map.view">
-      <Facility />
+      <Facility key={facilityId} facilityId={facilityId} />
     </Guard>
   );
 }
 
-function Facility() {
-  const { facilityId } = useParams({ from: "/facilities/$facilityId" });
+function Facility({ facilityId }: { facilityId: string }) {
+  const [tab, setTab] = useFacilityTab(facilityId);
   const card = $api.useQuery("get", "/facilities/{facilityId}", { params: { path: { facilityId } } });
   const c = card.data;
   const f = c?.facility;
   return (
     <>
       <PageHeader
-        illustration="parcel"
+        illustration={facilityArt(tab)}
         title={f ? (f.name ?? f.typeName) : "Объект"}
         subtitle={f ? (f.address ?? f.typeName) : undefined}
         actions={f && <Actions f={f} />}
@@ -61,7 +62,7 @@ function Facility() {
                 достоверность {confidenceLevel(f.confidence).label}
               </Badge>
             </div>
-            <CardTabs c={c} key={facilityId} />
+            <Sections c={c} key={facilityId} tab={tab} onChange={setTab} />
           </Section>
           <div>
             <MiniMap c={c} />

@@ -7,6 +7,7 @@ import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, cellClass, EmptyState, Skeleton, tableClass } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
 import { Drawer } from "@/shared/ui/overlays";
+import { Panorama } from "@/shared/ui/Scene";
 import { useCompact } from "@/shared/useCompact";
 import { formatCenter } from "../map/state";
 import { restrictionText } from "../network/labels";
@@ -93,7 +94,7 @@ export function FacilityDrawer({
           {problemMessage(card.error)}
         </div>
       ) : (
-        <Sections c={c} tab={tab} onChange={(tab) => setSection({ id, tab })} />
+        <Sections drawer c={c} tab={tab} onChange={(tab) => setSection({ id, tab })} />
       )}
     </Drawer>
   );
@@ -106,12 +107,39 @@ declare module "@tanstack/react-router" {
   }
 }
 
-export function CardTabs({ c }: { c: Card }) {
+export function useFacilityTab(id: string) {
   const initial = useLocation({ select: (l) => l.state.cardTab });
-  const [tab, setTab] = usePageState(`cardTab:${c.facility.id}`, initial ?? "overview");
-  return <Sections c={c} tab={tab} onChange={setTab} />;
+  return usePageState(`cardTab:${id}`, initial ?? "overview");
 }
-function Sections({ c, tab, onChange }: { c: Card; tab: string; onChange: (tab: string) => void }) {
+export function facilityArt(tab: string) {
+  switch (tab) {
+    case "access":
+      return "approach";
+    case "restrictions":
+      return "limits";
+    case "works":
+      return "repair";
+    case "nearby":
+      return "around";
+    case "sources":
+      return "origin";
+    case "history":
+      return "timeline";
+    default:
+      return "parcel";
+  }
+}
+export function Sections({
+  c,
+  tab,
+  onChange,
+  drawer = false,
+}: {
+  drawer?: boolean;
+  c: Card;
+  tab: string;
+  onChange: (tab: string) => void;
+}) {
   const compact = useCompact();
   const items = [
     { id: "overview", title: "Обзор", content: <Overview c={c} /> },
@@ -124,6 +152,7 @@ function Sections({ c, tab, onChange }: { c: Card; tab: string; onChange: (tab: 
   ];
   return (
     <div className={s.sections}>
+      {drawer && <Panorama compact kind={facilityArt(tab)} />}
       {compact ? (
         <>
           <select
@@ -210,7 +239,7 @@ function Overview({ c }: { c: Card }) {
         </p>
       )}
       <details className="explanation">
-        <summary>Подъезд · въезд не подтверждён</summary>
+        <summary className="disclosure">Подъезд · въезд не подтверждён</summary>
         <p>
           Точка реестра от {date(c.lastSeen)}. Расчёт доводит до ближайшей доступной дороги. Проезд от неё до ворот
           требует проверки.

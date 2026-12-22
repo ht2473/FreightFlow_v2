@@ -1,20 +1,45 @@
 import {
+  BellPlus,
+  BookMarked,
   BookOpenText,
+  Braces,
+  Building2,
   CalendarDays,
+  ChartBarIncreasing,
+  ChartSpline,
   CheckCheck,
+  CircleMinus,
   Cone,
+  Construction,
   Crosshair,
   Database,
+  DatabaseZap,
   Filter,
   FolderSearch,
+  GitBranch,
+  Hexagon,
+  History,
   KeyRound,
+  Landmark,
+  Layers,
+  ListChecks,
+  LocateFixed,
   MailCheck,
   Map as MapIcon,
   MapPin,
+  MapPinned,
+  Network,
+  Radar,
   RadioTower,
+  RefreshCw,
+  Route,
   ScrollText,
   Search,
+  Send,
+  Signpost,
   SlidersHorizontal,
+  Split,
+  Truck,
   UserRoundSearch,
   Warehouse,
   Webhook,
@@ -23,6 +48,32 @@ import {
 import s from "./ui.module.css";
 
 const subjects = {
+  terminal: Truck,
+  boundary: MapPinned,
+  ranking: ChartBarIncreasing,
+  forecast: ChartSpline,
+  clusters: Hexagon,
+  triggers: ListChecks,
+  trip: Route,
+  reach: Radar,
+  pinboard: Building2,
+  layers: Layers,
+  rulebook: BellPlus,
+  draft: GitBranch,
+  impact: Split,
+  rating: LocateFixed,
+  refresh: RefreshCw,
+  license: BookMarked,
+  approach: Signpost,
+  limits: CircleMinus,
+  repair: Construction,
+  around: Landmark,
+  origin: DatabaseZap,
+  timeline: History,
+  post: Send,
+  python: Braces,
+  node: Network,
+
   roster: UserRoundSearch,
   vacant: Warehouse,
   handbook: BookOpenText,
@@ -47,7 +98,6 @@ const subjects = {
 export type SceneKind =
   | keyof typeof subjects
   | "districts"
-  | "gate"
   | "depots"
   | "works"
   | "metrics"
@@ -372,34 +422,6 @@ function City({ kind }: { kind: SceneKind }) {
           <Grove x={82} y={125} />
         </>
       );
-    case "gate":
-      return (
-        <g>
-          <path d="M12 73L135 12 288 88 165 150Z" fill={paper} />
-          <path d="M35 62L107 26 260 102 188 138Z" fill={sky} />
-          <path d="M45 57L198 133M97 31L250 107" stroke="white" strokeWidth="2" />
-          <path d="M72 44L213 114" stroke="white" strokeWidth="3" strokeDasharray="9 10" />
-          <path d="M190 70l12 -6v-24l-12 6z" fill={violet} />
-          <path d="M184 67l6 3V46l-6 -3z" fill={sky} />
-          <path d="M111 78L194 36V46L111 88Z" fill={light} stroke={edge} strokeWidth="1.5" />
-          <path d="M120 74l9 -5v10l-9 5ZM142 63l9 -5v10l-9 5ZM164 52l9 -5v10l-9 5ZM186 41l8 -4v9l-8 4Z" fill={gold} />
-          <path d="M100 104l12 6 13 -7V77l-13 -6 -12 6Z" fill={violet} />
-          <path d="M112 110l-12 -6V77l12 6Z" fill={sky} />
-          <circle cx="118" cy="86" r="3" fill="white" />
-          <g stroke={edge} strokeWidth="1.3">
-            <path d="M37 67l31 15v39l-31 -15Z" fill={light} />
-            <path d="M68 82l28 -14v39l-28 14Z" fill={sky} />
-            <path d="M33 59l35 17 33 -16v9L68 85 33 68Z" fill={violet} />
-            <path d="M33 59l33 -16 35 17 -33 16Z" fill={paper} />
-          </g>
-          <path d="M42 78l20 10v12L42 90ZM73 88l17 -9v12l-17 9Z" fill="#4849ac" />
-          <path d="M240 89V53" stroke={violet} strokeWidth="5" />
-          <circle cx="240" cy="38" r="21" fill={light} stroke={violet} strokeWidth="5" />
-          <path d="M230 38h20" stroke={gold} strokeWidth="7" />
-          <Grove x={145} y={128} />
-          <Grove x={161} y={136} />
-        </g>
-      );
     case "works":
       return (
         <>
@@ -482,6 +504,18 @@ function Vignette({ kind }: { kind: keyof typeof subjects }) {
   const glyph = (x: number, y: number, n: number, tone = violet) => (
     <Icon x={x} y={y} width={n} height={n} strokeWidth={1.6} color={tone} />
   );
+  if (kind in landscapes) {
+    return (
+      <>
+        <path d="M14 109L149 42L286 109L151 174Z" fill={paper} />
+        <path d="M40 110L150 55L260 110" stroke={edge} fill="none" strokeWidth="3" strokeDasharray="4 9" />
+        <Block x={53} y={117} w={17} h={26} tone={mint} />
+        <Block x={240} y={124} w={19} h={42} />
+        <Grove x={212} y={143} />
+        {glyph(88, 8, 124)}
+      </>
+    );
+  }
   switch (kind) {
     case "roster":
       return (
@@ -698,5 +732,223 @@ export function Scene({ kind }: { kind: SceneKind }) {
       <title>Городская логистика</title>
       <City kind={kind} />
     </svg>
+  );
+}
+
+// Левый и правый планы подбираются по смыслу раздела.
+// В узкой панели виден центр, дополнительные кварталы уходят в плавную растушёвку.
+const landscapes = {
+  terminal: ["rail", "town"],
+  districts: ["river", "town"],
+  borough: ["parks", "river"],
+  boundary: ["town", "parks"],
+  depots: ["rail", "cargo"],
+  works: ["town", "road"],
+  metrics: ["trend", "town"],
+  ranking: ["bars", "trend"],
+  forecast: ["trend", "bars"],
+  clusters: ["parks", "points"],
+  bridge: ["river", "road"],
+  server: ["circuit", "bars"],
+  team: ["points", "town"],
+  ledger: ["circuit", "trend"],
+  policy: ["town", "circuit"],
+  beacon: ["town", "points"],
+  triggers: ["points", "circuit"],
+  formula: ["trend", "points"],
+  pipeline: ["bars", "circuit"],
+  balance: ["cargo", "town"],
+  parcel: ["town", "cargo"],
+  inbox: ["cargo", "points"],
+  passport: ["parks", "town"],
+  exports: ["town", "bars"],
+  timetable: ["rail", "trend"],
+  locator: ["points", "river"],
+  api: ["circuit", "points"],
+  junction: ["road", "town"],
+  trip: ["road", "river"],
+  reach: ["road", "points"],
+  pinboard: ["river", "cargo"],
+  layers: ["town", "river"],
+  rulebook: ["bars", "points"],
+  draft: ["points", "road"],
+  impact: ["road", "bars"],
+  rating: ["bars", "parks"],
+  refresh: ["circuit", "town"],
+  license: ["points", "bars"],
+  approach: ["road", "cargo"],
+  limits: ["cargo", "road"],
+  repair: ["parks", "road"],
+  around: ["river", "parks"],
+  origin: ["cargo", "rail"],
+  timeline: ["trend", "rail"],
+  post: ["circuit", "rail"],
+  python: ["rail", "circuit"],
+  node: ["points", "trend"],
+} as const;
+
+export type PanoramaKind = keyof typeof landscapes;
+type Setting = (typeof landscapes)[PanoramaKind][number];
+
+function Landscape({ kind }: { kind: Setting }) {
+  const city = kind === "town" || kind === "road" || kind === "parks" || kind === "river";
+  const route = "M-50 86L80 21Q95 14 111 22L313 123Q331 132 348 123L477 59Q495 50 515 60L739 172";
+  return (
+    <g fill="none">
+      <path
+        d="M58 144L282 32L516 149L740 37M189 15L448 145M120 32L342 143M322 12L587 145M530 11L747 120"
+        stroke={edge}
+        opacity=".42"
+        strokeWidth="2"
+      />
+      {city && (
+        <>
+          <path d={route} stroke={sky} opacity=".54" strokeWidth={kind === "road" ? 26 : 15} />
+          <path d={route} stroke={light} strokeDasharray="9 10" strokeWidth="2.6" />
+          {kind === "river" && (
+            <>
+              <path d="M55 128Q183 43 257 48T460 30Q557 25 683 114" stroke="#6cc5db" opacity=".65" strokeWidth="35" />
+              <path d="M94 118Q173 74 223 62M422 46l60-5" stroke={light} strokeWidth="3" />
+            </>
+          )}
+          {kind === "town" && (
+            <>
+              <Block x={197} y={126} h={51} w={24} />
+              <Block x={236} y={147} h={82} w={28} tone={violet} />
+              <Block x={285} y={140} h={38} w={22} tone={mint} />
+            </>
+          )}
+          {kind === "parks" && (
+            <>
+              <path d="M102 91l108 -54 134 67 -108 54Z" fill={mint} opacity=".36" />
+              <path d="M127 77l136 68M148 116l108-54" stroke={light} strokeWidth="7" />
+              {[160, 185, 210, 262, 286].map((x, i) => (
+                <Grove key={x} x={x} y={65 + i * 12} />
+              ))}
+            </>
+          )}
+          {kind === "road" && (
+            <>
+              <path d="M153 146L431 7" stroke={sky} strokeWidth="21" />
+              <path d="M153 146L431 7" stroke={light} strokeWidth="2" strokeDasharray="6 9" />
+              <path d="M203 114L297 67" stroke={violet} strokeWidth="3" />
+            </>
+          )}
+          <Block x={461} y={136} h={45} w={25} tone={kind === "river" ? mint : sky} />
+          <Block x={507} y={150} h={60} w={25} />
+          {[364, 383, 402].map((x, i) => (
+            <Grove key={x} x={x} y={81 - i * 9} />
+          ))}
+        </>
+      )}
+      {kind === "rail" && (
+        <>
+          <path d="M24 151L300 13M104 167L380 29M282 154L512 39" stroke={sky} strokeWidth="20" strokeDasharray="3 7" />
+          {[0, 80, 254].map((x, i) => (
+            <g key={x} transform={`translate(${x} ${i * 14})`}>
+              <path d="M24 145L300 7M24 157L300 19" stroke={edge} strokeWidth="3" />
+              <path d="M118 104l82-41v-21l-82 41Z" fill={[violet, mint, gold][i]} />
+              <path d="M118 83l82-41 -20-10 -82 41Z" fill={light} stroke={edge} />
+              <path d="M118 83l-20-10v21l20 10Z" fill={sky} />
+            </g>
+          ))}
+        </>
+      )}
+      {kind === "cargo" && (
+        <>
+          <path d="M0 94L192 0L502 155" stroke={sky} strokeWidth="14" opacity=".5" />
+          {[126, 181, 236, 291, 346, 401].map((x, i) => (
+            <Block key={x} x={x} y={100 + (i % 3) * 20} h={20 + (i % 2) * 19} w={27} tone={[sky, mint, gold][i % 3]} />
+          ))}
+        </>
+      )}
+      {kind === "bars" && (
+        <>
+          <path d="M40 118L211 31L557 145" stroke={edge} strokeDasharray="4 9" strokeWidth="3" />
+          {[119, 170, 221, 272, 323, 374, 425, 476].map((x, i) => (
+            <Block
+              key={x}
+              x={x}
+              y={136}
+              w={20}
+              h={[18, 51, 36, 95, 71, 35, 69, 101][i] ?? 36}
+              tone={[mint, sky, violet][i % 3]}
+            />
+          ))}
+        </>
+      )}
+      {kind === "trend" && (
+        <>
+          <path d="M19 141L138 93L216 126L306 47L394 86L534 31L665 71V160H19Z" fill={sky} opacity=".13" />
+          <path d="M19 141L138 93L216 126L306 47L394 86L534 31L665 71" stroke={violet} strokeWidth="5" />
+          <path d="M47 98L176 48L270 101L384 61L524 115" stroke={mint} strokeWidth="4" strokeDasharray="7 8" />
+          {[
+            [138, 93],
+            [216, 126],
+            [306, 47],
+            [394, 86],
+            [534, 31],
+          ].map(([x, y]) => (
+            <circle key={x} cx={x} cy={y} r={8} fill={light} stroke={violet} strokeWidth="4" />
+          ))}
+        </>
+      )}
+      {kind === "circuit" && (
+        <>
+          {[0, 26, 52].map((y, i) => (
+            <g key={y} transform={`translate(0 ${y})`} stroke={[sky, violet, mint][i]} strokeWidth="4">
+              <path d="M22 30H136L190 84H278L346 16H522L601 95" />
+              <circle cx={268 - i * 24} cy="84" r="8" fill={light} />
+              <circle cx={411 + i * 24} cy="16" r="7" fill={light} />
+            </g>
+          ))}
+        </>
+      )}
+      {kind === "points" && (
+        <>
+          <path d={route} stroke={sky} strokeWidth="4" strokeDasharray="7 7" />
+          <path d="M110 100L227 41L340 97L437 48L566 113" stroke={mint} strokeWidth="4" />
+          {[
+            [110, 100],
+            [227, 41],
+            [340, 97],
+            [437, 48],
+            [566, 113],
+          ].map(([x, y], i) => (
+            <g key={x}>
+              <ellipse cx={x} cy={y} rx={30} ry={14} fill={sky} opacity=".3" />
+              <circle cx={x} cy={y} r={i % 2 ? 13 : 9} fill={light} stroke={i % 2 ? mint : violet} strokeWidth="5" />
+            </g>
+          ))}
+        </>
+      )}
+    </g>
+  );
+}
+
+export function Panorama({ kind, compact = false }: { kind: PanoramaKind; compact?: boolean }) {
+  const [left, right] = landscapes[kind];
+  return (
+    <div className={compact ? s.strip : s.headerArt} aria-hidden="true" data-panorama={kind}>
+      <svg
+        className={s.panorama}
+        viewBox="-54 -18 408 196"
+        data-scene={kind}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        focusable="false"
+      >
+        <title>Городская логистика</title>
+        <g opacity=".66">
+          <g transform="translate(48 0) scale(-1 1)">
+            <Landscape kind={left} />
+          </g>
+          <g transform="translate(252 0)">
+            <Landscape kind={right} />
+          </g>
+        </g>
+        <City kind={kind} />
+      </svg>
+    </div>
   );
 }

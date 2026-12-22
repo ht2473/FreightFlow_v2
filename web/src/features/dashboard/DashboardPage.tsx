@@ -116,7 +116,7 @@ function Dashboard() {
     <>
       <PageHeader
         title="Дашборд"
-        illustration={!editing}
+        illustration="terminal"
         subtitle="Логистическая инфраструктура Москвы"
         actions={
           <>
@@ -728,7 +728,7 @@ function Layouts({
         {items.map((l) => (
           <div key={l.name}>
             <details>
-              <summary>
+              <summary className="disclosure">
                 {l.name} · {plural(l.widgets.length, "виджет", "виджета", "виджетов")}
               </summary>
               <ul>

@@ -278,7 +278,10 @@ function Method({ a }: { a: Analysis }) {
   return (
     <Section>
       <details className="explanation">
-        <summary>Методика расчёта</summary>
+        <summary className="disclosure learn">
+          <span>Методика расчёта</span>
+          <span className="disclosure-state" aria-hidden="true" />
+        </summary>
         <ul className={s.method}>
           <li>
             Граф — все дороги, кроме грунтовых (проезды — без парковочных и дворовых): узлы — общие точки линий OSM, у
