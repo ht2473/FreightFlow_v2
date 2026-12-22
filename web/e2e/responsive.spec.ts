@@ -210,3 +210,41 @@ test("Отчёт качества охватывает источники с о�
   await page.goto("/print/quality");
   await expect(page.locator("article tbody tr")).toHaveCount(Math.min(all.length, 60), { timeout: 20000 });
 });
+
+test("Секции и мобильные карточки разделены при смене ширины и темы", async ({ page }) => {
+  test.skip(!admin.email || !admin.password);
+  await login(page, admin, "/regulation");
+  for (const path of ["/regulation", "/api-docs", "/data"]) {
+    await page.goto(path);
+    const cards = page.locator("main section.card");
+    await expect(cards.first()).toBeVisible();
+    const rows = page.locator("main table[data-cards] tbody tr");
+    if (path === "/data") await expect(rows.nth(1)).toBeVisible();
+    else await expect(cards.nth(1)).toBeVisible();
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      for (const width of [1440, 390, 320]) {
+        await page.setViewportSize({ width, height: 820 });
+        await expect
+          .poll(async () =>
+            page
+              .locator("main h1")
+              .first()
+              .evaluate((h) => h.clientWidth >= h.scrollWidth && document.documentElement.scrollWidth <= innerWidth),
+          )
+          .toBe(true);
+        if (path === "/data" && width > 900) continue;
+        const blocks = path === "/data" ? rows : cards;
+        const gaps = await blocks.evaluateAll((items) =>
+          items.flatMap((el) => {
+            const next = el.nextElementSibling;
+            if (!next || !items.some((item) => item === next)) return [];
+            return [next.getBoundingClientRect().top - el.getBoundingClientRect().bottom];
+          }),
+        );
+        expect(gaps.length, path).toBeGreaterThan(0);
+        expect(Math.min(...gaps), path).toBeGreaterThanOrEqual(10);
+      }
+    }
+  }
+});

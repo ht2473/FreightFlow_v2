@@ -247,6 +247,10 @@
 }
 
 @media (max-width: 900px) {
+  /* Освобождаем ширину сразу, до события смены режима меню. */
+  .app > .sidebar {
+    display: none;
+  }
   .sidebar {
     width: 100%;
     height: 100%;
