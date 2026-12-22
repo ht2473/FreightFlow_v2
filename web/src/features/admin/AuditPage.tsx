@@ -30,6 +30,7 @@ export function AuditPage() {
 }
 
 const groups: Record<string, string> = {
+  system: "Система",
   notification: "Уведомления",
   auth: "Вход и безопасность",
   user: "Пользователи",
@@ -71,9 +72,13 @@ function csvCell(value: string) {
 function AuditLog() {
   const [filters, setFilters] = useState(() => {
     const id = new URLSearchParams(location.search).get("actorId") ?? "";
-    return { ...empty, actorId: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : "" };
+    return {
+      ...empty,
+      query: new URLSearchParams(location.search).get("request")?.slice(0, 160) ?? "",
+      actorId: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : "",
+    };
   });
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(filters.query);
   const [live, setLive] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<AuditRecord | null>(null);

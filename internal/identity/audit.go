@@ -145,3 +145,8 @@ func (s *Service) AuditOverview(ctx context.Context) (AuditOverview, error) {
 	v.Jobs, err = pgx.CollectRows(rows, pgx.RowToStructByPos[AuditJob])
 	return v, err
 }
+
+// AuditTx связывает команду администратора и запись аудита одной транзакцией.
+func (s *Service) AuditTx(ctx context.Context, tx pgx.Tx, actor *Principal, e AuditEntry) error {
+	return s.audit(ctx, sqlc.New(tx), actor, e, RequestMeta{})
+}

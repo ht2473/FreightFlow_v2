@@ -20,6 +20,7 @@ const keepDist: Plugin = {
 const backend = "http://localhost:8080";
 const proxied = [
   "^/api/",
+  "/admin/system/status",
   "/login",
   "/logout",
   "/setup-2fa",

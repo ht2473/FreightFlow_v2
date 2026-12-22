@@ -80,6 +80,9 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	}
 
 	mux := http.NewServeMux()
+	panel := &systemPanel{pool: pool, ids: ids, sessions: sessions, jobs: mods.inserter, routing: routingClient, dev: cfg.IsDev(), start: time.Now()}
+	mux.Handle("GET /admin/system/status", panel)
+	mux.Handle("POST /admin/system/status", panel)
 	mux.Handle("GET /healthz", healthz())
 	mux.Handle("GET /readyz", readyz(pool, routingClient))
 	specJSON, err := api.SpecJSON()
@@ -99,7 +102,7 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	observe, err := httpx.Observe(rt.tel.Meters, rt.tel.Tracers)
+	observe, err := httpx.Observe(rt.tel.Meters, rt.tel.Tracers, &panel.traffic)
 	if err != nil {
 		return err
 	}
@@ -123,6 +126,7 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	)
 
 	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return panel.monitor(gctx) })
 	g.Go(func() error { return httpx.Serve(gctx, env.Log, "app", cfg.HTTPAddr, handler) })
 	g.Go(func() error { return rt.serveMetrics(gctx, env, cfg.MetricsAddr) })
 	g.Go(func() error { return events.Listen(gctx, pool, rt.bus, env.Log) })

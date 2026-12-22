@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bell,
   Braces,
   Building2,
@@ -66,6 +67,7 @@ export const navGroups: NavGroup[] = [
   {
     title: "Администрирование",
     items: [
+      { to: "/admin/system", title: "Система", icon: Activity, permission: "audit.view" },
       { to: "/admin/users", title: "Пользователи", icon: Users, permission: "users.manage" },
       { to: "/admin/roles", title: "Роли и права", icon: KeyRound, permission: "users.manage" },
       { to: "/admin/audit", title: "Журнал аудита", icon: ScrollText, permission: "audit.view" },

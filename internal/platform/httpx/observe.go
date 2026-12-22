@@ -42,7 +42,7 @@ func Routes(mux http.Handler) http.Handler {
 
 // Observe трассирует запросы и считает метрики: длительность по маршруту, методу и коду
 // ответа, число запросов в обработке.
-func Observe(mp metric.MeterProvider, tp trace.TracerProvider) (Middleware, error) {
+func Observe(mp metric.MeterProvider, tp trace.TracerProvider, histories ...*History) (Middleware, error) {
 	meter := mp.Meter("freightflow/httpx")
 	duration, err := meter.Float64Histogram("http.server.request.duration",
 		metric.WithUnit("s"),
@@ -76,6 +76,11 @@ func Observe(mp metric.MeterProvider, tp trace.TracerProvider) (Middleware, erro
 			status := rec.status
 			if status == 0 {
 				status = http.StatusOK
+			}
+			if r.URL.Path != "/api/v1/events" && r.URL.Path != "/admin/system/status" && r.URL.Path != "/readyz" && r.URL.Path != "/healthz" {
+				for _, history := range histories {
+					history.record(time.Now(), status, time.Since(start))
+				}
 			}
 			duration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(
 				attribute.String("http.request.method", r.Method),

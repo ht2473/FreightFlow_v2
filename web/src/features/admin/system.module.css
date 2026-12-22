@@ -1,0 +1,55 @@
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  gap: 12px;
+}
+.tile {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  color: var(--tx2);
+}
+.tile strong {
+  color: var(--tx);
+  font-size: 20px;
+  font-weight: 600;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 9px 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.row + .row {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.row span,
+.stack small {
+  color: var(--tx2);
+}
+.row a {
+  margin-left: auto;
+}
+.chart {
+  height: 76px;
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  margin: 16px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.chart span {
+  flex: 1;
+  background: var(--acc);
+  border-radius: 3px 3px 0 0;
+}
