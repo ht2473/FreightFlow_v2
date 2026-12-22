@@ -29,7 +29,11 @@ export function withImagery(
   if (background === "hybrid") {
     for (const l of base.layers) {
       if (l.type === "line" && ["roads", "boundaries"].includes(l["source-layer"] ?? "")) {
-        overlays.push({ ...l, id: "photo-" + l.id, paint: { ...l.paint, "line-opacity": 0.68 } });
+        overlays.push({
+          ...l,
+          id: "photo-" + l.id,
+          paint: { ...l.paint, "line-opacity": l["source-layer"] === "boundaries" ? 0.56 : 0.36 },
+        });
       }
       if (l.type === "symbol") {
         overlays.push({
