@@ -1,10 +1,10 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { useMemo } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { num } from "@/shared/format";
-import { EmptyState, PageHeader, Section, Skeleton, TextField } from "@/shared/ui";
+import { Button, EmptyState, PageHeader, Section, Select, Skeleton, TextField } from "@/shared/ui";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import t from "../facilities/facilities.module.css";
 
@@ -23,32 +23,33 @@ interface Column {
 const dash = (v: number | undefined, digits = 0) => (v === undefined ? "—" : num(v, digits));
 
 /** Колонки таблицы территорий; у районов есть колонка округа. */
-export function territoryColumns(withParent: boolean): Column[] {
+export function territoryColumns(withParent: boolean, district = withParent): Column[] {
   return [
     {
       id: "name",
-      title: withParent ? "Район" : "Округ",
+      title: district ? "Район" : "Округ",
       cell: (r) => (
-        <Link to="/territories/$territoryId" params={{ territoryId: r.id }} className={t.rowLink}>
+        <Link to="/territories/$territoryId" params={{ territoryId: r.id }} className={s.open}>
           <span className={t.name} title={r.name}>
-            {withParent ? districtName(r.name) : r.name}
+            {district ? districtName(r.name) : r.name}
           </span>
+          <ChevronRight size={14} aria-hidden />
         </Link>
       ),
     },
     ...(withParent ? [{ id: "parent", title: "Округ", cell: (r: Row) => r.parentName ?? "—" }] : []),
     { id: "area", title: "Площадь, км²", numeric: true, cell: (r) => num(r.areaKm2, r.areaKm2 < 10 ? 1 : 0) },
     { id: "population", title: "Население", numeric: true, cell: (r) => dash(r.population) },
-    { id: "density", title: "Плотность, чел./км²", numeric: true, cell: (r) => dash(r.density) },
+    { id: "density", title: "Население, чел./км²", numeric: true, cell: (r) => dash(r.density) },
     { id: "facilities", title: "Объекты", numeric: true, cell: (r) => num(r.facilities) },
     { id: "building", title: "Застройка, м²", numeric: true, cell: (r) => num(r.buildingAreaM2) },
     {
       id: "buildingDensity",
-      title: "Плотность, м²/км²",
+      title: "Застройка, м²/км²",
       numeric: true,
       cell: (r) => (r.areaKm2 > 0 ? num(r.buildingAreaM2 / r.areaKm2) : "—"),
     },
-    { id: "poi", title: "Инфраструктура", numeric: true, cell: (r) => num(r.poi) },
+    { id: "poi", title: "Точки инфраструктуры", numeric: true, cell: (r) => num(r.poi) },
     { id: "works", title: "Активные работы", numeric: true, cell: (r) => num(r.worksActive) },
   ];
 }
@@ -70,49 +71,69 @@ export function TerritoryTable({
   sort: { id: string; desc: boolean };
   onSort: (next: { id: string; desc: boolean }) => void;
 }) {
-  const columns = territoryColumns(withParent).filter((c) => full || !supplementary.has(c.id));
+  const columns = territoryColumns(withParent, rows[0]?.kind === "district").filter(
+    (c) => full || !supplementary.has(c.id),
+  );
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: прокрутка таблицы с клавиатуры
-    <section className={t.scroll} aria-label={`Прокрутка таблицы «${label}»`} tabIndex={0}>
-      <table className={t.table} aria-label={label}>
-        <thead>
-          <tr>
-            {columns.map((c) => {
-              const sorted = sort.id === c.id ? (sort.desc ? "desc" : "asc") : undefined;
-              return (
-                <th
-                  key={c.id}
-                  className={c.numeric ? t.right : undefined}
-                  aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
-                >
-                  <button
-                    type="button"
-                    className={t.sortButton}
-                    // Первое нажатие: числа — по убыванию, названия — по алфавиту.
-                    onClick={() => onSort({ id: c.id, desc: sorted ? sorted === "asc" : Boolean(c.numeric) })}
+    <div className={s.results}>
+      <div className={s.compactSort}>
+        <Select
+          label="Сортировка"
+          value={sort.id}
+          options={columns.map((c) => ({ id: c.id, label: c.title }))}
+          onChange={(id) => onSort({ id, desc: Boolean(columns.find((c) => c.id === id)?.numeric) })}
+        />
+        <Button
+          aria-label={sort.desc ? "Сортировать по возрастанию" : "Сортировать по убыванию"}
+          onPress={() => onSort({ ...sort, desc: !sort.desc })}
+        >
+          {sort.desc ? <ArrowDown size={16} aria-hidden /> : <ArrowUp size={16} aria-hidden />}
+        </Button>
+      </div>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: прокрутка таблицы с клавиатуры */}
+      <section className={s.scroll} aria-label={`Прокрутка таблицы «${label}»`} tabIndex={0}>
+        <table className={t.table} aria-label={label}>
+          <thead>
+            <tr>
+              {columns.map((c) => {
+                const sorted = sort.id === c.id ? (sort.desc ? "desc" : "asc") : undefined;
+                return (
+                  <th
+                    scope="col"
+                    key={c.id}
+                    className={c.numeric ? t.right : undefined}
+                    aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
                   >
-                    {c.title}
-                    {sorted === "asc" && <ArrowUp size={13} aria-hidden />}
-                    {sorted === "desc" && <ArrowDown size={13} aria-hidden />}
-                  </button>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              {columns.map((c) => (
-                <td key={c.id} className={c.numeric ? `${t.right} num` : undefined}>
-                  {c.cell(r)}
-                </td>
-              ))}
+                    <button
+                      type="button"
+                      className={t.sortButton}
+                      // Первое нажатие: числа — по убыванию, названия — по алфавиту.
+                      onClick={() => onSort({ id: c.id, desc: sorted ? sorted === "asc" : Boolean(c.numeric) })}
+                    >
+                      {c.title}
+                      {!sorted && <ArrowUpDown size={12} aria-hidden />}
+                      {sorted === "asc" && <ArrowUp size={13} aria-hidden />}
+                      {sorted === "desc" && <ArrowDown size={13} aria-hidden />}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                {columns.map((c) => (
+                  <td data-label={c.title} key={c.id} className={c.numeric ? `${t.right} num` : undefined}>
+                    {c.cell(r)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
   );
 }
 
@@ -131,45 +152,113 @@ function Territories() {
     navigate({ search: (prev: TerritorySearch) => ({ ...prev, ...patch }), replace: true });
   const kind = search.kind ?? "district";
   const list = $api.useQuery("get", "/territories", { params: { query: { kind } } }, { staleTime: 60_000 });
-  const sort = parseSort(search.sort);
+  const [expanded, setExpanded] = useState(false);
+  const district = kind === "district";
+  const parsed = parseSort(search.sort);
+  const sort = !district && parsed.id === "parent" ? parseSort(undefined) : parsed;
+  const groups = useMemo(
+    () =>
+      Array.from(new Set(list.data?.flatMap((r) => (r.parentName ? [r.parentName] : [])))).sort((a, b) =>
+        a.localeCompare(b, "ru"),
+      ),
+    [list.data],
+  );
+  const group =
+    district && search.districtGroup && groups.includes(search.districtGroup) ? search.districtGroup : undefined;
   const full = search.view === "full" || supplementary.has(sort.id);
-  const rows = useMemo(() => sortRows(list.data ?? [], search.q, sort), [list.data, search.q, sort]);
+  const rows = sortRows(
+    group ? (list.data ?? []).filter((r) => r.parentName === group) : (list.data ?? []),
+    search.q,
+    sort,
+  );
+  const reset = () => set({ q: undefined, districtGroup: undefined, sort: undefined });
+  const filtered = Boolean(search.q || group || search.sort);
   const year = list.data?.find((r) => r.populationYear)?.populationYear;
 
   return (
     <>
-      <PageHeader illustration={kind === "okrug" ? "boundary" : "districts"} title="Территории" />
+      <PageHeader
+        illustration={kind === "okrug" ? "boundary" : "districts"}
+        title="Территории"
+        subtitle="Выберите территорию для просмотра карты и показателей."
+      />
       <Section>
-        <div className={s.toolbar}>
-          <SegmentedControl
-            label="Уровень территорий"
-            options={[
-              { id: "district", label: "Районы" },
-              { id: "okrug", label: "Округа" },
-            ]}
-            value={kind}
-            onChange={(k) => set({ kind: k === "district" ? undefined : (k as "okrug") })}
-          />
-          <TextField
-            label={kind === "district" ? "Поиск по районам" : "Поиск по округам"}
-            value={search.q ?? ""}
-            onChange={(q) => set({ q: q || undefined })}
-            placeholder={kind === "district" ? "Название района" : "Название или сокращение"}
-          />
-          <SegmentedControl
-            label="Показатели таблицы"
-            options={[
-              { id: "core", label: "Основные" },
-              { id: "full", label: "Все показатели" },
-            ]}
-            value={full ? "full" : "core"}
-            onChange={(v) =>
-              set({
-                view: v === "full" ? "full" : undefined,
-                sort: v === "core" && supplementary.has(sort.id) ? undefined : search.sort,
-              })
-            }
-          />
+        <div className={s.controls}>
+          <div className={s.toolbar} data-level={kind} data-expanded={expanded}>
+            <div className={s.choice}>
+              <span className="label">Уровень</span>
+              <SegmentedControl
+                label="Уровень территорий"
+                options={[
+                  { id: "district", label: "Районы" },
+                  { id: "okrug", label: "Округа" },
+                ]}
+                value={kind}
+                onChange={(k) =>
+                  set({
+                    kind: k === "district" ? undefined : "okrug",
+                    q: undefined,
+                    districtGroup: undefined,
+                    sort: sort.id === "parent" ? undefined : search.sort,
+                  })
+                }
+              />
+            </div>
+            <TextField
+              searchIcon
+              label={kind === "district" ? "Поиск по районам" : "Поиск по округам"}
+              value={search.q ?? ""}
+              onChange={(q) => set({ q: q || undefined })}
+              placeholder={kind === "district" ? "Район или округ" : "Название или сокращение"}
+            />
+            <Button className={s.options} aria-expanded={expanded} onPress={() => setExpanded(!expanded)}>
+              <SlidersHorizontal size={15} aria-hidden />
+              {district ? (group ?? "Все округа") : "Столбцы"} · {full ? "Все показатели" : "Основные"}
+              <ChevronDown size={16} aria-hidden />
+            </Button>
+            {district && (
+              <Select
+                label="Округ"
+                value={group ?? "all"}
+                onChange={(v) => set({ districtGroup: v === "all" ? undefined : v })}
+                options={[{ id: "all", label: "Все округа" }, ...groups.map((id) => ({ id, label: id }))]}
+              />
+            )}
+            <div className={s.choice}>
+              <span className="label">Столбцы</span>
+              <SegmentedControl
+                label="Показатели таблицы"
+                options={[
+                  { id: "core", label: "Основные" },
+                  { id: "full", label: "Все показатели" },
+                ]}
+                value={full ? "full" : "core"}
+                onChange={(v) =>
+                  set({
+                    view: v === "full" ? "full" : undefined,
+                    sort: v === "core" && supplementary.has(sort.id) ? undefined : search.sort,
+                  })
+                }
+              />
+            </div>
+          </div>
+          {!list.isPending && !list.error && (
+            <div className={s.summary}>
+              <span role="status">
+                {district ? "Районов" : "Округов"}{" "}
+                <strong className="num">
+                  {num(rows.length)} из {num(list.data?.length ?? 0)}
+                </strong>
+              </span>
+              <span className={s.hint}>Нажмите заголовок столбца для сортировки</span>
+              {filtered && (
+                <Button size="sm" onPress={reset}>
+                  <RotateCcw size={13} aria-hidden />
+                  Сбросить
+                </Button>
+              )}
+            </div>
+          )}
         </div>
         {list.error ? (
           <div className="notice notice-error" role="alert">
@@ -179,7 +268,7 @@ function Territories() {
           <Skeleton height={240} />
         ) : rows.length === 0 ? (
           <EmptyState illustration="atlas" title="Территорий не найдено">
-            Измените запрос.
+            {group ? "Смените округ или сбросьте фильтры." : "Попробуйте другое название."}
           </EmptyState>
         ) : (
           <>

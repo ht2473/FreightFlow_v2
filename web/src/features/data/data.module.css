@@ -170,9 +170,8 @@
   max-width: min(100%, 360px);
 }
 .filters > span {
-  align-self: center;
   white-space: nowrap;
-  margin-top: 22px;
+  line-height: var(--control-height);
 }
 .failure {
   max-width: 240px;

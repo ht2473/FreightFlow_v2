@@ -150,7 +150,7 @@ function Feed({ selected }: { selected?: string }) {
           options={statusFilters}
         />
         <Select label="Вид правила" options={kindOptions} value={kind} onChange={setKind} />
-        <TextField label="Поиск" placeholder="Улица, объект, источник" value={text} onChange={setText} />
+        <TextField searchIcon label="Поиск" placeholder="Улица, объект, источник" value={text} onChange={setText} />
         <CheckGroup label="Важность и назначение">
           {(["critical", "warning", "info"] as Severity[]).map((sv) => (
             <Checkbox

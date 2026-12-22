@@ -1,11 +1,20 @@
 /* Общие классы компонентов: используются шаблонами сервера и SPA. */
 
+:root {
+  --control-height: 34px;
+}
+@media screen and (max-width: 900px) {
+  :root {
+    --control-height: 46px;
+  }
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
+  height: var(--control-height);
   padding: 0 12px;
   border-radius: var(--r1);
   border: 1px solid var(--line2);
@@ -88,7 +97,7 @@
 }
 
 .input {
-  height: 34px;
+  height: var(--control-height);
   width: 100%;
   padding: 0 10px;
   border: 1px solid var(--line2);
@@ -224,7 +233,7 @@ kbd {
 @media screen and (max-width: 900px) {
   .btn {
     height: auto;
-    min-height: 44px;
+    min-height: var(--control-height);
     max-width: 100%;
     padding: 8px 12px;
     white-space: normal;

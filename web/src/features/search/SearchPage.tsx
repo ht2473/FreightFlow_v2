@@ -55,6 +55,7 @@ function SearchResults() {
         }}
       >
         <TextField
+          searchIcon
           label="Запрос"
           value={text}
           onChange={setText}

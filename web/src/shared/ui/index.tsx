@@ -1,4 +1,4 @@
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   Button as AriaButton,
@@ -62,15 +62,23 @@ export interface TextFieldProps extends AriaTextFieldProps {
   label: string;
   description?: string;
   errorMessage?: string;
+  searchIcon?: boolean;
   placeholder?: string;
 }
 
 /** Текстовое поле с подписью, подсказкой и ошибкой. */
-export function TextField({ label, description, errorMessage, placeholder, ...props }: TextFieldProps) {
+export function TextField({ searchIcon, label, description, errorMessage, placeholder, ...props }: TextFieldProps) {
   return (
     <AriaTextField {...props} isInvalid={props.isInvalid ?? Boolean(errorMessage)} className="field">
       <Label className="label">{label}</Label>
-      <Input className="input" placeholder={placeholder} />
+      {searchIcon || props.type === "search" ? (
+        <div className={s.searchBox}>
+          <Search size={15} aria-hidden />
+          <Input className="input" placeholder={placeholder} />
+        </div>
+      ) : (
+        <Input className="input" placeholder={placeholder} />
+      )}
       {description && !errorMessage && (
         <Text slot="description" className="field-hint">
           {description}

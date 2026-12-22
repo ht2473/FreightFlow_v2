@@ -334,3 +334,9 @@
 .trip small {
   color: var(--tx2);
 }
+
+.grid > :global(.field) {
+  margin-top: 0;
+  min-width: 0;
+  align-self: end;
+}

@@ -1,5 +1,15 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Download, RefreshCw, ScrollText } from "lucide-react";
+import {
+  Activity,
+  CircleAlert,
+  Clock3,
+  Download,
+  ListTodo,
+  RefreshCw,
+  RotateCcw,
+  ScrollText,
+  Search,
+} from "lucide-react";
 import { useState } from "react";
 import { Guard } from "@/app/Guard";
 import { fetchClient, type Schemas } from "@/shared/api/client";
@@ -195,7 +205,7 @@ function AuditLog() {
               {saving ? "Выгрузка…" : "Скачать CSV"}
             </Button>
             <Button onPress={() => void download(true)} isDisabled={saving || !items.length || invalid}>
-              Скачать JSON
+              <Download size={15} aria-hidden /> Скачать JSON
             </Button>
           </>
         }
@@ -203,15 +213,18 @@ function AuditLog() {
       <section className={s.stats} aria-label="Сводка системы">
         {(
           [
-            ["События за 24 ч", summary?.events24h],
-            ["Ошибки за 24 ч", summary?.failures24h],
-            ["Задачи в работе", summary?.activeJobs],
-            ["В очереди", summary?.waitingJobs],
-            ["Ждут повтора", summary?.retryJobs],
+            ["События за 24 ч", summary?.events24h, Activity],
+            ["Ошибки за 24 ч", summary?.failures24h, CircleAlert],
+            ["Задачи в работе", summary?.activeJobs, ListTodo],
+            ["В очереди", summary?.waitingJobs, Clock3],
+            ["Ждут повтора", summary?.retryJobs, RotateCcw],
           ] as const
-        ).map(([title, count]) => (
+        ).map(([title, count, Icon]) => (
           <div key={title} className="card">
-            <span>{title}</span>
+            <span className={s.statLabel}>
+              <Icon size={16} aria-hidden />
+              {title}
+            </span>
             <b>{count ?? "—"}</b>
           </div>
         ))}
@@ -276,19 +289,22 @@ function AuditLog() {
               update({ query: search });
             }}
           >
-            <input
-              className="input"
-              type="search"
-              maxLength={160}
-              placeholder="Имя, IP или ID"
-              title="Поиск по имени, почте, IP, коду или ID"
-              aria-label="Поиск в журнале"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                if (!e.target.value) update({ query: "" });
-              }}
-            />
+            <div className={s.findInput}>
+              <Search size={15} aria-hidden />
+              <input
+                className="input"
+                type="search"
+                maxLength={160}
+                placeholder="Имя, IP или ID"
+                title="Поиск по имени, почте, IP, коду или ID"
+                aria-label="Поиск в журнале"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  if (!e.target.value) update({ query: "" });
+                }}
+              />
+            </div>
             <Button type="submit" variant="primary">
               Найти
             </Button>

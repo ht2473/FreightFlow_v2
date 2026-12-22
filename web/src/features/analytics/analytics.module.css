@@ -160,7 +160,7 @@
   grid-row: 2;
   min-height: 34px;
   height: auto;
-  padding-block: 6px;
+  padding-block: 5px;
   overflow-wrap: anywhere;
 }
 .metricField :where(div > button) > svg {
@@ -498,15 +498,44 @@
 .clusterTools {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
-  gap: 14px;
+  gap: 12px;
   align-items: end;
-  margin: 16px 0 12px;
+  margin: 0 0 12px;
 }
-.clusterTools label {
+.clusterParams {
   display: grid;
-  gap: 6px;
-  min-width: 0;
+  gap: 0 16px;
+  grid-template-columns: minmax(0, 1fr);
 }
+.clusterTools > *,
+.toolbar > :global(.field) {
+  min-width: 0;
+  margin-top: 0;
+}
+.clusterTools > :global(.field) {
+  margin-top: 0;
+}
+.toolbar .metricField > div > button {
+  min-height: var(--control-height);
+}
+@media (min-width: 1201px) {
+  .layout:has(.clusterMap) {
+    align-items: stretch;
+  }
+  .clusterMap {
+    display: flex;
+    flex-direction: column;
+  }
+  .clusterMap .mapWrap {
+    flex: 1;
+    min-height: 360px;
+  }
+  .clusterMap .map {
+    height: 100%;
+    min-height: 360px;
+  }
+}
+
 .clusterActions {
   display: flex;
   flex-wrap: wrap;
@@ -562,7 +591,8 @@
   overflow-wrap: anywhere;
 }
 @media (min-width: 1201px) {
-  .layout:has(.clusters) {
+  .clusterParams,
+  .layout:has(.clusterMap) {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }
 }

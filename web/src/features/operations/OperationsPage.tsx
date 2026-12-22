@@ -193,6 +193,7 @@ function Operations() {
                 options={stateFilters}
               />
               <TextField
+                searchIcon
                 label="Поиск"
                 placeholder="Адрес, район, вид или номер"
                 value={text}

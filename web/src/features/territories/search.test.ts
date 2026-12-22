@@ -55,3 +55,11 @@ it("тип территории не меняет порядок отображ�
   ).toEqual(["Арбат", "Бутырский", "Внуково"]);
   expect(districtName("Микрорайон Северный")).toBe("Микрорайон Северный");
 });
+
+it("находит район по округу и названию без точного совпадения ё и дефиса", () => {
+  const entries = [row("Тёплый Стан", { parentName: "ЮЗАО" }), row("Орехово-Борисово Южное", { parentName: "ЮАО" })];
+  for (const q of ["ТЕПЛЫЙ", " юзао ", "Орехово Борисово", "орехово–борисово"]) {
+    expect(sortRows(entries, q, parseSort(undefined))).toHaveLength(1);
+  }
+  expect(parseSort("constructor")).toEqual(parseSort(undefined));
+});

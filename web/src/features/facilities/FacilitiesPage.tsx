@@ -409,6 +409,7 @@ function SearchBar({ search, set }: { search: FacilitySearch; set: (p: Partial<F
   return (
     <div className={s.searchBar}>
       <TextField
+        searchIcon
         label="Поиск по названию или адресу"
         value={text}
         onChange={type}

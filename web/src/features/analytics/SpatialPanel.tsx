@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { $api, problemMessage } from "@/shared/api/client";
 import { num } from "@/shared/format";
 import { usePageState } from "@/shared/pageTrail";
-import { Button, Select, Skeleton } from "@/shared/ui";
+import { Button, Select, Skeleton, TextField } from "@/shared/ui";
 import { NumberField } from "@/shared/ui/fields";
 import { SegmentedControl } from "@/shared/ui/navigation";
 import { useDebounced } from "@/shared/useDebounced";
@@ -189,29 +189,31 @@ function Clusters() {
   };
   return (
     <>
-      <div className={s.toolbar}>
-        <NumberField
-          label="Радиус соседства"
-          unit="м"
-          value={eps}
-          minValue={50}
-          maxValue={10000}
-          step={50}
-          onChange={(v) => {
-            setFocus(null);
-            setEps(v ?? 500);
-          }}
-        />
-        <NumberField
-          label="Наименьшее число объектов"
-          value={min}
-          minValue={2}
-          maxValue={100}
-          onChange={(v) => {
-            setFocus(null);
-            setMin(v ?? 5);
-          }}
-        />
+      <div className={s.clusterParams}>
+        <div className={s.clusterTools}>
+          <NumberField
+            label="Радиус соседства"
+            unit="м"
+            value={eps}
+            minValue={50}
+            maxValue={10000}
+            step={50}
+            onChange={(v) => {
+              setFocus(null);
+              setEps(v ?? 500);
+            }}
+          />
+          <NumberField
+            label="Наименьшее число объектов"
+            value={min}
+            minValue={2}
+            maxValue={100}
+            onChange={(v) => {
+              setFocus(null);
+              setMin(v ?? 5);
+            }}
+          />
+        </div>
       </div>
       {q.error ? (
         <div className="notice notice-error" role="alert">
@@ -227,19 +229,16 @@ function Clusters() {
               {num(q.data.epsM)} м, от {q.data.minPoints} объектов.
             </p>
             <div className={s.clusterTools}>
-              <label className="label">
-                Поиск по таблице
-                <input
-                  type="search"
-                  className="input"
-                  placeholder="Номер или название из списка"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setFocus(null);
-                  }}
-                />
-              </label>
+              <TextField
+                type="search"
+                label="Поиск по таблице"
+                placeholder="Номер или название"
+                value={query}
+                onChange={(v) => {
+                  setQuery(v);
+                  setFocus(null);
+                }}
+              />
               <Select
                 label="Сортировка"
                 value={sort}

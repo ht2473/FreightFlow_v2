@@ -5,6 +5,7 @@ import type { Schemas } from "@/shared/api/client";
 export const territorySearchSchema = z.object({
   kind: z.enum(["district", "okrug"]).optional().catch(undefined),
   view: z.literal("full").optional().catch(undefined),
+  districtGroup: z.string().optional().catch(undefined),
   q: z.string().optional().catch(undefined),
   sort: z.string().optional().catch(undefined),
 });
@@ -36,7 +37,7 @@ export const defaultSort = "-facilities";
 export function parseSort(sort: string | undefined): { id: string; desc: boolean } {
   const v = sort ?? defaultSort;
   const id = v.startsWith("-") ? v.slice(1) : v;
-  return id in metrics ? { id, desc: v.startsWith("-") } : parseSort(defaultSort);
+  return Object.hasOwn(metrics, id) ? { id, desc: v.startsWith("-") } : parseSort(defaultSort);
 }
 
 export function formatSort(s: { id: string; desc: boolean }): string | undefined {
@@ -47,9 +48,10 @@ export function formatSort(s: { id: string; desc: boolean }): string | undefined
 /** Строки по подстроке названия и сортировке. */
 export function sortRows(rows: Row[], q: string | undefined, sort: { id: string; desc: boolean }): Row[] {
   const get = metrics[sort.id] ?? metrics.facilities;
-  const needle = q?.trim().toLowerCase();
+  const normalize = (v: string) => v.toLowerCase().replaceAll("ё", "е").replace(/[–—-]/g, " ").replace(/\s+/g, " ");
+  const needle = normalize(q?.trim() ?? "");
   const out = needle
-    ? rows.filter((r) => r.name.toLowerCase().includes(needle) || r.shortName?.toLowerCase().includes(needle))
+    ? rows.filter((r) => [r.name, r.shortName, r.parentName].some((v) => v && normalize(v).includes(needle)))
     : [...rows];
   return out.sort((a, b) => {
     const x = get?.(a);

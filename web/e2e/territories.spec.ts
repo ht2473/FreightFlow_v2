@@ -22,6 +22,17 @@ test("территории: список с сортировкой, профил
   }
   await page.emulateMedia({ colorScheme: "light" });
 
+  const search = page.getByRole("textbox", { name: "Поиск по районам" });
+  await search.fill("Теплый стан");
+  await expect(districts.getByRole("row")).toHaveCount(2);
+  await page.getByRole("button", { name: "Сбросить", exact: true }).click();
+  await expect(districts.getByRole("row")).toHaveCount(133);
+  await page.getByRole("button", { name: /Все округа/ }).click();
+  await page.getByRole("option", { name: "ЮВАО", exact: true }).click();
+  await expect(page).toHaveURL(/districtGroup=/);
+  await expect(districts.getByRole("row")).toHaveCount(13);
+  await page.getByRole("button", { name: "Сбросить", exact: true }).click();
+
   // Сортировка по населению: первое нажатие — по убыванию, в адресе.
   const pop = districts.getByRole("columnheader", { name: /Население/ });
   await pop.getByRole("button").click();
@@ -39,13 +50,14 @@ test("территории: список с сортировкой, профил
   await page.getByRole("radio", { name: "Округа" }).click();
   const okrugs = page.getByRole("table", { name: "Округа" });
   await expect(okrugs.getByRole("row")).toHaveCount(13);
-  await page.getByRole("textbox", { name: "Поиск по названию" }).fill("Юго-Восточный");
+  await page.getByRole("textbox", { name: "Поиск по округам" }).fill("Юго-Восточный");
   await expect(okrugs.getByRole("row")).toHaveCount(2);
   await okrugs.getByRole("link").first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Юго-Восточный административный округ" })).toBeVisible();
   await expect(page.getByText("Объектов реестра", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("table", { name: "Население по годам" })).toBeVisible();
   const children = page.getByRole("table", { name: "Районы округа" });
+  await expect(children.getByRole("columnheader").first()).toHaveText("Район");
   await expect(children.getByRole("row").nth(1)).toBeVisible();
   await expect(page.getByRole("region", { name: "Карта территории" }).locator("canvas")).toBeVisible();
   await page.waitForTimeout(1500);

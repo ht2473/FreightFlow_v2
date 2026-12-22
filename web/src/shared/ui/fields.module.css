@@ -1,7 +1,7 @@
 .numberGroup {
   display: flex;
   align-items: center;
-  height: 32px;
+  height: var(--control-height);
   border: 1px solid var(--line2);
   border-radius: var(--r1);
   background: var(--panel);
@@ -71,7 +71,7 @@
   top: 0;
   right: 0;
   width: 32px;
-  height: 32px;
+  height: var(--control-height);
   display: grid;
   place-items: center;
   border: 0;
@@ -152,7 +152,6 @@
 @media (max-width: 900px) {
   .numberGroup {
     min-width: 0;
-    height: 46px;
   }
   .numberInput {
     font-size: 16px;
