@@ -2658,7 +2658,18 @@ export interface components {
             /** @description До МКАД, грузовик 20 т, мин */
             mkadMin?: number;
         };
+        TerritoryPopulation: {
+            year: number;
+            value: number;
+        };
         TerritoryRow: {
+            /** @description Число складов */
+            warehouses?: number;
+            /** @description Склады с известной расчётной площадью */
+            estimatedWarehouses?: number;
+            /** @description Расчётная суммарная площадь этажей складов в м² */
+            warehouseFloorM2?: number;
+            residentsByYear?: components["schemas"]["TerritoryPopulation"][];
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -3270,6 +3281,11 @@ export interface components {
             lat: number;
         };
         ScenarioParams: {
+            /**
+             * Format: uuid
+             * @description Закрываемый объект реестра
+             */
+            closedFacilityId?: string;
             /** @description Код типового профиля ТС */
             profile: string;
             /** @description Учитывать правила зон пропусков (иначе — физическая доступность по сети) */
@@ -3352,6 +3368,8 @@ export interface components {
             scenarioClosed: boolean;
         };
         ScenarioSummary: {
+            /** @description Название закрытого объекта */
+            closedFacilityName?: string;
             targets: components["schemas"]["ScenarioTargetSummary"][];
             closures: components["schemas"]["ScenarioClosureInfo"][];
             newFacility?: components["schemas"]["ScenarioEntityTime"][];

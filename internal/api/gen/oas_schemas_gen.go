@@ -17261,6 +17261,8 @@ func (s *ScenarioNewFacility) SetLat(val float64) {
 
 // Ref: #/components/schemas/ScenarioParams
 type ScenarioParams struct {
+	// Закрываемый объект реестра.
+	ClosedFacilityId OptUUID `json:"closedFacilityId"`
 	// Код типового профиля ТС.
 	Profile string `json:"profile"`
 	// Учитывать правила зон пропусков (иначе — физическая
@@ -17276,6 +17278,11 @@ type ScenarioParams struct {
 	Targets             []ScenarioTargetKind           `json:"targets"`
 	IsochroneMinutes    []int                          `json:"isochroneMinutes"`
 	IsochroneFacilities []uuid.UUID                    `json:"isochroneFacilities"`
+}
+
+// GetClosedFacilityId returns the value of ClosedFacilityId.
+func (s *ScenarioParams) GetClosedFacilityId() OptUUID {
+	return s.ClosedFacilityId
 }
 
 // GetProfile returns the value of Profile.
@@ -17326,6 +17333,11 @@ func (s *ScenarioParams) GetIsochroneMinutes() []int {
 // GetIsochroneFacilities returns the value of IsochroneFacilities.
 func (s *ScenarioParams) GetIsochroneFacilities() []uuid.UUID {
 	return s.IsochroneFacilities
+}
+
+// SetClosedFacilityId sets the value of ClosedFacilityId.
+func (s *ScenarioParams) SetClosedFacilityId(val OptUUID) {
+	s.ClosedFacilityId = val
 }
 
 // SetProfile sets the value of Profile.
@@ -17652,15 +17664,22 @@ func (s *ScenarioStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/ScenarioSummary
 type ScenarioSummary struct {
-	Targets     []ScenarioTargetSummary `json:"targets"`
-	Closures    []ScenarioClosureInfo   `json:"closures"`
-	NewFacility []ScenarioEntityTime    `json:"newFacility"`
-	Isochrones  []ScenarioIsoSummary    `json:"isochrones"`
-	Zones       []ScenarioZoneChange    `json:"zones"`
+	// Название закрытого объекта.
+	ClosedFacilityName OptString               `json:"closedFacilityName"`
+	Targets            []ScenarioTargetSummary `json:"targets"`
+	Closures           []ScenarioClosureInfo   `json:"closures"`
+	NewFacility        []ScenarioEntityTime    `json:"newFacility"`
+	Isochrones         []ScenarioIsoSummary    `json:"isochrones"`
+	Zones              []ScenarioZoneChange    `json:"zones"`
 	// База взята из показателей доступности (тот же граф).
 	BaseReused bool `json:"baseReused"`
 	Facilities int  `json:"facilities"`
 	DurationMs int  `json:"durationMs"`
+}
+
+// GetClosedFacilityName returns the value of ClosedFacilityName.
+func (s *ScenarioSummary) GetClosedFacilityName() OptString {
+	return s.ClosedFacilityName
 }
 
 // GetTargets returns the value of Targets.
@@ -17701,6 +17720,11 @@ func (s *ScenarioSummary) GetFacilities() int {
 // GetDurationMs returns the value of DurationMs.
 func (s *ScenarioSummary) GetDurationMs() int {
 	return s.DurationMs
+}
+
+// SetClosedFacilityName sets the value of ClosedFacilityName.
+func (s *ScenarioSummary) SetClosedFacilityName(val OptString) {
+	s.ClosedFacilityName = val
 }
 
 // SetTargets sets the value of Targets.
@@ -19959,16 +19983,49 @@ func (s *TelegramStatus) SetBoundAt(val OptDateTime) {
 	s.BoundAt = val
 }
 
+// Ref: #/components/schemas/TerritoryPopulation
+type TerritoryPopulation struct {
+	Year  int `json:"year"`
+	Value int `json:"value"`
+}
+
+// GetYear returns the value of Year.
+func (s *TerritoryPopulation) GetYear() int {
+	return s.Year
+}
+
+// GetValue returns the value of Value.
+func (s *TerritoryPopulation) GetValue() int {
+	return s.Value
+}
+
+// SetYear sets the value of Year.
+func (s *TerritoryPopulation) SetYear(val int) {
+	s.Year = val
+}
+
+// SetValue sets the value of Value.
+func (s *TerritoryPopulation) SetValue(val int) {
+	s.Value = val
+}
+
 // Merged schema.
 // Ref: #/components/schemas/TerritoryProfile
 type TerritoryProfile struct {
-	ID         uuid.UUID            `json:"id"`
-	Kind       TerritoryProfileKind `json:"kind"`
-	Name       string               `json:"name"`
-	ShortName  OptString            `json:"shortName"`
-	ParentId   OptUUID              `json:"parentId"`
-	ParentName OptString            `json:"parentName"`
-	AreaKm2    float64              `json:"areaKm2"`
+	// Число складов.
+	Warehouses OptInt `json:"warehouses"`
+	// Склады с известной расчётной площадью.
+	EstimatedWarehouses OptInt `json:"estimatedWarehouses"`
+	// Расчётная суммарная площадь этажей складов в м².
+	WarehouseFloorM2 OptFloat64            `json:"warehouseFloorM2"`
+	ResidentsByYear  []TerritoryPopulation `json:"residentsByYear"`
+	ID               uuid.UUID             `json:"id"`
+	Kind             TerritoryProfileKind  `json:"kind"`
+	Name             string                `json:"name"`
+	ShortName        OptString             `json:"shortName"`
+	ParentId         OptUUID               `json:"parentId"`
+	ParentName       OptString             `json:"parentName"`
+	AreaKm2          float64               `json:"areaKm2"`
 	// Население на 1 января; у округа — сумма районов.
 	Population     OptInt `json:"population"`
 	PopulationYear OptInt `json:"populationYear"`
@@ -19985,6 +20042,26 @@ type TerritoryProfile struct {
 	PopulationSeries []TerritoryProfilePopulationSeriesItem `json:"population_series"`
 	Children         []TerritoryRow                         `json:"children"`
 	Summary          AreaSummary                            `json:"summary"`
+}
+
+// GetWarehouses returns the value of Warehouses.
+func (s *TerritoryProfile) GetWarehouses() OptInt {
+	return s.Warehouses
+}
+
+// GetEstimatedWarehouses returns the value of EstimatedWarehouses.
+func (s *TerritoryProfile) GetEstimatedWarehouses() OptInt {
+	return s.EstimatedWarehouses
+}
+
+// GetWarehouseFloorM2 returns the value of WarehouseFloorM2.
+func (s *TerritoryProfile) GetWarehouseFloorM2() OptFloat64 {
+	return s.WarehouseFloorM2
+}
+
+// GetResidentsByYear returns the value of ResidentsByYear.
+func (s *TerritoryProfile) GetResidentsByYear() []TerritoryPopulation {
+	return s.ResidentsByYear
 }
 
 // GetID returns the value of ID.
@@ -20080,6 +20157,26 @@ func (s *TerritoryProfile) GetChildren() []TerritoryRow {
 // GetSummary returns the value of Summary.
 func (s *TerritoryProfile) GetSummary() AreaSummary {
 	return s.Summary
+}
+
+// SetWarehouses sets the value of Warehouses.
+func (s *TerritoryProfile) SetWarehouses(val OptInt) {
+	s.Warehouses = val
+}
+
+// SetEstimatedWarehouses sets the value of EstimatedWarehouses.
+func (s *TerritoryProfile) SetEstimatedWarehouses(val OptInt) {
+	s.EstimatedWarehouses = val
+}
+
+// SetWarehouseFloorM2 sets the value of WarehouseFloorM2.
+func (s *TerritoryProfile) SetWarehouseFloorM2(val OptFloat64) {
+	s.WarehouseFloorM2 = val
+}
+
+// SetResidentsByYear sets the value of ResidentsByYear.
+func (s *TerritoryProfile) SetResidentsByYear(val []TerritoryPopulation) {
+	s.ResidentsByYear = val
 }
 
 // SetID sets the value of ID.
@@ -20257,13 +20354,20 @@ func (s *TerritoryProfilePopulationSeriesItem) SetValue(val int) {
 
 // Ref: #/components/schemas/TerritoryRow
 type TerritoryRow struct {
-	ID         uuid.UUID        `json:"id"`
-	Kind       TerritoryRowKind `json:"kind"`
-	Name       string           `json:"name"`
-	ShortName  OptString        `json:"shortName"`
-	ParentId   OptUUID          `json:"parentId"`
-	ParentName OptString        `json:"parentName"`
-	AreaKm2    float64          `json:"areaKm2"`
+	// Число складов.
+	Warehouses OptInt `json:"warehouses"`
+	// Склады с известной расчётной площадью.
+	EstimatedWarehouses OptInt `json:"estimatedWarehouses"`
+	// Расчётная суммарная площадь этажей складов в м².
+	WarehouseFloorM2 OptFloat64            `json:"warehouseFloorM2"`
+	ResidentsByYear  []TerritoryPopulation `json:"residentsByYear"`
+	ID               uuid.UUID             `json:"id"`
+	Kind             TerritoryRowKind      `json:"kind"`
+	Name             string                `json:"name"`
+	ShortName        OptString             `json:"shortName"`
+	ParentId         OptUUID               `json:"parentId"`
+	ParentName       OptString             `json:"parentName"`
+	AreaKm2          float64               `json:"areaKm2"`
 	// Население на 1 января; у округа — сумма районов.
 	Population     OptInt `json:"population"`
 	PopulationYear OptInt `json:"populationYear"`
@@ -20274,6 +20378,26 @@ type TerritoryRow struct {
 	// Точек инфраструктуры.
 	Poi         int `json:"poi"`
 	WorksActive int `json:"worksActive"`
+}
+
+// GetWarehouses returns the value of Warehouses.
+func (s *TerritoryRow) GetWarehouses() OptInt {
+	return s.Warehouses
+}
+
+// GetEstimatedWarehouses returns the value of EstimatedWarehouses.
+func (s *TerritoryRow) GetEstimatedWarehouses() OptInt {
+	return s.EstimatedWarehouses
+}
+
+// GetWarehouseFloorM2 returns the value of WarehouseFloorM2.
+func (s *TerritoryRow) GetWarehouseFloorM2() OptFloat64 {
+	return s.WarehouseFloorM2
+}
+
+// GetResidentsByYear returns the value of ResidentsByYear.
+func (s *TerritoryRow) GetResidentsByYear() []TerritoryPopulation {
+	return s.ResidentsByYear
 }
 
 // GetID returns the value of ID.
@@ -20344,6 +20468,26 @@ func (s *TerritoryRow) GetPoi() int {
 // GetWorksActive returns the value of WorksActive.
 func (s *TerritoryRow) GetWorksActive() int {
 	return s.WorksActive
+}
+
+// SetWarehouses sets the value of Warehouses.
+func (s *TerritoryRow) SetWarehouses(val OptInt) {
+	s.Warehouses = val
+}
+
+// SetEstimatedWarehouses sets the value of EstimatedWarehouses.
+func (s *TerritoryRow) SetEstimatedWarehouses(val OptInt) {
+	s.EstimatedWarehouses = val
+}
+
+// SetWarehouseFloorM2 sets the value of WarehouseFloorM2.
+func (s *TerritoryRow) SetWarehouseFloorM2(val OptFloat64) {
+	s.WarehouseFloorM2 = val
+}
+
+// SetResidentsByYear sets the value of ResidentsByYear.
+func (s *TerritoryRow) SetResidentsByYear(val []TerritoryPopulation) {
+	s.ResidentsByYear = val
 }
 
 // SetID sets the value of ID.

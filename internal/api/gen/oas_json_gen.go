@@ -34004,6 +34004,12 @@ func (s *ScenarioParams) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ScenarioParams) encodeFields(e *jx.Encoder) {
 	{
+		if s.ClosedFacilityId.Set {
+			e.FieldStart("closedFacilityId")
+			s.ClosedFacilityId.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("profile")
 		e.Str(s.Profile)
 	}
@@ -34079,17 +34085,18 @@ func (s *ScenarioParams) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScenarioParams = [10]string{
-	0: "profile",
-	1: "zones",
-	2: "passes",
-	3: "depart",
-	4: "zoneOverrides",
-	5: "closures",
-	6: "newFacility",
-	7: "targets",
-	8: "isochroneMinutes",
-	9: "isochroneFacilities",
+var jsonFieldsNameOfScenarioParams = [11]string{
+	0:  "closedFacilityId",
+	1:  "profile",
+	2:  "zones",
+	3:  "passes",
+	4:  "depart",
+	5:  "zoneOverrides",
+	6:  "closures",
+	7:  "newFacility",
+	8:  "targets",
+	9:  "isochroneMinutes",
+	10: "isochroneFacilities",
 }
 
 // Decode decodes ScenarioParams from json.
@@ -34101,8 +34108,18 @@ func (s *ScenarioParams) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "closedFacilityId":
+			if err := func() error {
+				s.ClosedFacilityId.Reset()
+				if err := s.ClosedFacilityId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"closedFacilityId\"")
+			}
 		case "profile":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.Profile = string(v)
@@ -34114,7 +34131,7 @@ func (s *ScenarioParams) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profile\"")
 			}
 		case "zones":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Zones = bool(v)
@@ -34190,7 +34207,7 @@ func (s *ScenarioParams) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"newFacility\"")
 			}
 		case "targets":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Targets = make([]ScenarioTargetKind, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -34255,8 +34272,8 @@ func (s *ScenarioParams) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b10000011,
-		0b00000000,
+		0b00000110,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -34934,6 +34951,12 @@ func (s *ScenarioSummary) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ScenarioSummary) encodeFields(e *jx.Encoder) {
 	{
+		if s.ClosedFacilityName.Set {
+			e.FieldStart("closedFacilityName")
+			s.ClosedFacilityName.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("targets")
 		e.ArrStart()
 		for _, elem := range s.Targets {
@@ -34993,15 +35016,16 @@ func (s *ScenarioSummary) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScenarioSummary = [8]string{
-	0: "targets",
-	1: "closures",
-	2: "newFacility",
-	3: "isochrones",
-	4: "zones",
-	5: "baseReused",
-	6: "facilities",
-	7: "durationMs",
+var jsonFieldsNameOfScenarioSummary = [9]string{
+	0: "closedFacilityName",
+	1: "targets",
+	2: "closures",
+	3: "newFacility",
+	4: "isochrones",
+	5: "zones",
+	6: "baseReused",
+	7: "facilities",
+	8: "durationMs",
 }
 
 // Decode decodes ScenarioSummary from json.
@@ -35009,12 +35033,22 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode ScenarioSummary to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "closedFacilityName":
+			if err := func() error {
+				s.ClosedFacilityName.Reset()
+				if err := s.ClosedFacilityName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"closedFacilityName\"")
+			}
 		case "targets":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Targets = make([]ScenarioTargetSummary, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -35032,7 +35066,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"targets\"")
 			}
 		case "closures":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Closures = make([]ScenarioClosureInfo, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -35101,7 +35135,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"zones\"")
 			}
 		case "baseReused":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.BaseReused = bool(v)
@@ -35113,7 +35147,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"baseReused\"")
 			}
 		case "facilities":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.Facilities = int(v)
@@ -35125,7 +35159,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"facilities\"")
 			}
 		case "durationMs":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.DurationMs = int(v)
@@ -35145,8 +35179,9 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b11100011,
+	for i, mask := range [2]uint8{
+		0b11000110,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -40109,6 +40144,119 @@ func (s *TelegramStatus) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *TerritoryPopulation) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *TerritoryPopulation) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("year")
+		e.Int(s.Year)
+	}
+	{
+		e.FieldStart("value")
+		e.Int(s.Value)
+	}
+}
+
+var jsonFieldsNameOfTerritoryPopulation = [2]string{
+	0: "year",
+	1: "value",
+}
+
+// Decode decodes TerritoryPopulation from json.
+func (s *TerritoryPopulation) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode TerritoryPopulation to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "year":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Year = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"year\"")
+			}
+		case "value":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Value = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"value\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode TerritoryPopulation")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfTerritoryPopulation) {
+					name = jsonFieldsNameOfTerritoryPopulation[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *TerritoryPopulation) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *TerritoryPopulation) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *TerritoryProfile) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -40117,6 +40265,34 @@ func (s *TerritoryProfile) Encode(e *jx.Encoder) {
 
 // encodeFields encodes fields.
 func (s *TerritoryProfile) encodeFields(e *jx.Encoder) {
+	{
+		if s.Warehouses.Set {
+			e.FieldStart("warehouses")
+			s.Warehouses.Encode(e)
+		}
+	}
+	{
+		if s.EstimatedWarehouses.Set {
+			e.FieldStart("estimatedWarehouses")
+			s.EstimatedWarehouses.Encode(e)
+		}
+	}
+	{
+		if s.WarehouseFloorM2.Set {
+			e.FieldStart("warehouseFloorM2")
+			s.WarehouseFloorM2.Encode(e)
+		}
+	}
+	{
+		if s.ResidentsByYear != nil {
+			e.FieldStart("residentsByYear")
+			e.ArrStart()
+			for _, elem := range s.ResidentsByYear {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 	{
 		e.FieldStart("id")
 		json.EncodeUUID(e, s.ID)
@@ -40219,26 +40395,30 @@ func (s *TerritoryProfile) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfTerritoryProfile = [19]string{
-	0:  "id",
-	1:  "kind",
-	2:  "name",
-	3:  "shortName",
-	4:  "parentId",
-	5:  "parentName",
-	6:  "areaKm2",
-	7:  "population",
-	8:  "populationYear",
-	9:  "density",
-	10: "facilities",
-	11: "buildingAreaM2",
-	12: "poi",
-	13: "worksActive",
-	14: "geometry",
-	15: "bbox",
-	16: "population_series",
-	17: "children",
-	18: "summary",
+var jsonFieldsNameOfTerritoryProfile = [23]string{
+	0:  "warehouses",
+	1:  "estimatedWarehouses",
+	2:  "warehouseFloorM2",
+	3:  "residentsByYear",
+	4:  "id",
+	5:  "kind",
+	6:  "name",
+	7:  "shortName",
+	8:  "parentId",
+	9:  "parentName",
+	10: "areaKm2",
+	11: "population",
+	12: "populationYear",
+	13: "density",
+	14: "facilities",
+	15: "buildingAreaM2",
+	16: "poi",
+	17: "worksActive",
+	18: "geometry",
+	19: "bbox",
+	20: "population_series",
+	21: "children",
+	22: "summary",
 }
 
 // Decode decodes TerritoryProfile from json.
@@ -40250,8 +40430,55 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "warehouses":
+			if err := func() error {
+				s.Warehouses.Reset()
+				if err := s.Warehouses.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warehouses\"")
+			}
+		case "estimatedWarehouses":
+			if err := func() error {
+				s.EstimatedWarehouses.Reset()
+				if err := s.EstimatedWarehouses.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"estimatedWarehouses\"")
+			}
+		case "warehouseFloorM2":
+			if err := func() error {
+				s.WarehouseFloorM2.Reset()
+				if err := s.WarehouseFloorM2.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warehouseFloorM2\"")
+			}
+		case "residentsByYear":
+			if err := func() error {
+				s.ResidentsByYear = make([]TerritoryPopulation, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem TerritoryPopulation
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.ResidentsByYear = append(s.ResidentsByYear, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"residentsByYear\"")
+			}
 		case "id":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeUUID(d)
 				s.ID = v
@@ -40263,7 +40490,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "kind":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Kind.Decode(d); err != nil {
 					return err
@@ -40273,7 +40500,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"kind\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -40315,7 +40542,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parentName\"")
 			}
 		case "areaKm2":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Float64()
 				s.AreaKm2 = float64(v)
@@ -40357,7 +40584,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"density\"")
 			}
 		case "facilities":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Facilities = int(v)
@@ -40369,7 +40596,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"facilities\"")
 			}
 		case "buildingAreaM2":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Float64()
 				s.BuildingAreaM2 = float64(v)
@@ -40381,7 +40608,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"buildingAreaM2\"")
 			}
 		case "poi":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Poi = int(v)
@@ -40393,7 +40620,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"poi\"")
 			}
 		case "worksActive":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.WorksActive = int(v)
@@ -40405,7 +40632,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"worksActive\"")
 			}
 		case "geometry":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.Geometry.Decode(d); err != nil {
 					return err
@@ -40415,7 +40642,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"geometry\"")
 			}
 		case "bbox":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				s.Bbox = make([]float64, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -40435,7 +40662,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"bbox\"")
 			}
 		case "population_series":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				s.PopulationSeries = make([]TerritoryProfilePopulationSeriesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -40453,7 +40680,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"population_series\"")
 			}
 		case "children":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				s.Children = make([]TerritoryRow, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -40471,7 +40698,7 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"children\"")
 			}
 		case "summary":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				if err := s.Summary.Decode(d); err != nil {
 					return err
@@ -40490,9 +40717,9 @@ func (s *TerritoryProfile) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
-		0b01000111,
-		0b11111100,
-		0b00000111,
+		0b01110000,
+		0b11000100,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -40759,6 +40986,34 @@ func (s *TerritoryRow) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *TerritoryRow) encodeFields(e *jx.Encoder) {
 	{
+		if s.Warehouses.Set {
+			e.FieldStart("warehouses")
+			s.Warehouses.Encode(e)
+		}
+	}
+	{
+		if s.EstimatedWarehouses.Set {
+			e.FieldStart("estimatedWarehouses")
+			s.EstimatedWarehouses.Encode(e)
+		}
+	}
+	{
+		if s.WarehouseFloorM2.Set {
+			e.FieldStart("warehouseFloorM2")
+			s.WarehouseFloorM2.Encode(e)
+		}
+	}
+	{
+		if s.ResidentsByYear != nil {
+			e.FieldStart("residentsByYear")
+			e.ArrStart()
+			for _, elem := range s.ResidentsByYear {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("id")
 		json.EncodeUUID(e, s.ID)
 	}
@@ -40828,21 +41083,25 @@ func (s *TerritoryRow) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfTerritoryRow = [14]string{
-	0:  "id",
-	1:  "kind",
-	2:  "name",
-	3:  "shortName",
-	4:  "parentId",
-	5:  "parentName",
-	6:  "areaKm2",
-	7:  "population",
-	8:  "populationYear",
-	9:  "density",
-	10: "facilities",
-	11: "buildingAreaM2",
-	12: "poi",
-	13: "worksActive",
+var jsonFieldsNameOfTerritoryRow = [18]string{
+	0:  "warehouses",
+	1:  "estimatedWarehouses",
+	2:  "warehouseFloorM2",
+	3:  "residentsByYear",
+	4:  "id",
+	5:  "kind",
+	6:  "name",
+	7:  "shortName",
+	8:  "parentId",
+	9:  "parentName",
+	10: "areaKm2",
+	11: "population",
+	12: "populationYear",
+	13: "density",
+	14: "facilities",
+	15: "buildingAreaM2",
+	16: "poi",
+	17: "worksActive",
 }
 
 // Decode decodes TerritoryRow from json.
@@ -40850,12 +41109,59 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode TerritoryRow to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "warehouses":
+			if err := func() error {
+				s.Warehouses.Reset()
+				if err := s.Warehouses.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warehouses\"")
+			}
+		case "estimatedWarehouses":
+			if err := func() error {
+				s.EstimatedWarehouses.Reset()
+				if err := s.EstimatedWarehouses.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"estimatedWarehouses\"")
+			}
+		case "warehouseFloorM2":
+			if err := func() error {
+				s.WarehouseFloorM2.Reset()
+				if err := s.WarehouseFloorM2.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warehouseFloorM2\"")
+			}
+		case "residentsByYear":
+			if err := func() error {
+				s.ResidentsByYear = make([]TerritoryPopulation, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem TerritoryPopulation
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.ResidentsByYear = append(s.ResidentsByYear, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"residentsByYear\"")
+			}
 		case "id":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeUUID(d)
 				s.ID = v
@@ -40867,7 +41173,7 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "kind":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Kind.Decode(d); err != nil {
 					return err
@@ -40877,7 +41183,7 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"kind\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -40919,7 +41225,7 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parentName\"")
 			}
 		case "areaKm2":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Float64()
 				s.AreaKm2 = float64(v)
@@ -40961,7 +41267,7 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"density\"")
 			}
 		case "facilities":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Facilities = int(v)
@@ -40973,7 +41279,7 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"facilities\"")
 			}
 		case "buildingAreaM2":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Float64()
 				s.BuildingAreaM2 = float64(v)
@@ -40985,7 +41291,7 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"buildingAreaM2\"")
 			}
 		case "poi":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Poi = int(v)
@@ -40997,7 +41303,7 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"poi\"")
 			}
 		case "worksActive":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.WorksActive = int(v)
@@ -41017,9 +41323,10 @@ func (s *TerritoryRow) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
-		0b01000111,
-		0b00111100,
+	for i, mask := range [3]uint8{
+		0b01110000,
+		0b11000100,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -3693,10 +3693,21 @@ components:
         confidence: { type: number }
         mkadMin: { type: number, description: "До МКАД, грузовик 20 т, мин" }
 
+    TerritoryPopulation:
+      type: object
+      required: [year, value]
+      properties:
+        year: { type: integer }
+        value: { type: integer }
+
     TerritoryRow:
       type: object
       required: [id, kind, name, areaKm2, facilities, buildingAreaM2, poi, worksActive]
       properties:
+        warehouses: { type: integer, description: Число складов }
+        estimatedWarehouses: { type: integer, description: Склады с известной расчётной площадью }
+        warehouseFloorM2: { type: number, description: Расчётная суммарная площадь этажей складов в м² }
+        residentsByYear: { type: array, items: { $ref: "#/components/schemas/TerritoryPopulation" } }
         id: { type: string, format: uuid }
         kind: { type: string, enum: [okrug, district] }
         name: { type: string }
@@ -4575,6 +4586,7 @@ components:
       type: object
       required: [profile, zones, targets]
       properties:
+        closedFacilityId: { type: string, format: uuid, description: Закрываемый объект реестра }
         profile: { type: string, description: "Код типового профиля ТС" }
         zones: { type: boolean, description: "Учитывать правила зон пропусков (иначе — физическая доступность по сети)" }
         passes:
@@ -4685,6 +4697,7 @@ components:
       type: object
       required: [targets, closures, baseReused, facilities, durationMs]
       properties:
+        closedFacilityName: { type: string, description: Название закрытого объекта }
         targets:
           type: array
           items: { $ref: "#/components/schemas/ScenarioTargetSummary" }
