@@ -191,6 +191,10 @@ func (s *Service) Catalog(ctx context.Context, p identity.Principal) ([]LayerInf
 
 // Tile возвращает тайл слоя, сжатый gzip (пустой тайл — пустой срез), и версию данных.
 func (s *Service) Tile(ctx context.Context, l Layer, z uint8, x, y uint32) ([]byte, string, error) {
+	// PostgreSQL принимает знаковые номера тайлов. Проверяем сетку до обращения к кешу.
+	if z > 31 || x >= 1<<z || y >= 1<<z {
+		return nil, "", fmt.Errorf("недопустимые координаты тайла %d/%d/%d", z, x, y)
+	}
 	v, err := s.version(ctx, l)
 	if err != nil {
 		return nil, "", err
@@ -202,7 +206,7 @@ func (s *Service) Tile(ctx context.Context, l Layer, z uint8, x, y uint32) ([]by
 	var raw []byte
 	// Имя функции — код слоя из реестра, не из запроса.
 	q := "SELECT tiles." + pgx.Identifier{l.Code}.Sanitize() + "($1, $2, $3)"
-	if err := s.pool.QueryRow(ctx, q, int(z), int(x), int(y)).Scan(&raw); err != nil {
+	if err := s.pool.QueryRow(ctx, q, int(z), int64(x), int64(y)).Scan(&raw); err != nil {
 		return nil, "", fmt.Errorf("tile %s %d/%d/%d: %w", l.Code, z, x, y, err)
 	}
 	if err := ctx.Err(); err != nil {

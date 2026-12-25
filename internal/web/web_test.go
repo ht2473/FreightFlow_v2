@@ -132,6 +132,10 @@ func expectRedirect(t *testing.T, resp *http.Response, location string) {
 func TestSafeNext(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
+		"/%2Fexample.org":      "/",
+		"/%5Cexample.org":      "/",
+		"/%09/example.org":     "/",
+		"/network?trip=a%2Fb":  "/network?trip=a%2Fb",
 		"":                     "/",
 		"/map?layer=works":     "/map?layer=works",
 		"//evil.example":       "/",

@@ -44,7 +44,7 @@ type Telemetry struct {
 
 // New создаёт провайдеры и делает их глобальными для библиотек, которые берут их из otel.
 func New(ctx context.Context, cfg Config) (*Telemetry, error) {
-	res, err := resource.Merge(resource.Default(), resource.NewWithAttributes(semconv.SchemaURL,
+	res, err := resource.Merge(resource.Default(), resource.NewSchemaless(
 		semconv.ServiceName("freightflow-"+cfg.Service),
 		semconv.ServiceVersion(cfg.Version),
 	))

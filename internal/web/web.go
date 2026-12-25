@@ -132,10 +132,12 @@ func safeNext(raw string) string {
 		return "/"
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Host != "" || u.Scheme != "" {
+	if err != nil || u.Host != "" || u.Scheme != "" || strings.HasPrefix(u.Path, "//") ||
+		strings.ContainsAny(u.Path, "\\\r\n\t") {
 		return "/"
 	}
-	return u.RequestURI()
+	// Собираем локальный адрес с единственным начальным слешем.
+	return "/" + strings.TrimLeft(u.RequestURI(), "/")
 }
 
 // userID — пользователь действующего сеанса. Сеанс, начатый до смены пароля или отзыва сеансов
