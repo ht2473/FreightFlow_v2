@@ -111,9 +111,11 @@ func (s *personal) list(ctx context.Context, uid uuid.UUID) ([]material, error) 
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[material])
 }
+
 func validFolder(v string) bool {
 	return v != "" && v != "+" && v == strings.TrimSpace(v) && utf8.RuneCountInString(v) <= 80
 }
+
 func validMaterial(m material) bool {
 	if !validFolder(m.Folder) || strings.TrimSpace(m.Title) == "" || utf8.RuneCountInString(m.Title) > 200 || utf8.RuneCountInString(m.Note) > 1000 || utf8.RuneCountInString(m.Passport) > 4000 || len(m.Href) > 8192 || strings.ContainsAny(m.Href, "\\\r\n\t#") {
 		return false
@@ -133,6 +135,7 @@ func validMaterial(m material) bool {
 	prefix, ok := map[string]string{"territory": "/territories/", "scenario": "/scenarios/", "facility": "/facilities/"}[m.Kind]
 	return ok && strings.HasPrefix(u.Path, prefix) && uuid.Validate(strings.TrimPrefix(u.Path, prefix)) == nil
 }
+
 func (s *personal) apply(ctx context.Context, uid uuid.UUID, e edit) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -180,6 +183,7 @@ func (s *personal) apply(ctx context.Context, uid uuid.UUID, e edit) error {
 	}
 	return tx.Commit(ctx)
 }
+
 func (s *personal) sendTest(ctx context.Context, p identity.Principal) error {
 	if !s.configured || s.mailer == nil || p.Email == "" {
 		return problem.Unavailable

@@ -1,8 +1,9 @@
 package api
 
 import (
-	"freightflow/internal/routing"
 	"testing"
+
+	"freightflow/internal/routing"
 )
 
 func TestRouteLegsAndTolls(t *testing.T) {

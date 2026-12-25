@@ -86,11 +86,13 @@ function Spaces() {
                     onChange={select}
                   />
                 </div>
-                {current && <Badge tone="info">{roles[current.role]}</Badge>}
-                <Button size="sm" onPress={() => void qc.invalidateQueries({ queryKey: ["workspaces"] })}>
-                  <RefreshCw size={14} aria-hidden />
-                  Обновить
-                </Button>
+                <div className={s.row}>
+                  {current && <Badge tone="info">{roles[current.role]}</Badge>}
+                  <Button onPress={() => void qc.invalidateQueries({ queryKey: ["workspaces"] })}>
+                    <RefreshCw size={14} aria-hidden />
+                    Обновить
+                  </Button>
+                </div>
               </div>
             </Section>
             {current ? (

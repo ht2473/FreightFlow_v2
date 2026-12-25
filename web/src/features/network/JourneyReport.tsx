@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import type { Schemas } from "@/shared/api/client";
 import { num } from "@/shared/format";
+import { graphWarning } from "@/shared/graphAge";
 import { Badge, Button, TextField } from "@/shared/ui";
 import { SaveMaterial } from "@/shared/ui/SaveMaterial";
 import { saveFile } from "./exportRoute";
@@ -12,7 +13,7 @@ import s from "./route.module.css";
 
 const rub = (v: number) => `${num(v, 2)} ₽`;
 const caveat =
-  "Для всех вариантов действуют параметры одной машины и одни пропуска. Зоны проверены на момент отправления. После ожидания и разгрузки время проезда и ограничения заново не рассчитываются. Пробки в реальном времени не учтены.";
+  "Для всех вариантов действуют параметры одной машины и одни пропуска. Для доступных границ учтены правила на момент отправления. После ожидания и разгрузки время проезда и ограничения заново не рассчитываются. Пробки в реальном времени не учтены.";
 const tollInfo = (hasToll?: boolean) =>
   hasToll
     ? "Есть платные участки"
@@ -53,7 +54,12 @@ export function JourneyReport({
     const conflict = zones.some((z) => z.forbidden);
     return { line, schedule, estimate, missingFee, fee, index: i, zones, conflict };
   });
-  const onTime = variants.filter((v) => !v.conflict && v.schedule?.late === 0);
+  const onTime = variants.filter((v) => v.line.crossedZones && !v.conflict && v.schedule?.late === 0);
+  const warning = graphWarning(graph?.graphBuiltAt);
+  const unknown = variants.some((v) => !v.line.crossedZones);
+  const graphInfo = graph?.graphBuiltAt
+    ? `Граф Valhalla от ${clock(graph.graphBuiltAt)} мск, ${graph.graphBuiltAt.slice(0, 4)} г.`
+    : "Дата сборки графа неизвестна.";
   const fastest = Math.min(...onTime.map((v) => v.schedule?.elapsed ?? Infinity));
   const canCompare = charged && !incompleteFuel && onTime.every((v) => v.estimate && !v.missingFee);
   const cheapest = canCompare ? Math.min(...onTime.map((v) => v.estimate?.total ?? Infinity)) : Infinity;
@@ -64,11 +70,23 @@ export function JourneyReport({
   const href = tripLink(plan);
   const vehicle = plan.fields;
   const title = `Маршрут · ${clock(plan.departure)} · ${num(line.lengthKm, 1)} км · ${vehicle.grossT} т`;
-  const notes = [caveat, "Тарифы и общая плата за проезд введены вручную. Пустые поля не входят в сумму."];
+  const notes = [
+    graphInfo,
+    ...(warning ? [warning] : []),
+    caveat,
+    "Тарифы и общая плата за проезд введены вручную. Пустые поля не входят в сумму.",
+  ];
   const winCount = plan.windows.filter((w) => w.from || w.to).length;
   return (
     <section className={s.result} aria-label="Сравнение маршрутов">
       <h2>{variants.length === 1 ? "Параметры рейса" : "Выбор маршрута"}</h2>
+      {warning && <p className="notice">{warning}</p>}
+      {unknown && (
+        <p className="notice">
+          Для части маршрутов не удалось проверить все границы. Эти варианты исключены из сравнения по времени и
+          затратам.
+        </p>
+      )}
       {variants.length === 1 && (
         <p className={s.muted}>
           Маршрутизатор вернул один вариант. Для пути с остановками альтернативы доступны не всегда.
@@ -79,13 +97,16 @@ export function JourneyReport({
           <div className={s.zoneHead}>
             <b>Вариант {i + 1}</b>
             {variants.length > 1 &&
+              line.crossedZones &&
               !conflict &&
               onTime.length > 0 &&
               schedule?.late === 0 &&
               schedule.elapsed === fastest && <Badge tone="ok">Ранний финиш</Badge>}
-            {variants.length > 1 && !conflict && schedule?.late === 0 && estimate?.total === cheapest && (
-              <Badge tone="ok">Минимум затрат</Badge>
-            )}
+            {variants.length > 1 &&
+              line.crossedZones &&
+              !conflict &&
+              schedule?.late === 0 &&
+              estimate?.total === cheapest && <Badge tone="ok">Минимум затрат</Badge>}
           </div>
           <div>
             {duration(line.timeS)} в пути · {num(line.lengthKm, 1)} км
@@ -208,7 +229,7 @@ export function JourneyReport({
       <details className={s.trips}>
         <summary className="disclosure">Паспорт расчёта</summary>
         <p>
-          Расчёт {clock(at)} мск · Valhalla {graph?.version}
+          Расчёт {clock(at)} мск, {at.slice(0, 4)} г. · Valhalla {graph?.version}
         </p>
         <p>
           {graph?.graphBuiltAt
@@ -260,7 +281,7 @@ export function JourneyReport({
             kind="route"
             title={title}
             href={href}
-            passport={`Расчёт ${clock(at)} мск. Вариант ${selected + 1} из ${variants.length}. Точек ${plan.points.length}. В пути ${duration(line.timeS)}. ${schedule ? `Конец рейса ${atTime(schedule.elapsed)} мск. Опозданий ${schedule.late}.` : ""} ${tollInfo(line.hasToll)}. ${current.conflict ? "Путь затрагивает закрытую зону." : ""} ${caveat}`}
+            passport={`Расчёт ${clock(at)} мск, ${at.slice(0, 4)} г. ${graphInfo} ${warning} ${line.crossedZones ? "" : "Границы зон проверены не полностью."} Вариант ${selected + 1} из ${variants.length}. Точек ${plan.points.length}. В пути ${duration(line.timeS)}. ${schedule ? `Конец рейса ${atTime(schedule.elapsed)} мск. Опозданий ${schedule.late}.` : ""} ${tollInfo(line.hasToll)}. ${current.conflict ? "Путь затрагивает закрытую зону." : ""} ${caveat}`}
           />
           <p className={s.muted}>
             В подборке сохраняются точки, окна, машина, пропуска и отправление без названий и тарифов. При открытии

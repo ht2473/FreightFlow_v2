@@ -6,13 +6,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num, plural } from "@/shared/format";
+import { graphWarning } from "@/shared/graphAge";
 import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, Modal, Skeleton } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { RowsToggle } from "@/shared/ui/RowsToggle";
 import { SaveMaterial } from "@/shared/ui/SaveMaterial";
 import { Panorama } from "@/shared/ui/Scene";
-
 import { zoneName } from "../network/labels";
 import {
   areaChange,
@@ -229,6 +229,7 @@ function ScenarioResult() {
               {sc.graphBuiltAt ? `, граф маршрутизации от ${dateTime(sc.graphBuiltAt)}` : ""}.
               {sc.summary.baseReused ? " Использована база с тем же графом." : ""}
             </p>
+            {graphWarning(sc.graphBuiltAt) && <p className="notice">{graphWarning(sc.graphBuiltAt)}</p>}
             <details>
               <summary className="disclosure learn">
                 <span>Паспорт расчёта</span>

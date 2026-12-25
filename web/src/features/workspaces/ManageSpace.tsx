@@ -226,8 +226,11 @@ export function ManageSpace({
         </ul>
         {owner ? (
           <details className={s.settings}>
-            <summary>
-              <Settings2 size={16} aria-hidden /> Настройки
+            <summary className="disclosure learn">
+              <span>
+                <Settings2 size={16} aria-hidden /> Настройки
+              </span>
+              <span className="disclosure-state" aria-hidden="true" />
             </summary>
             <div className={s.stack}>
               <Button size="sm" onPress={() => setTask({ action: "rename" })}>

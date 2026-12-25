@@ -26,6 +26,7 @@
 }
 .controls {
   gap: 16px;
+  align-items: flex-end;
 }
 .selector {
   flex: 1 1 270px;
@@ -94,13 +95,10 @@
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
-.settings summary {
-  color: var(--acc-tx);
-  cursor: pointer;
-  padding: 6px 0;
-}
-.settings summary svg {
-  vertical-align: middle;
+.settings summary > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .settings[open] summary {
   margin-bottom: 10px;
