@@ -590,7 +590,7 @@ function ResultBlock({
       <section className={s.block}>
         <h2>Итог</h2>
         <p className={s.muted}>
-          {dateTime(at)} · оценено {num(result.candidates)} из {num(result.cells)} · исключено{" "}
+          {dateTime(at)} · Оценено {num(result.candidates)} ячеек из {num(result.cells)} · исключено{" "}
           {num(result.excluded.length)}
         </p>
         <p className={s.muted}>

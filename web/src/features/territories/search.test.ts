@@ -63,3 +63,21 @@ it("находит район по округу и названию без то�
   }
   expect(parseSort("constructor")).toEqual(parseSort(undefined));
 });
+
+it("при сортировке обеспеченности неизвестная площадь всегда идёт после нулевой", () => {
+  const list = [
+    row("Нет оценки", { population: 1000, warehouses: 1, estimatedWarehouses: 0 }),
+    row("Нет складов", { population: 2000, warehouses: 0, estimatedWarehouses: 0 }),
+    row("Склад", { population: 500, warehouses: 1, estimatedWarehouses: 1, warehouseFloorM2: 250 }),
+  ];
+  expect(sortRows(list, undefined, parseSort("storagePerThousand")).map((r) => r.name)).toEqual([
+    "Нет складов",
+    "Склад",
+    "Нет оценки",
+  ]);
+  expect(sortRows(list, undefined, parseSort("-storagePerThousand")).map((r) => r.name)).toEqual([
+    "Склад",
+    "Нет складов",
+    "Нет оценки",
+  ]);
+});

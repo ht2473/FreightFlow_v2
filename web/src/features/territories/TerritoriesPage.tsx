@@ -19,6 +19,7 @@ import t from "../facilities/facilities.module.css";
 
 import { Comparison } from "./Comparison";
 import { districtName, formatSort, parseSort, sortRows, type TerritorySearch } from "./search";
+import { supply } from "./supply";
 import s from "./territories.module.css";
 
 type Row = Schemas["TerritoryRow"];
@@ -52,6 +53,19 @@ export function territoryColumns(withParent: boolean, district = withParent): Co
     { id: "population", title: "Население", numeric: true, cell: (r) => dash(r.population) },
     { id: "density", title: "Население, чел./км²", numeric: true, cell: (r) => dash(r.density) },
     { id: "facilities", title: "Объекты", numeric: true, cell: (r) => num(r.facilities) },
+    {
+      id: "facilitiesPerThousand",
+      title: "Объекты на 1 000 чел.",
+      numeric: true,
+      cell: (r) => dash(supply(r, null).facilities, 2),
+    },
+    { id: "warehouses", title: "Склады", numeric: true, cell: (r) => dash(r.warehouses) },
+    {
+      id: "storagePerThousand",
+      title: "Склады, м² на 1 000 чел.",
+      numeric: true,
+      cell: (r) => dash(supply(r, null).perThousand, 1),
+    },
     { id: "building", title: "Застройка, м²", numeric: true, cell: (r) => num(r.buildingAreaM2) },
     {
       id: "buildingDensity",
@@ -65,7 +79,14 @@ export function territoryColumns(withParent: boolean, district = withParent): Co
 }
 
 /** Таблица территорий с сортировкой по любой колонке. */
-const supplementary = new Set(["density", "buildingDensity", "poi"]);
+const supplementary = new Set([
+  "density",
+  "buildingDensity",
+  "poi",
+  "warehouses",
+  "facilitiesPerThousand",
+  "storagePerThousand",
+]);
 export function TerritoryTable({
   full = true,
   rows,
@@ -312,6 +333,8 @@ function Territories() {
               {year ? ` на 1 января ${year} г.` : years.length ? " за разные годы" : " (год не указан)"}
               {kind === "okrug" && ", сумма по районам"}. Объекты по реестру.{" "}
               {full ? "Инфраструктура и работы" : "Работы"} в границах территории.
+              {full &&
+                " Площадь складов — оценка по всем этажам складов и холодильных складов. Если данных не хватает, показан прочерк."}
             </p>
           </>
         )}

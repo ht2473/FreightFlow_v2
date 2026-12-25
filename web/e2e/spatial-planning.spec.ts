@@ -57,7 +57,10 @@ test("Сравнение территорий учитывает неполны�
   await expect(deficit.nth(0)).toHaveText("—");
   await expect(deficit.nth(1)).toHaveText("710");
   await page.getByText("Уточнить площадь складов и посмотреть методику").click();
-  const actual = page.locator("input").and(page.getByLabel(/, всего м²/)).first();
+  const actual = page
+    .locator("input")
+    .and(page.getByLabel(/, всего м²/))
+    .first();
   await actual.fill("800");
   await actual.press("Tab");
   await expect(deficit.nth(0)).toHaveText("400");

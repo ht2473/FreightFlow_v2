@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Schemas } from "@/shared/api/client";
+import { supply } from "./supply";
 
 /** Список территорий в адресе: уровень, подстрока названия, сортировка («-population»). */
 export const territorySearchSchema = z.object({
@@ -26,6 +27,9 @@ export const metrics: Record<string, (r: Row) => number | string | undefined> = 
   population: (r) => r.population,
   density: (r) => r.density,
   facilities: (r) => r.facilities,
+  facilitiesPerThousand: (r) => supply(r, null).facilities,
+  warehouses: (r) => r.warehouses,
+  storagePerThousand: (r) => supply(r, null).perThousand,
   building: (r) => r.buildingAreaM2,
   buildingDensity: (r) => (r.areaKm2 > 0 ? r.buildingAreaM2 / r.areaKm2 : undefined),
   poi: (r) => r.poi,
