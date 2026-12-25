@@ -181,9 +181,9 @@ func (s *Service) route(ctx context.Context, in RouteInput, depart time.Time) (R
 		if out.Avoided, err = s.avoided(ctx, *out.Baseline, in.Profile); err != nil {
 			return out, err
 		}
-		if out.AvoidedZones, err = s.zonesCrossed(ctx, *out.Baseline, out.Zones); err != nil {
-			return out, err
-		}
+	}
+	if err = s.routeZones(ctx, &out); err != nil {
+		return out, err
 	}
 	return out, nil
 }
@@ -312,28 +312,60 @@ func (s *Service) routeWays(ctx context.Context, r Route) ([]int64, error) {
 	return ways, nil
 }
 
-// zonesCrossed — закрытые для ТС зоны, через которые проходит путь «без ограничений»; зона — с
-// теми же 40 м, что и при исключении (путь по кольцу тоже требует пропуска).
-func (s *Service) zonesCrossed(ctx context.Context, baseline Route, ds []ZoneDecision) ([]string, error) {
-	var closed []string
-	for _, d := range ds {
-		if d.Forbidden {
-			closed = append(closed, d.Zone)
-		}
+// Один буфер на зону для всех вариантов и пути легкового автомобиля.
+// Добавляем 40 м, как при исключении закрытых зон: кольцо входит в зону.
+func (s *Service) routeZones(ctx context.Context, out *RouteOutput) error {
+	lines := make([]string, 0, len(out.Routes)+1)
+	routes := make([]*Route, 0, cap(lines))
+	for i := range out.Routes {
+		routes = append(routes, &out.Routes[i])
 	}
-	line, err := lineJSON(baseline)
-	if err != nil || line == nil || len(closed) == 0 {
-		return nil, err
+	if out.Baseline != nil {
+		routes = append(routes, out.Baseline)
+	}
+	for _, route := range routes {
+		line, err := lineJSON(*route)
+		if err != nil {
+			return err
+		}
+		lines = append(lines, string(line))
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT code FROM territory.ring_zone
-		WHERE code = ANY ($1)
-		  AND ST_Intersects(ST_Buffer(zone::geography, 40)::geometry, ST_SetSRID(ST_GeomFromGeoJSON($2), 4326))
-		ORDER BY ord`, closed, string(line))
+ WITH rings AS MATERIALIZED (
+   SELECT code,ord,ST_Buffer(zone::geography,40)::geometry AS geom
+   FROM territory.ring_zone WHERE code = ANY($2::text[]) AND zone IS NOT NULL
+ ), paths AS MATERIALIZED (
+   SELECT n,ST_SetSRID(ST_GeomFromGeoJSON(NULLIF(line,'')),4326) AS geom
+   FROM unnest($1::text[]) WITH ORDINALITY AS p(line,n)
+ )
+ SELECT n, ARRAY(SELECT r.code FROM rings r WHERE ST_Intersects(r.geom,p.geom) ORDER BY r.ord),
+   (SELECT count(*) FROM rings)
+ FROM paths p`, lines, zoneOrder)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("route zones: %w", err)
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	defer rows.Close()
+	for rows.Next() {
+		var n, count int
+		var zones []string
+		if err := rows.Scan(&n, &zones, &count); err != nil {
+			return err
+		}
+		route := routes[n-1]
+		if count == len(zoneOrder) && lines[n-1] != "" {
+			route.CrossedZones = zones
+		}
+		if route == out.Baseline {
+			for _, zone := range zones {
+				for _, verdict := range out.Zones {
+					if verdict.Zone == zone && verdict.Forbidden {
+						out.AvoidedZones = append(out.AvoidedZones, zone)
+					}
+				}
+			}
+		}
+	}
+	return rows.Err()
 }
 
 // Status — состояние службы маршрутизации.

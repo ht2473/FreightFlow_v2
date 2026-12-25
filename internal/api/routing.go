@@ -170,7 +170,7 @@ func (s *Server) BuildIsochrone(ctx context.Context, req *gen.IsochroneRequest) 
 }
 
 func toRouteLine(r routing.Route) gen.RouteLine {
-	out := gen.RouteLine{TimeS: r.Time, LengthKm: r.Length, Coordinates: [][]float64{}}
+	out := gen.RouteLine{CrossedZones: r.CrossedZones, TimeS: r.Time, LengthKm: r.Length, Coordinates: [][]float64{}}
 	if r.HasToll != nil {
 		out.HasToll = gen.NewOptBool(*r.HasToll)
 	}

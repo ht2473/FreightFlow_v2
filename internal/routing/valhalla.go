@@ -65,6 +65,8 @@ type Leg struct {
 
 // Route — маршрут.
 type Route struct {
+	// nil, если нет полной геометрии зон или линии пути.
+	CrossedZones []string
 	// nil — версия маршрутизатора не сообщает о наличии платных дорог.
 	HasToll *bool
 	Legs    []Leg

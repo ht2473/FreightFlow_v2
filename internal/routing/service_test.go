@@ -113,3 +113,34 @@ func TestRouteAvoidedByTrace(t *testing.T) {
 		t.Errorf("repeat: %v, route calls %d → %d", err, calls, rec.count("/route"))
 	}
 }
+
+func TestZonesByRoute(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	if _, err := pool.Exec(t.Context(), `
+ WITH squares(code,ord,box) AS (VALUES
+ ('mkad',3,ST_MakeEnvelope(37.4,55.5,37.8,55.9,4326)),
+ ('ttk',2,ST_MakeEnvelope(37.5,55.6,37.7,55.8,4326)),
+ ('sk',1,ST_MakeEnvelope(37.55,55.65,37.65,55.75,4326)))
+ INSERT INTO territory.ring_zone(code,name,ord,line,zone,length_km,source_code)
+ SELECT code,code,ord,ST_Multi(ST_Boundary(box)),ST_Multi(box),80,'test'
+ FROM squares`); err != nil {
+		t.Fatal(err)
+	}
+	makeRoute := func(lat float64) Route {
+		return Route{Legs: []Leg{{Shape: []Point{{Lon: 37.35, Lat: lat}, {Lon: 37.85, Lat: lat}}}}}
+	}
+	baseline := makeRoute(55.7)
+	out := RouteOutput{Routes: []Route{makeRoute(55.85), makeRoute(55.78), makeRoute(55.95)}, Baseline: &baseline, Zones: []ZoneDecision{{Zone: "sk", Forbidden: true}}}
+	if err := NewService(pool, nil).routeZones(t.Context(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.AvoidedZones) != 1 || out.AvoidedZones[0] != "sk" {
+		t.Errorf("baseline conflicts: %v", out.AvoidedZones)
+	}
+	for i, n := range []int{1, 2, 0} {
+		if got := out.Routes[i].CrossedZones; got == nil || len(got) != n {
+			t.Errorf("route %d crosses %v, want %d zone(s)", i, got, n)
+		}
+	}
+}
