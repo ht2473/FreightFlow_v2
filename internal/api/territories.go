@@ -25,6 +25,11 @@ func territoryRow(r territory.Row) gen.TerritoryRow {
 		ParentName: optStr(r.ParentName), AreaKm2: r.AreaKm2, Population: optInt(r.Population),
 		PopulationYear: optInt(r.PopulationYear), Density: optNum(r.Density()), Facilities: r.Facilities,
 		BuildingAreaM2: r.BuildingM2, Poi: r.Poi, WorksActive: r.WorksActive,
+		Warehouses: gen.NewOptInt(r.Warehouses), EstimatedWarehouses: gen.NewOptInt(r.EstimatedWarehouses),
+		WarehouseFloorM2: optNum(r.WarehouseFloorM2),
+	}
+	for _, item := range r.ResidentsByYear {
+		out.ResidentsByYear = append(out.ResidentsByYear, gen.TerritoryPopulation{Year: item.Year, Value: item.Value})
 	}
 	if r.ParentID != nil {
 		out.ParentId = gen.NewOptUUID(*r.ParentID)
@@ -63,6 +68,7 @@ func (s *Server) GetTerritory(ctx context.Context, p gen.GetTerritoryParams) (*g
 		ParentId: row.ParentId, ParentName: row.ParentName, AreaKm2: row.AreaKm2, Population: row.Population,
 		PopulationYear: row.PopulationYear, Density: row.Density, Facilities: row.Facilities,
 		BuildingAreaM2: row.BuildingAreaM2, Poi: row.Poi, WorksActive: row.WorksActive,
+		Warehouses: row.Warehouses, EstimatedWarehouses: row.EstimatedWarehouses, WarehouseFloorM2: row.WarehouseFloorM2,
 		Geometry: geom, Bbox: t.BBox[:], Summary: *areaSummary(t.Summary),
 		PopulationSeries: make([]gen.TerritoryProfilePopulationSeriesItem, len(t.Population)),
 		Children:         make([]gen.TerritoryRow, len(t.Children)),

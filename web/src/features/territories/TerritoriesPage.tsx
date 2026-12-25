@@ -1,5 +1,14 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronRight,
+  Columns3,
+  RotateCcw,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
@@ -8,6 +17,7 @@ import { Button, EmptyState, PageHeader, Section, Select, Skeleton, TextField } 
 import { SegmentedControl } from "@/shared/ui/navigation";
 import t from "../facilities/facilities.module.css";
 
+import { Comparison } from "./Comparison";
 import { districtName, formatSort, parseSort, sortRows, type TerritorySearch } from "./search";
 import s from "./territories.module.css";
 
@@ -173,15 +183,31 @@ function Territories() {
   );
   const reset = () => set({ q: undefined, districtGroup: undefined, sort: undefined });
   const filtered = Boolean(search.q || group || search.sort);
-  const year = list.data?.find((r) => r.populationYear)?.populationYear;
+  const years = [...new Set(list.data?.flatMap((r) => (r.populationYear ? [r.populationYear] : [])))];
+  const year = years.length === 1 ? years[0] : undefined;
+  const compared = [...new Set(search.compare?.split(","))]
+    .slice(0, 4)
+    .flatMap((id) => list.data?.filter((r) => r.id === id) ?? []);
+  const compare = (ids: string[]) => set({ compare: ids.join(",") || undefined });
 
   return (
     <>
       <PageHeader
         illustration={kind === "okrug" ? "boundary" : "districts"}
         title="Территории"
+        actions={
+          compared.length < 2 && list.data && list.data.length >= 2 ? (
+            <Button onPress={() => compare([...new Set([...rows, ...(list.data ?? [])])].slice(0, 2).map((r) => r.id))}>
+              <Columns3 size={15} aria-hidden />
+              Сравнить территории
+            </Button>
+          ) : undefined
+        }
         subtitle="Выберите территорию для просмотра карты и показателей."
       />
+      {compared.length >= 2 && list.data && (
+        <Comparison all={list.data} selected={compared} change={compare} received={list.dataUpdatedAt} />
+      )}
       <Section>
         <div className={s.controls}>
           <div className={s.toolbar} data-level={kind} data-expanded={expanded}>
@@ -197,6 +223,7 @@ function Territories() {
                 onChange={(k) =>
                   set({
                     kind: k === "district" ? undefined : "okrug",
+                    compare: undefined,
                     q: undefined,
                     districtGroup: undefined,
                     sort: sort.id === "parent" ? undefined : search.sort,
@@ -281,7 +308,8 @@ function Territories() {
               onSort={(next) => set({ sort: formatSort(next) })}
             />
             <p className={s.note}>
-              Население по Росстату{year ? ` на 1 января ${year} г.` : " (год не указан)"}
+              Население по Росстату
+              {year ? ` на 1 января ${year} г.` : years.length ? " за разные годы" : " (год не указан)"}
               {kind === "okrug" && ", сумма по районам"}. Объекты по реестру.{" "}
               {full ? "Инфраструктура и работы" : "Работы"} в границах территории.
             </p>

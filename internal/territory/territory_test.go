@@ -31,6 +31,10 @@ func TestListAndProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, err := pool.Exec(ctx, `UPDATE infra.facility SET type_code = 'cold_storage', floor_area_m2 = 1200
+		WHERE district_id = $1 AND status = 'active'`, district); err != nil {
+		t.Fatal(err)
+	}
 	list, err := svc.List(ctx, "")
 	if err != nil {
 		t.Fatal(err)
@@ -49,6 +53,10 @@ func TestListAndProfile(t *testing.T) {
 	}
 	if d.Population == nil || *d.Population != 91000 || *d.PopulationYear != 2025 || d.Density() == nil {
 		t.Errorf("население района %+v", d)
+	}
+	if d.Warehouses != d.Facilities || d.EstimatedWarehouses != d.Warehouses || d.WarehouseFloorM2 == nil ||
+		*d.WarehouseFloorM2 != 1200*float64(d.Facilities) || len(d.ResidentsByYear) != 2 || d.ResidentsByYear[0].Year != 2024 {
+		t.Errorf("склады и население района %+v", d)
 	}
 	if o.Population == nil || *o.Population != 91000 || o.Facilities < d.Facilities || d.Facilities == 0 {
 		t.Errorf("округ %+v, район %+v", o, d)

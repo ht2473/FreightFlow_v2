@@ -342,3 +342,60 @@
     overflow-wrap: anywhere;
   }
 }
+
+.picks,
+.target {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.pick {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  align-items: end;
+}
+.pick > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+.target {
+  margin-block: 16px;
+  align-items: center;
+}
+.target .note {
+  margin: 0;
+}
+.override {
+  margin-bottom: 16px;
+}
+.override summary {
+  cursor: pointer;
+  color: var(--acc-tx);
+}
+.override .note {
+  margin: 12px 0;
+}
+.matrix {
+  overflow: auto;
+}
+.matrix table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.matrix table th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 125px;
+}
+.matrix table th:first-child {
+  position: sticky;
+  left: 0;
+  max-width: 30vw;
+  box-shadow: 1px 0 var(--line);
+}
+.matrix tbody tr:last-child td {
+  font-weight: 600;
+  color: var(--acc-tx);
+}

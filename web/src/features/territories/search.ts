@@ -6,6 +6,7 @@ export const territorySearchSchema = z.object({
   kind: z.enum(["district", "okrug"]).optional().catch(undefined),
   view: z.literal("full").optional().catch(undefined),
   districtGroup: z.string().optional().catch(undefined),
+  compare: z.string().max(148).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
   sort: z.string().optional().catch(undefined),
 });

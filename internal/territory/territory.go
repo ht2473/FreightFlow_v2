@@ -45,12 +45,16 @@ type Row struct {
 	ParentName *string
 	AreaKm2    float64
 	// Population — население на 1 января последнего года (у округа — сумма районов).
-	Population     *int
-	PopulationYear *int
-	Facilities     int
-	BuildingM2     float64
-	Poi            int
-	WorksActive    int
+	Population          *int
+	PopulationYear      *int
+	Facilities          int
+	BuildingM2          float64
+	Poi                 int
+	WorksActive         int
+	Warehouses          int
+	EstimatedWarehouses int
+	WarehouseFloorM2    *float64
+	ResidentsByYear     []YearValue
 }
 
 // Density — плотность населения, чел./км².
@@ -78,28 +82,44 @@ type Profile struct {
 	Summary    *facility.AreaSummary
 }
 
+// PopulationSQL возвращает сопоставимые значения на 1 января. Сумма по округу
+// определена только при наличии всех его районов в том же году. Две записи
+// на одну современную границу неоднозначны, их не складываем.
+const PopulationSQL = `
+	WITH annual AS (
+		SELECT area_id, year, min(value) AS value FROM territory.population
+		WHERE kind = 'january1' AND area_id IS NOT NULL
+		GROUP BY area_id, year HAVING count(*) = 1
+	)
+	SELECT a.area_id, a.year, a.value FROM annual a
+	JOIN territory.admin_area d ON d.id = a.area_id AND d.kind IN ('district', 'region')
+	UNION ALL
+	SELECT d.parent_id, p.year, sum(p.value)::int
+	FROM territory.admin_area d JOIN annual p ON p.area_id = d.id
+	WHERE d.kind = 'district' AND d.parent_id IS NOT NULL
+	GROUP BY d.parent_id, p.year
+	HAVING count(*) = (SELECT count(*) FROM territory.admin_area c
+	                   WHERE c.parent_id = d.parent_id AND c.kind = 'district')`
+
 // Объекты — по привязке реестра к округу и району; инфраструктура и работы — по границе.
 const rowsHead = `
-	WITH pop AS (
-		SELECT DISTINCT ON (area_id) area_id, year, value FROM territory.population
-		WHERE kind = 'january1' AND area_id IS NOT NULL ORDER BY area_id, year DESC
-	)
+	WITH pop AS (` + PopulationSQL + `)
 	SELECT a.id, a.kind, a.name, a.short_name, a.parent_id, coalesce(p.short_name, p.name), a.area_km2,
-	       CASE a.kind WHEN 'district' THEN dp.value ELSE op.value END,
-	       CASE a.kind WHEN 'district' THEN dp.year ELSE op.year END,
-	       fc.n, fc.m2, poi.n, rw.n`
+	       h.series, fc.n, fc.m2, poi.n, rw.n, fc.stores, fc.estimated, fc.floor_m2`
 
 const rowsFrom = `
 	FROM territory.admin_area a
 	LEFT JOIN territory.admin_area p ON p.id = a.parent_id
-	LEFT JOIN pop dp ON dp.area_id = a.id
+	LEFT JOIN (
+		SELECT area_id, jsonb_agg(jsonb_build_object('Year', year, 'Value', value) ORDER BY year) AS series
+		FROM pop GROUP BY area_id
+	) h ON h.area_id = a.id
 	LEFT JOIN LATERAL (
-		SELECT sum(pop.value)::int AS value, max(pop.year)::int AS year
-		FROM territory.admin_area d JOIN pop ON pop.area_id = d.id
-		WHERE a.kind = 'okrug' AND d.parent_id = a.id
-	) op ON true
-	LEFT JOIN LATERAL (
-		SELECT count(*)::int AS n, coalesce(sum(f.building_area_m2), 0)::float8 AS m2 FROM infra.facility f
+		SELECT count(*)::int AS n, coalesce(sum(f.building_area_m2), 0)::float8 AS m2,
+		       count(*) FILTER (WHERE f.type_code IN ('warehouse','cold_storage')) AS stores,
+		       count(*) FILTER (WHERE f.type_code IN ('warehouse','cold_storage') AND f.floor_area_m2 > 0) AS estimated,
+		       sum(f.floor_area_m2) FILTER (WHERE f.type_code IN ('warehouse','cold_storage') AND f.floor_area_m2 > 0) AS floor_m2
+		FROM infra.facility f
 		WHERE f.status = 'active' AND (a.kind = 'district' AND f.district_id = a.id OR a.kind <> 'district' AND f.okrug_id = a.id)
 	) fc ON true
 	LEFT JOIN LATERAL (
@@ -111,10 +131,14 @@ const rowsFrom = `
 	) rw ON true`
 
 func scanRow(r pgx.Row, x *Row, extra ...any) error {
-	return r.Scan(append([]any{
-		&x.ID, &x.Kind, &x.Name, &x.ShortName, &x.ParentID, &x.ParentName, &x.AreaKm2, &x.Population,
-		&x.PopulationYear, &x.Facilities, &x.BuildingM2, &x.Poi, &x.WorksActive,
+	err := r.Scan(append([]any{
+		&x.ID, &x.Kind, &x.Name, &x.ShortName, &x.ParentID, &x.ParentName, &x.AreaKm2, &x.ResidentsByYear, &x.Facilities, &x.BuildingM2, &x.Poi, &x.WorksActive, &x.Warehouses, &x.EstimatedWarehouses, &x.WarehouseFloorM2,
 	}, extra...)...)
+	if n := len(x.ResidentsByYear); n > 0 {
+		last := x.ResidentsByYear[n-1]
+		x.Population, x.PopulationYear = &last.Value, &last.Year
+	}
+	return err
 }
 
 func (s *Service) rows(ctx context.Context, where string, args ...any) ([]Row, error) {
@@ -159,18 +183,7 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT year, sum(value)::int FROM territory.population
-		WHERE kind = 'january1' AND area_id IN (SELECT $1::uuid UNION SELECT id FROM territory.admin_area WHERE parent_id = $1)
-		GROUP BY year ORDER BY year`, id)
-	if err != nil {
-		return nil, err
-	}
-	if p.Population, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (YearValue, error) {
-		var v YearValue
-		return v, r.Scan(&v.Year, &v.Value)
-	}); err != nil {
-		return nil, err
-	}
+	p.Population = p.ResidentsByYear
 	if p.Kind == "okrug" {
 		if p.Children, err = s.rows(ctx, `a.parent_id = $1 AND a.kind = 'district'`, id); err != nil {
 			return nil, err

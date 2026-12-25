@@ -1,5 +1,7 @@
 package analytics
 
+import "freightflow/internal/territory"
+
 // areas — границы уровней: районы, округа и Москва целиком (entity «moscow»).
 const areas = `
 	WITH a AS (
@@ -26,20 +28,15 @@ var territoryLevels = []string{LevelDistrict, LevelOkrug, LevelCity}
 
 var territoryMetrics = []Metric{
 	{
-		Code: "territory.population", Title: "Население", Unit: "чел.", Levels: territoryLevels, Version: 1,
+		Code: "territory.population", Title: "Население", Unit: "чел.", Levels: territoryLevels, Version: 2,
 		Formula: "численность на 1 января последнего года; округ — сумма районов",
 		Method: "Росстат, база показателей муниципальных образований (численность постоянного населения на 1 января). " +
-			"Для округа — сумма районов за один год; для Москвы — значение по городу.",
+			"Для округа — сумма всех районов за последний полный год; для Москвы — значение по городу.",
 		Domains: []string{"statistics", "territory"},
 		Compute: areas + `,
-		p AS (SELECT DISTINCT ON (area_id) area_id, year, value FROM territory.population
-		      WHERE kind = 'january1' AND area_id IS NOT NULL ORDER BY area_id, year DESC)
-		SELECT a.level, a.entity, NULL::date,
-		       CASE a.kind WHEN 'okrug' THEN (SELECT sum(p2.value) FROM territory.admin_area d JOIN p p2 ON p2.area_id = d.id
-		                                      WHERE d.parent_id = a.id)
-		            ELSE p.value END::float8,
-		       jsonb_build_object('year', CASE a.kind WHEN 'okrug' THEN (SELECT max(p2.year) FROM territory.admin_area d
-		                                      JOIN p p2 ON p2.area_id = d.id WHERE d.parent_id = a.id) ELSE p.year END)
+		annual AS (` + territory.PopulationSQL + `),
+		p AS (SELECT DISTINCT ON (area_id) area_id, year, value FROM annual ORDER BY area_id, year DESC)
+		SELECT a.level, a.entity, NULL::date, p.value::float8, jsonb_build_object('year', p.year)
 		FROM a LEFT JOIN p ON p.area_id = a.id`,
 	},
 	{
@@ -54,7 +51,7 @@ var territoryMetrics = []Metric{
 		GROUP BY a.level, a.entity`,
 	},
 	{
-		Code: "territory.warehouse_density", Title: "Плотность складских площадей", Unit: "м²/км²", Levels: territoryLevels,
+		Code: "territory.warehouse_density", Title: "Плотность застройки объектов реестра", Unit: "м²/км²", Levels: territoryLevels,
 		Version: 1, Formula: "Σ площади застройки объектов реестра / площадь территории",
 		Method:  "Площадь застройки — по контурам зданий объектов реестра (OSM); площадь территории — по границе OSM.",
 		Domains: []string{"facility", "territory"},
@@ -65,7 +62,7 @@ var territoryMetrics = []Metric{
 		GROUP BY a.level, a.entity, a.area_km2`,
 	},
 	{
-		Code: "territory.warehouse_per_1000", Title: "Складские площади на 1000 жителей", Unit: "м²", Levels: territoryLevels,
+		Code: "territory.warehouse_per_1000", Title: "Застройка объектов на 1000 жителей", Unit: "м²", Levels: territoryLevels,
 		Version: 1, Formula: "Σ площади застройки объектов / население × 1000",
 		Method: "Площадь застройки объектов реестра на 1000 жителей (население — показатель «Население»). " +
 			"В районах с малым населением (промзоны) значение велико — это свойство показателя.",
