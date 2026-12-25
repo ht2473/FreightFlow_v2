@@ -45,7 +45,7 @@ function Spaces() {
     <>
       <PageHeader
         title="Рабочие пространства"
-        illustration="team"
+        illustration="workspaces"
         actions={
           <Button variant="primary" size="sm" isDisabled={!list.isSuccess} onPress={() => setCreating(true)}>
             <Plus size={15} aria-hidden />
