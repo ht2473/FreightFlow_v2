@@ -66,8 +66,10 @@ type Params struct {
 	// ZoneOverrides — решение по зоне в сценарии: true — открыта для профиля, false — закрыта.
 	ZoneOverrides map[string]bool `json:"zoneOverrides,omitempty"`
 	Closures      []Closure       `json:"closures,omitempty"`
-	NewFacility   *NewFacility    `json:"newFacility,omitempty"`
-	Targets       []string        `json:"targets"`
+	// ClosedFacilityID — исключение из обслуживания, без изменения дорожного графа и реестра.
+	ClosedFacilityID *uuid.UUID   `json:"closedFacilityId,omitempty"`
+	NewFacility      *NewFacility `json:"newFacility,omitempty"`
+	Targets          []string     `json:"targets"`
 	// IsochroneMinutes — контуры изохрон; IsochroneFacilities — объекты реестра, от которых они
 	// строятся (и от нового объекта, если он задан).
 	IsochroneMinutes    []int       `json:"isochroneMinutes,omitempty"`
@@ -90,7 +92,7 @@ func inBounds(lon, lat float64) bool {
 }
 
 // Validate проверяет параметры и приводит их к каноническому виду (цели по порядку, контуры по
-// возрастанию). Сценарий должен что-то менять: перекрытие, решение по зоне или новый объект.
+// возрастанию). Сценарий должен что-то менять: перекрытие, решение по зоне, открытие или закрытие объекта.
 func (p *Params) Validate() error {
 	if p.Profile == "" {
 		return invalid("не выбран профиль ТС")
@@ -136,10 +138,13 @@ func (p *Params) Validate() error {
 			f.Name = "Новый объект"
 		}
 	}
+	if p.ClosedFacilityID != nil && *p.ClosedFacilityID == uuid.Nil {
+		return invalid("не выбран объект для закрытия")
+	}
 	if len(p.IsochroneFacilities) > maxIsochroneFacilities {
 		return invalid("изохроны строятся не больше чем от %d объектов", maxIsochroneFacilities)
 	}
-	if len(p.IsochroneMinutes) == 0 && (len(p.IsochroneFacilities) > 0 || p.NewFacility != nil) {
+	if len(p.IsochroneMinutes) == 0 && (len(p.IsochroneFacilities) > 0 || p.NewFacility != nil || p.ClosedFacilityID != nil) {
 		p.IsochroneMinutes = []int{15, 30, 45}
 	}
 	if len(p.IsochroneMinutes) > maxIsochroneContours {
@@ -152,8 +157,8 @@ func (p *Params) Validate() error {
 	}
 	slices.Sort(p.IsochroneMinutes)
 	p.IsochroneMinutes = slices.Compact(p.IsochroneMinutes)
-	if len(p.Closures) == 0 && len(p.ZoneOverrides) == 0 && p.NewFacility == nil {
-		return invalid("сценарий ничего не меняет: задайте перекрытие, правило зоны или новый объект")
+	if len(p.Closures) == 0 && len(p.ZoneOverrides) == 0 && p.NewFacility == nil && p.ClosedFacilityID == nil {
+		return invalid("сценарий ничего не меняет: задайте перекрытие, правило зоны, открытие или закрытие объекта")
 	}
 	return nil
 }
@@ -237,8 +242,10 @@ type Summary struct {
 	Targets  []TargetSummary `json:"targets"`
 	Closures []ClosureInfo   `json:"closures"`
 	// NewFacility — время нового объекта до целей (база и сценарий).
-	NewFacility []EntityTime `json:"newFacility,omitempty"`
-	Isochrones  []IsoSummary `json:"isochrones,omitempty"`
+	NewFacility        []EntityTime `json:"newFacility,omitempty"`
+	ClosedFacilityName string       `json:"closedFacilityName,omitempty"`
+	Coverage           []IsoSummary `json:"coverage,omitempty"`
+	Isochrones         []IsoSummary `json:"isochrones,omitempty"`
 	// Zones — решения по зонам базы и сценария (учёт правил зон).
 	Zones []ZoneChange `json:"zones,omitempty"`
 	// BaseReused — база взята из показателей доступности (тот же граф, без правил зон).

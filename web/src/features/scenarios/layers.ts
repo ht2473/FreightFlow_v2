@@ -51,7 +51,15 @@ function pointLayers(source: string, p: Palette): LayerSpecification[] {
       source,
       paint: {
         "circle-radius": ["match", ["get", "kind"], "new", 9, 7],
-        "circle-color": ["match", ["get", "kind"], "new", color(p, "acc"), color(p, "cat2")],
+        "circle-color": [
+          "match",
+          ["get", "kind"],
+          "new",
+          color(p, "acc"),
+          "closed",
+          color(p, "crit"),
+          color(p, "cat2"),
+        ],
         "circle-stroke-color": color(p, "panel"),
         "circle-stroke-width": 2,
       },

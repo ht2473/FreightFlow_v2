@@ -162,7 +162,7 @@ func (s *Service) runJob(ctx context.Context, id uuid.UUID, jobID int64) error {
 	return errors.Join(err, werr)
 }
 
-// Добавление объекта само по себе не меняет граф, ограничения или цели маршрутов.
+// Изменение состава объектов само по себе не меняет граф, ограничения или цели маршрутов.
 func sameNetwork(p Params) bool {
 	return len(p.Closures) == 0 && (!p.Zones || len(p.ZoneOverrides) == 0)
 }
@@ -196,7 +196,11 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 		points[i] = e.point
 	}
 	base, scen := &variant{}, &variant{}
-	summary := &Summary{Facilities: len(ents)}
+	closing, err := s.closingName(ctx, p)
+	if err != nil {
+		return nil, &built, err
+	}
+	summary := &Summary{Facilities: len(ents), ClosedFacilityName: closing}
 	if p.NewFacility != nil {
 		summary.Facilities--
 	}
@@ -281,6 +285,12 @@ func (s *Service) compute(ctx context.Context, sc *Scenario) (*Summary, *time.Ti
 		return nil, &built, err
 	}
 	summary.Isochrones = isos
+	if p.ClosedFacilityID != nil || p.NewFacility != nil {
+		summary.Coverage, err = s.coverage(ctx, sc)
+		if err != nil {
+			return nil, &built, err
+		}
+	}
 
 	tr.stage(ctx, "Сохранение")
 	err = db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -568,8 +578,13 @@ func isoOrigins(p Params) []string {
 	if p.NewFacility != nil {
 		out = append(out, newEntity)
 	}
+	if p.ClosedFacilityID != nil {
+		out = append(out, p.ClosedFacilityID.String())
+	}
 	for _, id := range p.IsochroneFacilities {
-		out = append(out, id.String())
+		if !slices.Contains(out, id.String()) {
+			out = append(out, id.String())
+		}
 	}
 	return out
 }
@@ -631,7 +646,8 @@ func (s *Service) isochrones(ctx context.Context, tr *tracker, sc *Scenario, pro
 			name string
 			v    *variant
 		}{{"base", base}, {"scenario", scen}} {
-			if ok && v.v.blocked[i] {
+			closed := p.ClosedFacilityID != nil && v.name == "scenario" && p.ClosedFacilityID.String() == o
+			if closed || (ok && v.v.blocked[i]) {
 				tr.add(ctx, 1)
 				continue
 			}
@@ -665,13 +681,14 @@ func (s *Service) isochrones(ctx context.Context, tr *tracker, sc *Scenario, pro
 		}
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT i.origin, coalesce(f.name, $2, ''), i.minutes,
+		SELECT i.origin, CASE WHEN i.origin = 'new' THEN $2::text ELSE coalesce(f.name, ft.name, '') END, i.minutes,
 		       coalesce(sum(i.area_km2) FILTER (WHERE i.variant = 'base'), 0),
 		       coalesce(sum(i.area_km2) FILTER (WHERE i.variant = 'scenario'), 0)
 		FROM scenario.isochrone i
 		LEFT JOIN infra.facility f ON f.id = nullif(i.origin, 'new')::uuid
+		LEFT JOIN ref.facility_type ft ON ft.code = f.type_code
 		WHERE i.scenario_id = $1
-		GROUP BY i.origin, f.name, i.minutes ORDER BY i.origin, i.minutes`, sc.ID, newName(p))
+		GROUP BY i.origin, f.name, ft.name, i.minutes ORDER BY i.origin, i.minutes`, sc.ID, newName(p))
 	if err != nil {
 		return nil, err
 	}

@@ -320,6 +320,55 @@ func TestScenarioRun(t *testing.T) {
 	if fr.calls.Load()-before != 1 || fr.isoReqs.Load()-prevIso != 1 || gotNew.Summary.Targets[0].Affected != 0 || len(gotNew.Summary.Isochrones) != 1 || gotNew.Summary.Isochrones[0].BaseKm2 != gotNew.Summary.Isochrones[0].ScenarioKm2 {
 		t.Fatalf("unexpected new facility result: %+v", gotNew.Summary)
 	}
+	if len(gotNew.Summary.Coverage) != 1 || gotNew.Summary.Coverage[0].BaseKm2 != 0 || gotNew.Summary.Coverage[0].ScenarioKm2 <= 0 {
+		t.Fatalf("покрытие нового объекта %+v", gotNew.Summary.Coverage)
+	}
+	absent := uuid.New()
+	if _, err := svc.Create(ctx, user, "Нет такого объекта", "", Params{Profile: "truck_12", ClosedFacilityID: &absent}); !errors.As(err, &inv) {
+		t.Fatalf("неизвестный объект: %v", err)
+	}
+	before = fr.calls.Load()
+	prevIso = fr.isoReqs.Load()
+	closed, err := svc.Create(ctx, user, "Закрытие", "", Params{Profile: "truck_12", ClosedFacilityID: &iso, IsochroneFacilities: []uuid.UUID{iso}, IsochroneMinutes: []int{15}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.run(ctx, closed.ID); err != nil {
+		t.Fatal(err)
+	}
+	after, err := svc.Get(ctx, user, closed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Summary == nil || after.Summary.ClosedFacilityName == "" || len(after.Summary.Coverage) != 1 || after.Summary.Coverage[0].BaseKm2 <= 0 ||
+		after.Summary.Coverage[0].ScenarioKm2 != 0 || after.Summary.Targets[0].Lost != 0 || fr.isoReqs.Load()-prevIso != 1 || fr.calls.Load() != before {
+		t.Fatalf("закрытие изменило дорожную сеть или неверный охват: %+v", after.Summary)
+	}
+	if _, err := svc.closingName(ctx, closed.Params); err != nil {
+		t.Fatalf("исходный объект должен остаться активным: %v", err)
+	}
+	// Перенос в ту же точку не меняет суммарную площадь. Добавление второй
+	// точки в тех же координатах не должно удваивать её.
+	var replacement NewFacility
+	if err := pool.QueryRow(ctx, `SELECT ST_X(point),ST_Y(point) FROM infra.facility WHERE id=$1`, iso).Scan(&replacement.Lon, &replacement.Lat); err != nil {
+		t.Fatal(err)
+	}
+	for _, closing := range []*uuid.UUID{&iso, nil} {
+		change, err := svc.Create(ctx, user, "Замена или дублирование", "", Params{Profile: "truck_12", ClosedFacilityID: closing, NewFacility: &replacement, IsochroneFacilities: []uuid.UUID{iso}, IsochroneMinutes: []int{15}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.run(ctx, change.ID); err != nil {
+			t.Fatal(err)
+		}
+		res, err := svc.Get(ctx, user, change.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Summary == nil || len(res.Summary.Coverage) != 1 || res.Summary.Coverage[0].BaseKm2 != res.Summary.Coverage[0].ScenarioKm2 || res.Summary.Coverage[0].BaseKm2 <= 0 {
+			t.Fatalf("зона обслуживания в тех же координатах изменилась: %+v", res.Summary)
+		}
+	}
 	queued, err := svc.Rerun(ctx, user, sc.ID)
 	if err != nil || queued.Summary != nil {
 		t.Fatalf("rerun: %v", err)

@@ -10,6 +10,7 @@ import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, Modal, Skeleton } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { RowsToggle } from "@/shared/ui/RowsToggle";
+import { SaveMaterial } from "@/shared/ui/SaveMaterial";
 import { Panorama } from "@/shared/ui/Scene";
 
 import { zoneName } from "../network/labels";
@@ -19,6 +20,7 @@ import {
   isActive,
   minutesText,
   type Scenario,
+  scenarioPassport,
   statusTitle,
   statusTone,
   type TargetKind,
@@ -70,7 +72,16 @@ function ScenarioResult() {
   const [showBase, setShowBase] = usePageState("showBase", false);
   const base = done && showBase;
   const palette = usePalette();
-  const isoFC = isochrones.data as FeatureCollection | undefined;
+  const coverage = !!sc?.summary?.coverage?.length;
+  const isoFC = useMemo(() => {
+    const geo = isochrones.data as FeatureCollection | undefined;
+    // У новой площадки есть изохрона на базовом графе, но до открытия она не обслуживает территорию.
+    if (!geo || !coverage) return geo;
+    return {
+      ...geo,
+      features: geo.features.filter((f) => f.properties?.variant !== "base" || f.properties?.origin !== "new"),
+    };
+  }, [isochrones.data, coverage]);
   const closureFC = closures.data as FeatureCollection | undefined;
   const origins = useMemo(() => {
     const out: Feature[] = [];
@@ -201,6 +212,7 @@ function ScenarioResult() {
                 </select>
               </label>
             )}
+            {(sc.params.newFacility || sc.params.closedFacilityId) && <CoverageBlock sc={sc} />}
             <TargetBlock summary={sc.summary.targets.find((t) => t.kind === kind)} />
             <NewFacilityBlock sc={sc} />
             <IsoBlock sc={sc} />
@@ -215,6 +227,25 @@ function ScenarioResult() {
               {sc.graphBuiltAt ? `, граф маршрутизации от ${dateTime(sc.graphBuiltAt)}` : ""}.
               {sc.summary.baseReused ? " Использована база с тем же графом." : ""}
             </p>
+            <details>
+              <summary className="disclosure learn">
+                <span>Паспорт расчёта</span>
+                <span className="disclosure-state" aria-hidden="true" />
+              </summary>
+              <p className={s.passport}>{scenarioPassport(sc)}</p>
+              <p className={s.muted}>
+                Источники — реестр действующих объектов FreightFlow и дорожный граф Valhalla. Модель сравнивает
+                доступность по сети. Фактический спрос и пропускная способность складов в оценку не входят.
+              </p>
+            </details>
+            <div className={s.actions}>
+              <SaveMaterial
+                kind="scenario"
+                title={sc.name}
+                href={`/scenarios/${sc.id}`}
+                passport={scenarioPassport(sc)}
+              />
+            </div>
           </>
         )}
         <Actions sc={sc} />
@@ -301,6 +332,14 @@ function ParamsBlock({ sc }: { sc: Scenario }) {
             </li>
           ))}
         </ul>
+      )}
+      {p.closedFacilityId && (
+        <p>
+          Закрытие ·{" "}
+          <Link to="/facilities/$facilityId" params={{ facilityId: p.closedFacilityId }}>
+            {sc.summary?.closedFacilityName ?? "Карточка объекта"}
+          </Link>
+        </p>
       )}
       {p.newFacility && !sc.summary?.newFacility?.length && <p>Новый объект · {p.newFacility.name}</p>}
     </section>
@@ -440,6 +479,60 @@ function NewFacilityBlock({ sc }: { sc: Scenario }) {
   );
 }
 
+function CoverageBlock({ sc }: { sc: Scenario }) {
+  const summary = sc.summary;
+  if (!summary) return null;
+  const facilities = summary.facilities + Number(!!sc.params.newFacility) - Number(!!sc.params.closedFacilityId);
+  return (
+    <section className={s.block}>
+      <h2>Охват выбранных объектов</h2>
+      <p>
+        Действующих объектов в реестре до и после изменения · {num(summary.facilities)} → {num(facilities)}
+      </p>
+      {summary.coverage?.length ? (
+        <>
+          <table className={s.comparison} aria-label="Зона обслуживания выбранных точек, км²">
+            <caption>Общая зона обслуживания, км²</caption>
+            <thead>
+              <tr>
+                <th scope="col">В пути</th>
+                <th scope="col">База</th>
+                <th scope="col">Сценарий</th>
+                <th scope="col">Δ, км²</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.coverage.map((r) => (
+                <tr key={r.minutes}>
+                  <th scope="row">{r.minutes} мин</th>
+                  <td>{num(r.baseKm2, 2)}</td>
+                  <td>{num(r.scenarioKm2, 2)}</td>
+                  <td>
+                    {r.scenarioKm2 > r.baseKm2 ? "+" : ""}
+                    {num(r.scenarioKm2 - r.baseKm2, 2)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className={s.muted}>
+            На карте и в расчёте охвата учитываются только выбранные действующие точки. Пересечения изохрон считаются
+            один раз. Для базы исключена новая точка, для сценария — закрытая.
+          </p>
+        </>
+      ) : (
+        <p className={s.muted}>
+          Зона обслуживания не рассчитана. Проверьте доступность точек и запустите расчёт повторно.
+        </p>
+      )}
+      <p className={s.muted}>
+        Время до целей сравнивается для одних и тех же координат. Открытие или закрытие объекта само по себе не меняет
+        проезд по дорогам.
+      </p>
+    </section>
+  );
+}
+
 function IsoBlock({ sc }: { sc: Scenario }) {
   const rows = sc.summary?.isochrones;
   if (!rows?.length) return null;
@@ -452,6 +545,9 @@ function IsoBlock({ sc }: { sc: Scenario }) {
   return (
     <section className={s.block}>
       <h2>Изохроны · площадь, км²</h2>
+      {sc.params.newFacility && (
+        <p className={s.muted}>Для новой точки показан возможный проезд на обоих графах, в том числе до открытия.</p>
+      )}
       {[...groups].map(([origin, group]) => (
         <table className={s.comparison} key={origin}>
           <caption>{group[0]?.name || "Без названия"}</caption>

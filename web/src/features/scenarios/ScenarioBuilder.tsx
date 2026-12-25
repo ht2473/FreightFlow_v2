@@ -16,7 +16,7 @@ import { useDebounced } from "@/shared/useDebounced";
 import { Sketch } from "../map/AreaTool";
 import { parseCenter } from "../map/state";
 import { passZoneLabel, passZones, zoneName } from "../network/labels";
-import { PlaceSearch } from "../network/PlaceSearch";
+
 import { type Closure, closureKindTitle, type TargetKind, targetKinds, targetTitle } from "./labels";
 import { builderOverlay, geoFeature, pointFeature } from "./layers";
 import { coordsOf, extentOf, MainMap, usePalette, useScenarioStyle } from "./ScenarioMap";
@@ -38,8 +38,8 @@ interface DraftClosure {
 interface IsoFacility {
   id: string;
   name: string;
-  lon: number;
-  lat: number;
+  lon?: number;
+  lat?: number;
 }
 
 const isoChoices = [15, 30, 45, 60];
@@ -105,6 +105,7 @@ function ScenarioBuilder() {
   const [targets, setTargets] = useState<Set<TargetKind>>(new Set(["mkad"]));
   const [isoMinutes, setIsoMinutes] = useState<Set<number>>(new Set([15, 30]));
   const [isoFacilities, setIsoFacilities] = useState<IsoFacility[]>([]);
+  const [closing, setClosing] = useState<IsoFacility | null>(null);
   const [tool, selectTool] = useState<Tool>(null);
   const [mobileOpen, setMobileOpen] = useState(true);
   const setTool = (next: Tool) => {
@@ -201,6 +202,22 @@ function ScenarioBuilder() {
         ? { name: p.newFacility.name ?? "Новый объект", lon: p.newFacility.lon, lat: p.newFacility.lat }
         : null,
     );
+    const closed = p.closedFacilityId;
+    setClosing(closed ? { id: closed, name: sc.summary?.closedFacilityName ?? closed } : null);
+    const ids = [...new Set(p.isochroneFacilities)].filter((id) => id !== closed);
+    setIsoFacilities(ids.map((id) => ({ id, name: id })));
+    for (const id of closed ? [...ids, closed] : ids) {
+      void fetchClient
+        .GET("/facilities/{facilityId}", { params: { path: { facilityId: id } } })
+        .then(({ data }) => {
+          if (!data) return;
+          const f = data.facility;
+          const restored = { id, name: f.name || f.address || f.typeName, ...f.point };
+          if (id === closed) setClosing((old) => (old?.id === id ? restored : old));
+          else setIsoFacilities((rows) => rows.map((row) => (row.id === id ? restored : row)));
+        })
+        .catch(() => toast.error("Не удалось загрузить одну из точек исходного сценария"));
+    }
     setTargets(new Set(p.targets));
     setIsoMinutes(new Set(p.isochroneMinutes ?? [15, 30]));
     setCopied(true);
@@ -264,7 +281,10 @@ function ScenarioBuilder() {
     if (facility) {
       points.push(pointFeature(facility.lon, facility.lat, { kind: "new" }));
     }
+    if (closing?.lon !== undefined && closing.lat !== undefined)
+      points.push(pointFeature(closing.lon, closing.lat, { kind: "closed" }));
     for (const f of isoFacilities) {
+      if (f.lon === undefined || f.lat === undefined) continue;
       points.push(pointFeature(f.lon, f.lat, { kind: "facility" }));
     }
     return builderOverlay(
@@ -272,7 +292,7 @@ function ScenarioBuilder() {
       points,
       palette,
     );
-  }, [closures, facility, isoFacilities, palette]);
+  }, [closures, facility, closing, isoFacilities, palette]);
   const style = useScenarioStyle(context, overlay);
 
   const zoneOverrides = Object.fromEntries(
@@ -280,8 +300,16 @@ function ScenarioBuilder() {
       .filter(([, v]) => v !== "keep")
       .map(([z, v]) => [z, v === "open"]),
   );
-  const changes = closures.length > 0 || facility !== null || (zones && Object.keys(zoneOverrides).length > 0);
-  const canRun = !!profile && name.trim() !== "" && changes && targets.size > 0 && !create.isPending;
+  const needsContours = !!(facility || closing || isoFacilities.length);
+  const changes =
+    !!closing || closures.length > 0 || facility !== null || (zones && Object.keys(zoneOverrides).length > 0);
+  const canRun =
+    !!profile &&
+    name.trim() !== "" &&
+    changes &&
+    (!needsContours || (isoMinutes.size > 0 && isoMinutes.size <= 4)) &&
+    targets.size > 0 &&
+    !create.isPending;
 
   const run = () => {
     if (!profile || !canRun) {
@@ -304,7 +332,8 @@ function ScenarioBuilder() {
     if (facility) {
       params.newFacility = facility;
     }
-    if (facility || isoFacilities.length > 0) {
+    if (closing) params.closedFacilityId = closing.id;
+    if (needsContours) {
       params.isochroneMinutes = [...isoMinutes].sort((a, b) => a - b);
       params.isochroneFacilities = isoFacilities.map((f) => f.id);
     }
@@ -510,6 +539,29 @@ function ScenarioBuilder() {
         </section>
 
         <section className={s.block}>
+          <h2>Закрытие объекта</h2>
+          <p className={s.muted}>
+            Объект перестанет обслуживать территорию только в сценарии. Чтобы оценить переезд, добавьте и новую точку.
+          </p>
+          {closing ? (
+            <div className={s.item}>
+              <span className={s.itemTitle}>{closing.name}</span>
+              <Button size="sm" onPress={() => setClosing(null)}>
+                Отменить закрытие
+              </Button>
+            </div>
+          ) : (
+            <RegistrySearch
+              label="Какой объект закрыть"
+              onSelect={(item) => {
+                setClosing(item);
+                setIsoFacilities((list) => list.filter((f) => f.id !== item.id));
+                setFit(extentOf([[item.lon, item.lat]]));
+              }}
+            />
+          )}
+        </section>
+        <section className={s.block}>
           <h2>Что считать</h2>
           <p className={s.muted}>Каждая цель увеличивает время расчёта. Задание можно отменить.</p>
           <div className={s.checks}>
@@ -533,41 +585,42 @@ function ScenarioBuilder() {
               </Checkbox>
             ))}
           </div>
-          <span className={s.muted}>Изохроны (от нового объекта и выбранных объектов)</span>
+          <span className={s.muted}>
+            Время в пути для оценки охвата. Новый и закрываемый объекты учтены автоматически. Добавьте другие точки
+            обслуживания, чтобы учесть перекрытие их зон.
+          </span>
           <div className={s.checks}>
-            {isoChoices.map((m) => (
-              <Checkbox
-                key={m}
-                isSelected={isoMinutes.has(m)}
-                onChange={(on) =>
-                  setIsoMinutes((ms) => {
-                    const next = new Set(ms);
-                    if (on) {
-                      next.add(m);
-                    } else {
-                      next.delete(m);
-                    }
-                    return next;
-                  })
-                }
-              >
-                {m} мин
-              </Checkbox>
-            ))}
+            {[...new Set([...isoChoices, ...isoMinutes])]
+              .sort((a, b) => a - b)
+              .map((m) => (
+                <Checkbox
+                  key={m}
+                  isSelected={isoMinutes.has(m)}
+                  onChange={(on) =>
+                    setIsoMinutes((ms) => {
+                      const next = new Set(ms);
+                      if (on) {
+                        next.add(m);
+                      } else {
+                        next.delete(m);
+                      }
+                      return next;
+                    })
+                  }
+                >
+                  {m} мин
+                </Checkbox>
+              ))}
           </div>
           {isoFacilities.length < maxIsoFacilities && (
-            <PlaceSearch
+            <RegistrySearch
               label="Объект реестра для изохрон"
-              onSelect={(p) => {
-                if (p.kind !== "facility") {
-                  toast.success("Изохроны строятся от объектов реестра");
+              onSelect={(item) => {
+                if (item.id === closing?.id || isoFacilities.some((f) => f.id === item.id)) {
+                  toast.error("Объект уже учтён в расчёте");
                   return;
                 }
-                setIsoFacilities((list) =>
-                  list.some((f) => f.id === p.ref)
-                    ? list
-                    : [...list, { id: p.ref, name: p.title, lon: p.point.lon, lat: p.point.lat }],
-                );
+                setIsoFacilities((list) => [...list, item]);
               }}
             />
           )}
@@ -606,6 +659,7 @@ function ScenarioBuilder() {
               {zones ? "С правилами зон" : "Без правил зон"}
               {closures.length > 0 ? ` · Перекрытий ${closures.length}` : ""}
               {facility ? " · Новый объект" : ""}
+              {closing ? " · Закрытие объекта" : ""}
             </span>
           </div>
         )}
@@ -616,8 +670,10 @@ function ScenarioBuilder() {
               : !profile
                 ? "Выберите профиль транспорта."
                 : !changes
-                  ? "Задайте перекрытие, новый объект или изменение правил зон."
-                  : "Выберите хотя бы одну цель доступности."}
+                  ? "Задайте перекрытие, открытие или закрытие объекта либо измените правила зон."
+                  : needsContours && (!isoMinutes.size || isoMinutes.size > 4)
+                    ? "Выберите от одного до четырёх интервалов для изохрон."
+                    : "Выберите хотя бы одну цель доступности."}
           </p>
         )}
         <Button variant="primary" onPress={run} isDisabled={!canRun}>
@@ -635,6 +691,11 @@ function ScenarioBuilder() {
           legend={
             !tool && (
               <>
+                {closing && (
+                  <span>
+                    <span className={s.swatch} style={{ background: "var(--crit)" }} /> закрываемый объект
+                  </span>
+                )}
                 <span>
                   <span className={s.lineSwatch} /> перекрытие
                 </span>
@@ -699,5 +760,40 @@ function ElementSearch({ onSelect }: { onSelect: (e: Schemas["ScenarioElement"])
         }
       }}
     />
+  );
+}
+
+/** Адреса и улицы не являются объектами реестра и не могут участвовать в расчёте охвата. */
+function RegistrySearch({ label, onSelect }: { label: string; onSelect: (item: Required<IsoFacility>) => void }) {
+  const [text, setText] = useState("");
+  const q = useDebounced(text.trim(), 200);
+  const enabled = q.length >= 2;
+  const query = $api.useQuery(
+    "get",
+    "/search/suggest",
+    { params: { query: { q, kind: ["facility"] } } },
+    { enabled, staleTime: 60_000 },
+  );
+  const options =
+    enabled && q === text.trim() ? (query.data ?? []).filter((f) => f.kind === "facility" && f.point) : [];
+  return (
+    <>
+      <SuggestField
+        label={label}
+        placeholder="Название объекта"
+        text={text}
+        onTextChange={setText}
+        pending={enabled && (query.isFetching || q !== text.trim())}
+        suggestions={options.map((f) => ({ id: f.ref, label: f.title, description: f.subtitle }))}
+        onSelect={(id) => {
+          const f = options.find((item) => item.ref === id);
+          if (f?.point) {
+            onSelect({ id, name: f.title, ...f.point });
+            setText("");
+          }
+        }}
+      />
+      {enabled && query.error && <p role="alert">{problemMessage(query.error)}</p>}
+    </>
   );
 }

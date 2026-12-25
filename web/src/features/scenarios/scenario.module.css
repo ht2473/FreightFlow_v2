@@ -564,3 +564,10 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+
+.passport {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 10px 0;
+  line-height: 1.6;
+}

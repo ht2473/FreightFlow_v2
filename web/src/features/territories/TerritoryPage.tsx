@@ -6,13 +6,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
-import { num } from "@/shared/format";
+import { dateTime, num } from "@/shared/format";
 import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, color, readPalette } from "@/shared/map/dataLayers";
 import { mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
 import { usePageState } from "@/shared/pageTrail";
 import { PageHeader, Section, Skeleton } from "@/shared/ui";
+import { SaveMaterial } from "@/shared/ui/SaveMaterial";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import f from "../facilities/facilities.module.css";
 import { area } from "../facilities/labels";
@@ -59,6 +60,12 @@ function Territory() {
         actions={
           p && (
             <div className={s.actions}>
+              <SaveMaterial
+                kind="territory"
+                title={p.name}
+                href={`/territories/${p.id}`}
+                passport={`Получено ${dateTime(new Date(q.dataUpdatedAt).toISOString())}. Площадь ${num(p.areaKm2, 1)} км². Население по Росстату (${p.populationYear ?? "год неизвестен"}) ${num(p.population)} чел. Объектов реестра ${num(p.facilities)}, из них складов ${num(p.warehouses)}.`}
+              />
               <Link
                 to="/map"
                 search={{ ...viewOf(p.bbox), l: "boundaries,facility_areas,facilities" }}

@@ -114,6 +114,9 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name, descriptio
 	if _, err := s.routing.ProfileByCode(ctx, p.Profile); err != nil {
 		return nil, invalid("неизвестный профиль ТС %q", p.Profile)
 	}
+	if _, err := s.closingName(ctx, p); err != nil {
+		return nil, err
+	}
 	// Элемент рейтинга раскрывается в участки сразу: следующий сетевой анализ перенумерует
 	// элементы, а сценарий должен пересчитываться с тем же перекрытием.
 	for i := range p.Closures {
@@ -358,12 +361,13 @@ func (s *Service) Isochrones(ctx context.Context, userID, id uuid.UUID) (json.Ra
 		SELECT jsonb_build_object('type', 'FeatureCollection', 'features', coalesce(jsonb_agg(jsonb_build_object(
 		           'type', 'Feature', 'geometry', ST_AsGeoJSON(i.geom, 6)::jsonb,
 		           'properties', jsonb_build_object('origin', i.origin, 'name',
-		               coalesce(f.name, sc.params->'newFacility'->>'name', ''), 'minutes', i.minutes,
+		               CASE WHEN i.origin='new' THEN sc.params->'newFacility'->>'name' ELSE coalesce(f.name, ft.name, '') END, 'minutes', i.minutes,
 		               'variant', i.variant, 'areaKm2', round(i.area_km2::numeric, 2)))
 		       ORDER BY i.origin, i.minutes DESC, i.variant), '[]'::jsonb))
 		FROM scenario.isochrone i
 		JOIN scenario.scenario sc ON sc.id = i.scenario_id
 		LEFT JOIN infra.facility f ON f.id = nullif(i.origin, 'new')::uuid
+		LEFT JOIN ref.facility_type ft ON ft.code = f.type_code
 		WHERE i.scenario_id = $1`, id).Scan(&out)
 	return out, err
 }

@@ -1,5 +1,5 @@
 import type { Schemas } from "@/shared/api/client";
-import { num, plural } from "@/shared/format";
+import { dateTime, num, plural } from "@/shared/format";
 
 export type Scenario = Schemas["Scenario"];
 export type TargetKind = Schemas["ScenarioTargetKind"];
@@ -96,6 +96,7 @@ export function paramsSummary(p: Params): string {
   if (p.newFacility) {
     parts.push("новый объект");
   }
+  if (p.closedFacilityId) parts.push("закрытие объекта");
   return parts.join(", ");
 }
 
@@ -106,4 +107,29 @@ export function areaChange(base: number, scenario: number): string {
   }
   const d = ((scenario - base) / base) * 100;
   return `${d > 0 ? "+" : d < 0 ? "−" : ""}${num(Math.abs(d), 1)} %`;
+}
+
+/** Сохранённая копия основных условий и результата остаётся читаемой после пересчёта. */
+export function scenarioPassport(sc: Scenario) {
+  const p = sc.params,
+    sum = sc.summary;
+  return [
+    `Расчёт ${dateTime(sc.finishedAt)} · граф ${dateTime(sc.graphBuiltAt)}.`,
+    `Профиль ${p.profile} · ${p.zones ? "с правилами зон" : "без правил зон"} · ${paramsSummary(p)}.`,
+    p.depart && `Отправление ${dateTime(p.depart)}.`,
+    p.newFacility &&
+      `Открытие · ${p.newFacility.name || "Новый объект"} (${num(p.newFacility.lat, 5)}, ${num(p.newFacility.lon, 5)}).`,
+    p.closedFacilityId && `Закрытие · ${sum?.closedFacilityName ?? p.closedFacilityId}.`,
+    ...(sum?.coverage ?? []).map(
+      (r) => `Охват за ${r.minutes} мин · ${num(r.baseKm2, 2)} → ${num(r.scenarioKm2, 2)} км².`,
+    ),
+    ...(sum?.targets ?? []).map(
+      (t) =>
+        `${targetTitle[t.kind]} · объекты с задержкой ${num(t.affected)}, потеряли доступ ${num(t.lost)}, получили доступ ${num(t.gained)}.`,
+    ),
+    "Охват относится только к выбранным точкам. Время в пути рассчитано по дорожной сети.",
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 4000);
 }
