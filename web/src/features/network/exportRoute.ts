@@ -40,3 +40,11 @@ export function saveFile(content: string, name: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+
+/** Выбранная линия первая для карты и оповещений. В файл по умолчанию попадает только она. */
+export function selectRoute(result: Result, index: number, includeOthers: boolean): Result {
+  const main = result.routes[index];
+  if (!main) return { ...result, routes: [] };
+  if (index === 0 && includeOthers) return result;
+  return { ...result, routes: includeOthers ? [main, ...result.routes.filter((_, i) => i !== index)] : [main] };
+}

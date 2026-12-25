@@ -340,3 +340,23 @@
   min-width: 0;
   align-self: end;
 }
+.summary[data-selected="true"] {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 4%, var(--panel));
+}
+.summary,
+.trip,
+.block {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trip {
+  grid-template-columns: minmax(0, 1fr);
+}
+.trip input[type="datetime-local"] {
+  max-width: 100%;
+  min-width: 0;
+}
+.exports {
+  flex-wrap: wrap;
+}

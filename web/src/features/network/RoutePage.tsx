@@ -23,8 +23,24 @@ import { Tabs } from "@/shared/ui/navigation";
 import { Panorama } from "@/shared/ui/Scene";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { layerStates, parseCenter } from "../map/state";
-import { routeGeoJSON, routeGPX, saveFile } from "./exportRoute";
+import { routeGeoJSON, routeGPX, saveFile, selectRoute } from "./exportRoute";
 import { passabilityFilter } from "./filters";
+import { Garage, Tariffs } from "./Garage";
+import { readTrip } from "./itinerary";
+import { JourneyReport } from "./JourneyReport";
+import {
+  asVehicle,
+  cost,
+  emptyRates,
+  emptyWindow,
+  moscowInput,
+  moscowISO,
+  parseWindows,
+  type Rates,
+  timetable,
+  type VehicleFields,
+  type WindowFields,
+} from "./journey";
 import {
   difference,
   duration,
@@ -37,6 +53,7 @@ import {
 } from "./labels";
 import { PlaceSearch } from "./PlaceSearch";
 import s from "./route.module.css";
+import { Stops } from "./Stops";
 import { startPoint } from "./search";
 import { Trips } from "./Trips";
 
@@ -74,16 +91,8 @@ function profileVehicle(p: Schemas["VehicleProfile"]): Vehicle {
   };
 }
 
-/** Значение поля ввода по-русски («3,5») в число. */
-function parseNum(v: string): number | undefined {
-  const n = Number(v.replace(",", ".").trim());
-  return v.trim() !== "" && Number.isFinite(n) ? n : undefined;
-}
-
-function nowLocal(): string {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 16);
+function nowLocal() {
+  return moscowInput(new Date().toISOString());
 }
 
 function RouteWorkspace() {
@@ -96,6 +105,7 @@ function RouteWorkspace() {
   const iso = $api.useMutation("post", "/routing/isochrone");
   // Начальная точка и режим — из адреса (переход из карточки объекта).
   const start = useSearch({ from: "/network" });
+  const shared = useMemo(() => readTrip(start.trip), [start.trip]);
   const startAt = startPoint(start);
   const target = parseCenter(start.to);
   const [destination, setDestination] = usePageState("destination", target);
@@ -108,30 +118,51 @@ function RouteWorkspace() {
   const [compareResult, setCompareResult] = useState<IsoResult | null>(null);
   const [onlyBlocking, setOnlyBlocking] = usePageState("onlyBlocking", true);
 
-  const [points, setPoints] = usePageState<[number, number][]>("points", startAt ? [startAt] : []);
+  const [points, setPoints] = usePageState<[number, number][]>("points", shared?.points ?? (startAt ? [startAt] : []));
   // Названия точек, найденных поиском: «долгота,широта» → адрес или объект.
   const [pointNames, setPointNames] = usePageState<Record<string, string>>(
     "pointNames",
     (target || startAt) && start.name ? { [String(target ?? startAt)]: start.name } : {},
   );
-  const [focus, setFocus] = usePageState<[number, number] | null>("focus", target ?? startAt);
-  const [profileCode, setProfileCode] = usePageState<string | null>("profileCode", null);
-  const [fields, setFields] = usePageState<Record<keyof Vehicle, string>>("fields", {
-    grossT: "",
-    payloadT: "",
-    axleLoadT: "",
-    heightM: "",
-    widthM: "",
-    lengthM: "",
-    ecoClass: "",
-    hazmat: "",
-  });
-  const [passes, setPasses] = usePageState<Set<string>>("passes", new Set());
-  const [depart, setDepart] = usePageState("depart", nowLocal);
-  const [computed, setResult] = useState<{ key: string; result: Result } | null>(null);
+  const [focus, setFocus] = usePageState<[number, number] | null>("focus", shared?.points[0] ?? target ?? startAt);
+  const [profileCode, setProfileCode] = usePageState<string | null>("profileCode", shared ? "custom" : null);
+  const [fields, setFields] = usePageState<VehicleFields>(
+    "fields",
+    shared?.fields ?? {
+      grossT: "",
+      payloadT: "",
+      axleLoadT: "",
+      heightM: "",
+      widthM: "",
+      lengthM: "",
+      ecoClass: "",
+      hazmat: "",
+    },
+  );
+  const [passes, setPasses] = usePageState<Set<string>>("passes", new Set(shared?.passes));
+  const [depart, setDepart] = usePageState("depart", shared ? moscowInput(shared.departure) : nowLocal);
+  const [windows, setWindows] = usePageState<WindowFields[]>("windows", shared?.windows ?? []);
+  const [rates, setRates] = usePageState<Rates>("rates", emptyRates);
+  const windowList = points.map((_, i) => (i ? (windows[i] ?? emptyWindow) : emptyWindow));
+  const departure = moscowISO(depart);
+  const stops = parseWindows(windowList, departure);
+  const [computed, setResult] = useState<{
+    key: string;
+    result: Result;
+    at: string;
+    selected: number;
+    graph?: Schemas["RoutingStatus"];
+  } | null>(null);
   const key = JSON.stringify([points, fields, [...passes], depart]);
-  const result = computed?.key === key ? computed.result : null;
-  const departure = Number.isFinite(Date.parse(depart)) ? new Date(depart).toISOString() : "";
+  const raw = computed?.key === key ? computed.result : null;
+  const selected = computed?.selected ?? 0;
+  const result = useMemo(() => (raw ? selectRoute(raw, selected, true) : null), [raw, selected]);
+  const primary = result?.routes[0];
+  const elapsed =
+    primary && stops
+      ? timetable(primary.legTimesS ?? (points.length === 2 ? [primary.timeS] : []), stops)?.elapsed
+      : undefined;
+  const validCost = cost(rates, 0, 0, "") !== null;
 
   // Профиль по умолчанию — «Грузовик 20 т» или первый в списке.
   useEffect(() => {
@@ -146,6 +177,9 @@ function RouteWorkspace() {
   });
 
   function addPoint(p: [number, number]) {
+    if (mode === "route" && points.length < maxPoints && destination && String(points.at(-1)) === String(destination)) {
+      setWindows([...windowList.slice(0, -1), emptyWindow, windowList.at(-1) ?? emptyWindow]);
+    }
     setPoints((ps) => {
       if (mode === "isochrone") return [p];
       if (ps.length >= maxPoints) return ps;
@@ -173,25 +207,12 @@ function RouteWorkspace() {
     });
   }
 
-  const vehicle: Vehicle | null = useMemo(() => {
-    const gross = parseNum(fields.grossT);
-    const height = parseNum(fields.heightM);
-    const width = parseNum(fields.widthM);
-    const length = parseNum(fields.lengthM);
-    if (gross === undefined || height === undefined || width === undefined || length === undefined) {
-      return null;
-    }
-    return {
-      grossT: gross,
-      heightM: height,
-      widthM: width,
-      lengthM: length,
-      payloadT: parseNum(fields.payloadT),
-      axleLoadT: parseNum(fields.axleLoadT),
-      ecoClass: parseNum(fields.ecoClass),
-      hazmat: fields.hazmat === "1",
-    };
-  }, [fields]);
+  const vehicle = useMemo(() => asVehicle(fields), [fields]);
+  function editFields(next: VehicleFields) {
+    setProfileCode("custom");
+    setFields(next);
+    reset();
+  }
 
   const passList = () =>
     [...passes].map((p) => {
@@ -210,7 +231,7 @@ function RouteWorkspace() {
         origin: { lon: first[0], lat: first[1] },
         vehicle: v,
         passes: passList(),
-        depart: new Date(depart).toISOString(),
+        depart: departure,
         minutes: [...minutes].sort((a, b) => a - b),
       });
       iso.mutate({ body: body(vehicle) }, { onSuccess: setIsoResult, onError: () => setIsoResult(null) });
@@ -230,11 +251,15 @@ function RouteWorkspace() {
           points: points.map(([lon, lat]) => ({ lon, lat })),
           vehicle,
           passes: passList(),
-          depart: new Date(depart).toISOString(),
-          alternates: 1,
+          depart: departure,
+          alternates: 2,
         },
       },
-      { onSuccess: (result) => setResult({ key, result }), onError: () => setResult(null) },
+      {
+        onSuccess: (result) =>
+          setResult({ key, result, selected: 0, at: new Date().toISOString(), graph: status.data }),
+        onError: () => setResult(null),
+      },
     );
   };
 
@@ -263,6 +288,7 @@ function RouteWorkspace() {
           selected={mode}
           onChange={(id) => {
             setMode(id as Mode);
+            setWindows([]);
             setDestination(null);
             setPoints((ps) => (id === "isochrone" ? ps.slice(0, 1) : ps));
             reset();
@@ -281,20 +307,22 @@ function RouteWorkspace() {
               fields,
               passes: [...passes],
               depart: departure,
+              windows: windowList,
+              rates,
             }}
-            route={result?.routes[0]}
+            route={primary ? { coordinates: primary.coordinates, timeS: elapsed ?? primary.timeS } : undefined}
             load={(t) => {
               reset();
               setDestination(null);
               setPoints(t.points);
               setPointNames(t.names);
               setFocus(t.points[0] ?? null);
-              setProfileCode(t.profile);
+              setProfileCode(t.profile ?? "custom");
               setFields(t.fields);
               setPasses(new Set(t.passes));
-              const dt = new Date(t.depart);
-              dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
-              setDepart(dt.toISOString().slice(0, 16));
+              setWindows(t.windows ?? []);
+              setRates(t.rates ?? emptyRates);
+              setDepart(moscowInput(t.depart));
             }}
           />
         )}
@@ -329,13 +357,14 @@ function RouteWorkspace() {
           ) : (
             <ol className={s.points}>
               {points.map(([lon, lat], i) => (
-                <li key={`${lon},${lat}`}>
+                <li key={`${pointLabel(i, points.length)}-${lon},${lat}`}>
                   <span className={s.pointMark}>{pointLabel(i, points.length)}</span>
                   <PointName lon={lon} lat={lat} name={pointNames[`${lon},${lat}`]} />
                   <IconButton
                     label={`Убрать точку ${pointLabel(i, points.length)}`}
                     onPress={() => {
                       if (i === points.length - 1) setDestination(null);
+                      setWindows(windowList.filter((_, j) => j !== i));
                       setPoints((ps) => ps.filter((_, j) => j !== i));
                       reset();
                     }}
@@ -369,6 +398,7 @@ function RouteWorkspace() {
               variant="ghost"
               onPress={() => {
                 setPoints([]);
+                setWindows([]);
                 setDestination(null);
                 setPointNames({});
                 reset();
@@ -381,11 +411,23 @@ function RouteWorkspace() {
 
         <section className={s.block}>
           <h2>Транспортное средство</h2>
+          <Garage
+            current={{ fields, passes: [...passes], rates }}
+            load={(p) => {
+              editFields(p.fields);
+              setRates(p.rates);
+              setPasses(new Set(p.passes));
+            }}
+          />
           <Select
             label="Профиль"
-            options={(profiles.data ?? []).map((p) => ({ id: p.code, label: p.name }))}
+            options={[
+              ...(profiles.data ?? []).map((p) => ({ id: p.code, label: p.name })),
+              { id: "custom", label: "Свои параметры" },
+            ]}
             value={profileCode}
             onChange={(code) => {
+              if (code === "custom") setProfileCode(code);
               const p = profiles.data?.find((x) => x.code === code);
               if (p) {
                 selectProfile(p);
@@ -397,32 +439,39 @@ function RouteWorkspace() {
             <TextField
               label="Масса (РММ), т"
               value={fields.grossT}
-              onChange={(v) => setFields({ ...fields, grossT: v })}
+              onChange={(v) => editFields({ ...fields, grossT: v })}
             />
             <TextField
               label="Грузоподъёмность, т"
               value={fields.payloadT}
-              onChange={(v) => setFields({ ...fields, payloadT: v })}
+              onChange={(v) => editFields({ ...fields, payloadT: v })}
             />
             <TextField
               label="Высота, м"
               value={fields.heightM}
-              onChange={(v) => setFields({ ...fields, heightM: v })}
+              onChange={(v) => editFields({ ...fields, heightM: v })}
             />
-            <TextField label="Ширина, м" value={fields.widthM} onChange={(v) => setFields({ ...fields, widthM: v })} />
-            <TextField label="Длина, м" value={fields.lengthM} onChange={(v) => setFields({ ...fields, lengthM: v })} />
+            <TextField label="Ширина, м" value={fields.widthM} onChange={(v) => editFields({ ...fields, widthM: v })} />
+            <TextField
+              label="Длина, м"
+              value={fields.lengthM}
+              onChange={(v) => editFields({ ...fields, lengthM: v })}
+            />
             <TextField
               label="Нагрузка на ось, т"
               value={fields.axleLoadT}
-              onChange={(v) => setFields({ ...fields, axleLoadT: v })}
+              onChange={(v) => editFields({ ...fields, axleLoadT: v })}
             />
             <TextField
               label="Экокласс"
               value={fields.ecoClass}
-              onChange={(v) => setFields({ ...fields, ecoClass: v })}
+              onChange={(v) => editFields({ ...fields, ecoClass: v })}
             />
           </div>
-          <Checkbox isSelected={fields.hazmat === "1"} onChange={(v) => setFields({ ...fields, hazmat: v ? "1" : "" })}>
+          <Checkbox
+            isSelected={fields.hazmat === "1"}
+            onChange={(v) => editFields({ ...fields, hazmat: v ? "1" : "" })}
+          >
             Опасный груз
           </Checkbox>
           <Switch isSelected={onlyBlocking} onChange={setOnlyBlocking}>
@@ -451,6 +500,7 @@ function RouteWorkspace() {
                           next.delete(id);
                         }
                         setPasses(next);
+                        reset();
                       }}
                     >
                       {k === "day" ? "дневной" : "ночной"}
@@ -461,9 +511,67 @@ function RouteWorkspace() {
               </div>
             ))}
           </fieldset>
-          <TextField label="Отправление" type="datetime-local" value={depart} onChange={setDepart} />
+          <TextField
+            label="Отправление"
+            description="По московскому времени"
+            type="datetime-local"
+            value={depart}
+            onChange={(v) => {
+              setDepart(v);
+              reset();
+            }}
+          />
+          {!departure && (
+            <p role="alert" className="notice notice-error">
+              Проверьте дату отправления.
+            </p>
+          )}
+          {!vehicle && profileCode && (
+            <p role="alert" className="notice notice-error">
+              Проверьте массу (0,5–100 т), высоту (1–6 м), ширину (1–4 м), длину (2–30 м) и экокласс (0–6).
+              Грузоподъёмность до 80 т и нагрузка на ось до 20 т не могут быть больше массы.
+            </p>
+          )}
         </section>
 
+        {mode === "route" && (
+          <section className={s.block}>
+            <h2>План рейса</h2>
+            {points.length >= 2 ? (
+              <Stops
+                points={points}
+                names={pointNames}
+                windows={windowList}
+                change={setWindows}
+                stops={stops}
+                vehicle={vehicle}
+                passes={passList()}
+                departure={departure}
+                reorder={(order) => {
+                  setPoints(order.map((i) => points[i] as [number, number]));
+                  setWindows(order.map((i) => windowList[i] ?? emptyWindow));
+                  reset();
+                }}
+              />
+            ) : (
+              <p className={s.muted}>
+                Добавьте точку назначения для настройки времени доставки. При двух и более промежуточных остановках
+                можно оптимизировать их порядок.
+              </p>
+            )}
+            {!stops && departure && (
+              <p className="notice notice-error" role="alert">
+                Проверьте границы окон и время обслуживания (целое число от 0 до 1440 минут).
+              </p>
+            )}
+            <Tariffs rates={rates} change={setRates} />
+            {!validCost && (
+              <p className="notice notice-error" role="alert">
+                Проверьте расход и тарифы.
+              </p>
+            )}
+          </section>
+        )}
         {mode === "isochrone" && (
           <section className={s.block}>
             <h2>Время в пути</h2>
@@ -514,6 +622,7 @@ function RouteWorkspace() {
             !departure ||
             !vehicle ||
             points.length < needed ||
+            (mode === "route" && (!stops || !validCost)) ||
             build.isPending ||
             iso.isPending
           }
@@ -534,6 +643,20 @@ function RouteWorkspace() {
         {mode === "route" && result?.routes[0] && (
           <p className={s.muted}>Чтобы сохранить параметры и настроить оповещение, откройте «Мои маршруты».</p>
         )}
+        {mode === "route" && computed && raw?.routes.length && stops ? (
+          <JourneyReport
+            key={computed.at}
+            result={raw}
+            selected={selected}
+            select={(i) => setResult({ ...computed, selected: i })}
+            at={computed.at}
+            graph={computed.graph}
+            stops={stops}
+            rates={rates}
+            names={pointNames}
+            plan={{ points, fields, passes: [...passes], departure, windows: windowList }}
+          />
+        ) : null}
         {mode === "route" && result && <Explanation result={result} points={points.length} />}
         {mode === "isochrone" && isoResult && (
           <IsochroneExplanation
@@ -561,6 +684,8 @@ function RouteWorkspace() {
 
 function Explanation({ result, points }: { result: Result; points: number }) {
   const main = result.routes[0];
+  const [all, setAll] = useState(false);
+  const exported = selectRoute(result, 0, all);
   const closed = result.zones.filter((z) => z.forbidden);
   return (
     <section className={s.result} aria-label="Результат">
@@ -625,7 +750,7 @@ function Explanation({ result, points }: { result: Result; points: number }) {
 
       {(result.avoidedZones.length > 0 || result.avoided.length > 0) && (
         <>
-          <h2>Что обойдено</h2>
+          <h2>Ограничения на пути легкового автомобиля</h2>
           {result.avoidedZones.length > 0 && (
             <p>
               Путь без ограничений проходит через закрытые зоны:{" "}
@@ -649,16 +774,23 @@ function Explanation({ result, points }: { result: Result; points: number }) {
         </>
       )}
       {closed.length === 0 && result.avoided.length === 0 && main && (
-        <p className={s.muted}>Ограничений и закрытых зон на пути нет.</p>
+        <p className={s.muted}>Закрытых зон и известных обходов не выявлено.</p>
       )}
       {main && (
-        <div className={s.exports}>
-          <Button size="sm" onPress={() => saveFile(routeGeoJSON(result), "route.geojson", "application/geo+json")}>
-            <Download size={14} aria-hidden /> GeoJSON
-          </Button>
-          <Button size="sm" onPress={() => saveFile(routeGPX(result), "route.gpx", "application/gpx+xml")}>
-            <Download size={14} aria-hidden /> GPX
-          </Button>
+        <div className={s.block}>
+          {result.routes.length > 1 && (
+            <Checkbox isSelected={all} onChange={setAll}>
+              Включить альтернативы в файлы
+            </Checkbox>
+          )}
+          <div className={s.exports}>
+            <Button size="sm" onPress={() => saveFile(routeGeoJSON(exported), "route.geojson", "application/geo+json")}>
+              <Download size={14} aria-hidden /> GeoJSON
+            </Button>
+            <Button size="sm" onPress={() => saveFile(routeGPX(exported), "route.gpx", "application/gpx+xml")}>
+              <Download size={14} aria-hidden /> GPX
+            </Button>
+          </div>
         </div>
       )}
     </section>

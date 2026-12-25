@@ -5,26 +5,19 @@ import { useSavedItems, vertex } from "@/shared/savedItems";
 import { Button, TextField } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
 import { Watch } from "../alerts/preset";
+import { passKeys, rateFields, vehicleFields, windowFields } from "./journey";
 import s from "./route.module.css";
 
-const field = z.string().max(48);
 const trip = z.object({
   name: z.string().trim().min(1).max(100),
   id: z.string().uuid(),
   points: vertex.array().min(2).max(25),
   names: z.record(z.string().max(80), z.string().max(500)),
-  profile: field.nullable(),
-  fields: z.object({
-    grossT: field,
-    payloadT: field,
-    axleLoadT: field,
-    heightM: field,
-    widthM: field,
-    lengthM: field,
-    ecoClass: field,
-    hazmat: field,
-  }),
-  passes: z.array(z.string().regex(/^(sk|ttk|mkad):(day|night)$/)).max(6),
+  profile: z.string().max(48).nullable(),
+  fields: vehicleFields,
+  passes: passKeys,
+  rates: rateFields.optional(),
+  windows: windowFields.array().max(25).optional(),
   depart: z.string().datetime(),
 });
 export type Journey = Omit<z.infer<typeof trip>, "id" | "name">;
@@ -45,8 +38,8 @@ export function Trips({
     <details className={s.trips}>
       <summary className="disclosure">Мои маршруты · {saved.items.length}</summary>
       <p className={s.muted}>
-        Точки, машина, пропуска и отправление сохраняются в этом браузере. После открытия проверьте дату и постройте
-        маршрут заново.
+        Точки, машина, пропуска, тарифы, отправление и окна доставки сохраняются в этом браузере. После открытия
+        проверьте дату и постройте маршрут заново.
       </p>
       {saved.items.map((t) => (
         <div className={s.trip} key={t.id}>

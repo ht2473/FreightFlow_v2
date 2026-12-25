@@ -6,6 +6,7 @@ import { parseCenter } from "../map/state";
  * (переход из карточки объекта: «Маршрут отсюда», «Изохроны»).
  */
 export const networkSearchSchema = z.object({
+  trip: z.string().max(8000).optional().catch(undefined),
   mode: z.enum(["route", "isochrone"]).optional().catch(undefined),
   to: z.string().max(64).optional().catch(undefined),
   from: z.string().optional().catch(undefined),
