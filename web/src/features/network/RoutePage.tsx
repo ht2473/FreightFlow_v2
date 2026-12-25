@@ -19,7 +19,7 @@ import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, Checkbox, IconButton, Select, Switch, TextField } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
 import { MapZoom } from "@/shared/ui/MapZoom";
-import { Tabs } from "@/shared/ui/navigation";
+import { SegmentedControl, Tabs } from "@/shared/ui/navigation";
 import { Panorama } from "@/shared/ui/Scene";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { layerStates, parseCenter } from "../map/state";
@@ -208,6 +208,13 @@ function RouteWorkspace() {
   }
 
   const vehicle = useMemo(() => asVehicle(fields), [fields]);
+  const restrictionFilter = useMemo(
+    () => (onlyBlocking && vehicle ? passabilityFilter(vehicle) : undefined),
+    [onlyBlocking, vehicle],
+  );
+  function chooseRoute(index: number) {
+    if (computed?.result.routes[index]) setResult({ ...computed, selected: index });
+  }
   function editFields(next: VehicleFields) {
     setProfileCode("custom");
     setFields(next);
@@ -648,7 +655,7 @@ function RouteWorkspace() {
             key={computed.at}
             result={raw}
             selected={selected}
-            select={(i) => setResult({ ...computed, selected: i })}
+            select={chooseRoute}
             at={computed.at}
             graph={computed.graph}
             stops={stops}
@@ -674,7 +681,9 @@ function RouteWorkspace() {
         result={mode === "route" ? result : null}
         isochrones={mode === "isochrone" ? isoResult : null}
         compare={mode === "isochrone" ? compareResult : null}
-        restrictionFilter={onlyBlocking && vehicle ? passabilityFilter(vehicle) : undefined}
+        restrictionFilter={restrictionFilter}
+        selected={selected}
+        chooseRoute={chooseRoute}
         focus={focus}
         onAdd={addPoint}
       />
@@ -880,6 +889,8 @@ function RouteMap({
   isochrones,
   compare,
   restrictionFilter,
+  selected,
+  chooseRoute,
   focus,
   onAdd,
 }: {
@@ -891,6 +902,8 @@ function RouteMap({
   isochrones: IsoResult | null;
   compare: IsoResult | null;
   restrictionFilter: ExpressionSpecification | undefined;
+  selected: number;
+  chooseRoute: (index: number) => void;
   focus: [number, number] | null;
   onAdd: (p: [number, number]) => void;
 }) {
@@ -969,16 +982,19 @@ function RouteMap({
       undefined,
     );
     const ring = (far?.geometry as unknown as { coordinates?: number[][][] } | undefined)?.coordinates?.[0];
-    const box = extent(ring ?? result?.routes[0]?.coordinates ?? []);
+    const box = extent(ring ?? result?.routes.flatMap((line) => line.coordinates) ?? []);
     if (!map || !box) {
       return;
     }
+    const space = Math.floor(map.getContainer().clientHeight / 3);
+    const edge = Math.min(48, space, Math.floor(map.getContainer().clientWidth / 4));
+    const bottom = Math.min(space, result && result.routes.length > 1 ? 124 : 52);
     map.fitBounds(
       [
         [box[0], box[1]],
         [box[2], box[3]],
       ],
-      { padding: 60, duration: 0 },
+      { padding: { top: edge, right: edge, bottom, left: edge }, duration: 0 },
     );
   }, [map, result, isochrones]);
 
@@ -997,11 +1013,29 @@ function RouteMap({
             </>
           )}
         </div>
-      ) : (
-        <div className={s.legend} aria-hidden>
-          <span className={s.legendTruck} /> грузовик <span className={s.legendBase} /> без ограничений
+      ) : result?.routes.length ? (
+        <div className={s.legend}>
+          <div className={s.lineKey}>
+            <span className={s.legendTruck} /> грузовик
+            {result?.baseline && (
+              <>
+                <span className={s.legendBase} /> легковой
+              </>
+            )}
+          </div>
+          {result && result.routes.length > 1 && (
+            <div className={s.lineKey}>
+              Вариант
+              <SegmentedControl
+                label="Вариант маршрута на карте"
+                value={String(selected)}
+                onChange={(i) => chooseRoute(Number(i))}
+                options={result.routes.map((_, i) => ({ id: String(i), label: i + 1 }))}
+              />
+            </div>
+          )}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

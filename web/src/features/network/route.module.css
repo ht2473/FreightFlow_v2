@@ -233,6 +233,16 @@
   box-shadow: var(--sh2);
 }
 
+.legend:has(.lineKey) {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lineKey {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .legendTruck,
 .legendBase {
   display: inline-block;
