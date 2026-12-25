@@ -32,12 +32,15 @@ type Point struct {
 // Truck — параметры грузового профиля Valhalla: масса и нагрузка на ось в тоннах, габариты в
 // метрах.
 type Truck struct {
-	Weight   float64 `json:"weight,omitempty"`
-	AxleLoad float64 `json:"axle_load,omitempty"`
-	Height   float64 `json:"height,omitempty"`
-	Width    float64 `json:"width,omitempty"`
-	Length   float64 `json:"length,omitempty"`
-	Hazmat   bool    `json:"hazmat,omitempty"`
+	Weight      float64  `json:"weight,omitempty"`
+	AxleLoad    float64  `json:"axle_load,omitempty"`
+	Height      float64  `json:"height,omitempty"`
+	Width       float64  `json:"width,omitempty"`
+	Length      float64  `json:"length,omitempty"`
+	Hazmat      bool     `json:"hazmat,omitempty"`
+	Shortest    bool     `json:"shortest,omitempty"`
+	UseHighways *float64 `json:"use_highways,omitempty"`
+	UseTolls    *float64 `json:"use_tolls,omitempty"`
 }
 
 // Ring — многоугольник для исключения: кольцо координат [долгота, широта].

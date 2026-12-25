@@ -170,7 +170,7 @@ func (s *Service) route(ctx context.Context, in RouteInput, depart time.Time) (R
 	if len(out.Blocked) > 0 {
 		return out, ErrBlocked
 	}
-	out.Routes, err = s.vh.Route(ctx, RouteRequest{
+	out.Routes, err = s.vh.truckRoutes(ctx, RouteRequest{
 		Locations: in.Points, Costing: "truck", Truck: in.Profile.truck(), Exclude: exclude,
 		Depart: in.Depart, Alternates: in.Alternates,
 	})
