@@ -3055,6 +3055,10 @@ export interface components {
         RouteLine: {
             timeS: number;
             lengthKm: number;
+            /** @description Время в пути в секундах между последовательными точками */
+            legTimesS?: number[];
+            /** @description По данным маршрутизатора маршрут включает платные участки */
+            hasToll?: boolean;
             /** @description Линия маршрута [долгота, широта] */
             coordinates: number[][];
         };

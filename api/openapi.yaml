@@ -4243,6 +4243,8 @@ components:
       properties:
         timeS: { type: number }
         lengthKm: { type: number }
+        legTimesS: { type: array, items: { type: number }, description: Время в пути в секундах между последовательными точками }
+        hasToll: { type: boolean, description: По данным маршрутизатора маршрут включает платные участки }
         coordinates:
           type: array
           description: Линия маршрута [долгота, широта]

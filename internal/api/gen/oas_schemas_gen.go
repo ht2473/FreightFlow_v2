@@ -15484,6 +15484,12 @@ func (s *Role) SetPermissions(val []string) {
 type RouteLine struct {
 	TimeS    float64 `json:"timeS"`
 	LengthKm float64 `json:"lengthKm"`
+	// Время в пути в секундах между последовательными
+	// точками.
+	LegTimesS []float64 `json:"legTimesS"`
+	// По данным маршрутизатора маршрут включает платные
+	// участки.
+	HasToll OptBool `json:"hasToll"`
 	// Линия маршрута [долгота, широта].
 	Coordinates [][]float64 `json:"coordinates"`
 }
@@ -15496,6 +15502,16 @@ func (s *RouteLine) GetTimeS() float64 {
 // GetLengthKm returns the value of LengthKm.
 func (s *RouteLine) GetLengthKm() float64 {
 	return s.LengthKm
+}
+
+// GetLegTimesS returns the value of LegTimesS.
+func (s *RouteLine) GetLegTimesS() []float64 {
+	return s.LegTimesS
+}
+
+// GetHasToll returns the value of HasToll.
+func (s *RouteLine) GetHasToll() OptBool {
+	return s.HasToll
 }
 
 // GetCoordinates returns the value of Coordinates.
@@ -15511,6 +15527,16 @@ func (s *RouteLine) SetTimeS(val float64) {
 // SetLengthKm sets the value of LengthKm.
 func (s *RouteLine) SetLengthKm(val float64) {
 	s.LengthKm = val
+}
+
+// SetLegTimesS sets the value of LegTimesS.
+func (s *RouteLine) SetLegTimesS(val []float64) {
+	s.LegTimesS = val
+}
+
+// SetHasToll sets the value of HasToll.
+func (s *RouteLine) SetHasToll(val OptBool) {
+	s.HasToll = val
 }
 
 // SetCoordinates sets the value of Coordinates.
