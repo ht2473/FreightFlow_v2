@@ -118,6 +118,16 @@
   font-size: 12px;
 }
 
+.scenarioEntry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+
 .scenarioLink {
   display: flex;
   flex-direction: column;
@@ -135,6 +145,19 @@
 }
 
 .scenarioLink[data-current="true"] {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+
+.scenarioEntry > .scenarioLink {
+  flex: 1 1 420px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-color: transparent;
+}
+
+.scenarioEntry > .scenarioLink:hover,
+.scenarioEntry > .scenarioLink:focus-visible {
   border-color: var(--acc);
   background: var(--acc-soft);
 }

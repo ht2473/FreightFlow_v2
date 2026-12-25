@@ -49,7 +49,9 @@ function ScenarioResult() {
   const { scenarioId } = useParams({ from: "/scenarios/$scenarioId" });
   const path = { params: { path: { scenarioId } } };
   const q = $api.useQuery("get", "/scenarios/{scenarioId}", path, {
-    refetchInterval: (q) => (q.state.data && isActive(q.state.data.status) ? 3000 : false),
+    gcTime: 0,
+    refetchInterval: (q) =>
+      q.state.data?.shared ? 60000 : q.state.data && isActive(q.state.data.status) ? 3000 : false,
   });
   const sc = q.data;
   const done = sc?.status === "done";
@@ -248,7 +250,13 @@ function ScenarioResult() {
             </div>
           </>
         )}
-        <Actions sc={sc} />
+        {sc.shared ? (
+          <p className={s.muted}>
+            Только просмотр · <Link to="/workspaces">Рабочие пространства</Link>
+          </p>
+        ) : (
+          <Actions sc={sc} />
+        )}
       </MapPanel>
       <div className={s.maps}>
         <MainMap

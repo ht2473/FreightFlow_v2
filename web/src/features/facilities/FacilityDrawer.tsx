@@ -1,5 +1,15 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowLeft, ExternalLink, FileText, GitCompare, Map as MapIcon, Maximize2, Route, Timer } from "lucide-react";
+import {
+  ArrowLeft,
+  ExternalLink,
+  FileText,
+  GitCompare,
+  Map as MapIcon,
+  Maximize2,
+  MessageSquare,
+  Route,
+  Timer,
+} from "lucide-react";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { date, dateTime, num } from "@/shared/format";
@@ -220,6 +230,11 @@ export function Actions({ f }: { f: Schemas["FacilityItem"] }) {
       >
         <MapIcon size={14} aria-hidden /> На карте
       </Link>
+      {can(me.data, "map.view") && (
+        <Link to="/workspaces" search={{ facility: f.id }} className="btn btn-sm">
+          <MessageSquare size={14} aria-hidden /> Обсудить
+        </Link>
+      )}
       {can(me.data, "reports.create") && (
         <Link to="/reports" search={{ template: "facility", facilityId: f.id }} className="btn btn-sm">
           <FileText size={14} aria-hidden /> Паспорт PDF

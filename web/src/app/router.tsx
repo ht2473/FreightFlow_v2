@@ -8,6 +8,7 @@ import { opsSearch } from "@/features/operations/search";
 import { printSearchSchema } from "@/features/print/search";
 import { reportsSearchSchema } from "@/features/reports/search";
 import { territorySearchSchema } from "@/features/territories/search";
+import { workspaceSearch } from "@/features/workspaces/search";
 import { trail } from "@/shared/pageTrail";
 import { ErrorPage, PendingPage } from "./ErrorPage";
 import { NotFound } from "./NotFound";
@@ -183,6 +184,12 @@ const routeTree = rootRoute.addChildren([
       source: typeof search.source === "string" ? search.source : undefined,
     }),
     component: lazyRouteComponent(() => import("@/features/data/SourcesPage"), "SourcesPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/workspaces",
+    validateSearch: (search: Record<string, unknown>) => workspaceSearch.parse(search),
+    component: lazyRouteComponent(() => import("@/features/workspaces/WorkspacesPage"), "WorkspacesPage"),
   }),
   createRoute({
     getParentRoute: () => rootRoute,

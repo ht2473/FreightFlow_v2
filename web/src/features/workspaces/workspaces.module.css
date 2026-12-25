@@ -1,0 +1,132 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.columns > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row,
+.controls,
+.item,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.controls {
+  gap: 16px;
+}
+.selector {
+  flex: 1 1 270px;
+  min-width: 0;
+  max-width: 540px;
+}
+.actions {
+  gap: 6px;
+}
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.item,
+.comment {
+  padding: 14px 0;
+}
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.item:first-child,
+.comment:first-child {
+  padding-top: 0;
+}
+.item:last-child,
+.comment:last-child {
+  padding-bottom: 0;
+}
+.item + .item,
+.comment + .comment {
+  border-top: 1px solid var(--line);
+}
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.content {
+  flex: 1 1 145px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.muted {
+  color: var(--tx2);
+  font-size: 13px;
+}
+.icon,
+.avatar {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--acc-tx);
+  background: var(--acc-soft);
+  border-radius: var(--r2);
+  width: 34px;
+  height: 34px;
+}
+.avatar {
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 12px;
+}
+.settings {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.settings summary {
+  color: var(--acc-tx);
+  cursor: pointer;
+  padding: 6px 0;
+}
+.settings summary svg {
+  vertical-align: middle;
+}
+.settings[open] summary {
+  margin-bottom: 10px;
+}
+@media (max-width: 1090px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .selector {
+    flex-basis: 100%;
+  }
+  .controls {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .item > .actions {
+    width: 100%;
+    margin-left: 44px;
+  }
+}
+
+.selector button {
+  min-height: var(--control-height);
+  height: auto;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}

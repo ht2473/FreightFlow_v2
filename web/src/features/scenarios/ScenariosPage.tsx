@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { FlaskConical, Network, Plus } from "lucide-react";
 import { Guard } from "@/app/Guard";
+import { ShareButton } from "@/features/workspaces/ShareButton";
 import { $api, problemMessage } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
 import { Badge, EmptyState, PageHeader, Section, Skeleton } from "@/shared/ui";
@@ -65,7 +66,7 @@ function ScenarioList() {
             {list.data.map((sc) => {
               const result = sc.summary;
               return (
-                <li key={sc.id}>
+                <li key={sc.id} className={s.scenarioEntry}>
                   <Link to="/scenarios/$scenarioId" params={{ scenarioId: sc.id }} className={s.scenarioLink}>
                     <span className={s.scenarioHead}>
                       <span>{sc.name}</span>
@@ -117,6 +118,7 @@ function ScenarioList() {
                         <span className={s.muted}>Нет сводки по целям</span>
                       ))}
                   </Link>
+                  {sc.status === "done" && <ShareButton kind="scenario" id={sc.id} title={sc.name} />}
                 </li>
               );
             })}

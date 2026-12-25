@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { CalendarClock, Download, Eye, FileSpreadsheet, FileText, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Guard } from "@/app/Guard";
+import { ShareButton } from "@/features/workspaces/ShareButton";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { useServerEvent } from "@/shared/api/events";
 import { can, useMe } from "@/shared/auth";
@@ -229,6 +230,7 @@ function ReportList({ highlight }: { highlight?: string }) {
                   >
                     <Eye size={14} aria-hidden />
                   </a>
+                  {r.status === "done" && <ShareButton kind="report" id={r.id} title={r.title} />}
                   <ConfirmDelete
                     label={`Удалить «${r.title}»`}
                     description="Файл и запись об отчёте будут удалены. Расписание сохранится."
