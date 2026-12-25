@@ -3,6 +3,7 @@ import { BookOpen } from "lucide-react";
 import { Guard } from "@/app/Guard";
 import { PageHeader, Section } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
+import { HistoryPanel } from "./HistoryPanel";
 import { IndexPanel } from "./IndexPanel";
 import { MetricsPanel } from "./MetricsPanel";
 import type { Level } from "./metrics";
@@ -27,9 +28,15 @@ function Analytics() {
     <>
       <PageHeader
         illustration={
-          ({ metrics: "metrics", indexes: "ranking", series: "forecast", spatial: "clusters" } as const)[
-            search.tab ?? "metrics"
-          ]
+          (
+            {
+              metrics: "metrics",
+              indexes: "ranking",
+              series: "forecast",
+              spatial: "clusters",
+              history: "timeline",
+            } as const
+          )[search.tab ?? "metrics"]
         }
         title="Аналитика"
         actions={
@@ -68,6 +75,7 @@ function Analytics() {
               content: <SeriesPanel metric={search.sm} onChange={(sm) => set({ sm })} />,
             },
             { id: "spatial", title: "Пространственный анализ", content: <SpatialPanel /> },
+            { id: "history", title: "Динамика на карте", content: <HistoryPanel /> },
           ]}
         />
       </Section>
