@@ -171,7 +171,11 @@ func (s *Server) BuildIsochrone(ctx context.Context, req *gen.IsochroneRequest) 
 
 func toRouteLine(r routing.Route) gen.RouteLine {
 	out := gen.RouteLine{TimeS: r.Time, LengthKm: r.Length, Coordinates: [][]float64{}}
+	if r.HasToll != nil {
+		out.HasToll = gen.NewOptBool(*r.HasToll)
+	}
 	for _, l := range r.Legs {
+		out.LegTimesS = append(out.LegTimesS, l.Time)
 		for _, p := range l.Shape {
 			out.Coordinates = append(out.Coordinates, []float64{p.Lon, p.Lat})
 		}

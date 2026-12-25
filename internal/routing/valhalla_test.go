@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestDecodePolyline6(t *testing.T) {
@@ -34,7 +35,7 @@ func TestRouteRequestAndResponse(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(b, &body)
-		_, _ = io.WriteString(w, `{"trip":{"legs":[{"shape":"_p~iF~ps|U_ulLnnqC","summary":{"time":600,"length":7.5}}],
+		_, _ = io.WriteString(w, `{"trip":{"legs":[{"shape":"_p~iF~ps|U_ulLnnqC","summary":{"time":600,"length":7.5,"has_toll":true}}],
 			"summary":{"time":600,"length":7.5}},"alternates":[{"trip":{"legs":[],"summary":{"time":700,"length":8}}}]}`)
 	}))
 	defer srv.Close()
@@ -44,12 +45,20 @@ func TestRouteRequestAndResponse(t *testing.T) {
 		Costing:   "truck", Truck: &Truck{Weight: 20, Height: 4},
 		Exclude:    []Ring{{{37.5, 55.7}, {37.7, 55.7}, {37.7, 55.8}, {37.5, 55.7}}},
 		Alternates: 1,
+		Depart:     time.Date(2026, 12, 23, 22, 45, 0, 0, time.UTC),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(routes) != 2 || routes[0].Time != 600 || len(routes[0].Legs[0].Shape) != 2 || routes[1].Length != 8 {
 		t.Fatalf("routes: %+v", routes)
+	}
+	if routes[0].HasToll == nil || !*routes[0].HasToll || routes[1].HasToll != nil {
+		t.Fatal("toll flag should distinguish paid from unknown")
+	}
+	dt, _ := body["date_time"].(map[string]any)
+	if dt["value"] != "2026-12-24T01:45" {
+		t.Errorf("wrong Moscow departure: %v", dt)
 	}
 	opts, _ := body["costing_options"].(map[string]any)
 	truck, _ := opts["truck"].(map[string]any)
@@ -128,5 +137,21 @@ func TestMatrixExcludeLocations(t *testing.T) {
 	first, _ := loc[0].(map[string]any)
 	if len(loc) != 1 || first["heading"] != 0.0 || first["heading_tolerance"] != float64(excludeHeadingTolerance) {
 		t.Errorf("exclude_locations %v", bodies[1]["exclude_locations"])
+	}
+}
+
+func TestMatrixInvalidDimensions(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"sources_to_targets":[[{"time":120,"distance":1.5}]]}`)
+	}))
+	defer srv.Close()
+	for _, input := range []MatrixRequest{
+		{Sources: []Point{{}}, Targets: []Point{{}, {}}},
+		{Sources: []Point{{}, {}}, Targets: []Point{{}}},
+	} {
+		if _, err := NewClient(srv.URL).Matrix(t.Context(), input); err == nil {
+			t.Error("short matrix accepted")
+		}
 	}
 }

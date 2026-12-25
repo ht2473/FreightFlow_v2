@@ -65,9 +65,11 @@ type Leg struct {
 
 // Route — маршрут.
 type Route struct {
-	Legs   []Leg
-	Time   float64
-	Length float64
+	// nil — версия маршрутизатора не сообщает о наличии платных дорог.
+	HasToll *bool
+	Legs    []Leg
+	Time    float64
+	Length  float64
 }
 
 // Error — ошибка Valhalla: код (например, 442 — путь не найден) и текст.
@@ -176,7 +178,7 @@ func (c *Client) Route(ctx context.Context, req RouteRequest) ([]Route, error) {
 		"shape_format":     "polyline6",
 	}
 	if !req.Depart.IsZero() {
-		body["date_time"] = map[string]any{"type": 1, "value": req.Depart.Format("2006-01-02T15:04")}
+		body["date_time"] = map[string]any{"type": 1, "value": req.Depart.In(Moscow).Format("2006-01-02T15:04")}
 	}
 	var resp struct {
 		Trip       trip `json:"trip"`
@@ -203,13 +205,17 @@ type trip struct {
 }
 
 type summary struct {
-	Time   float64 `json:"time"`
-	Length float64 `json:"length"`
+	HasToll *bool   `json:"has_toll"`
+	Time    float64 `json:"time"`
+	Length  float64 `json:"length"`
 }
 
 func (t trip) route() Route {
-	r := Route{Time: t.Summary.Time, Length: t.Summary.Length}
+	r := Route{Time: t.Summary.Time, Length: t.Summary.Length, HasToll: t.Summary.HasToll}
 	for _, l := range t.Legs {
+		if l.Summary.HasToll != nil && *l.Summary.HasToll {
+			r.HasToll = l.Summary.HasToll
+		}
 		r.Legs = append(r.Legs, Leg{Shape: DecodePolyline6(l.Shape), Time: l.Summary.Time, Length: l.Summary.Length})
 	}
 	return r
@@ -245,7 +251,7 @@ func (c *Client) Isochrone(ctx context.Context, req IsochroneRequest) (json.RawM
 		"generalize":        50,
 	}
 	if !req.Depart.IsZero() {
-		body["date_time"] = map[string]any{"type": 1, "value": req.Depart.Format("2006-01-02T15:04")}
+		body["date_time"] = map[string]any{"type": 1, "value": req.Depart.In(Moscow).Format("2006-01-02T15:04")}
 	}
 	var raw json.RawMessage
 	err := c.post(ctx, "/isochrone", body, &raw)
@@ -291,8 +297,14 @@ func (c *Client) Matrix(ctx context.Context, req MatrixRequest) ([][]Cell, error
 	if err := c.post(ctx, "/sources_to_targets", body, &resp); err != nil {
 		return nil, err
 	}
+	if len(resp.Rows) != len(req.Sources) {
+		return nil, fmt.Errorf("matrix: expected %d rows, got %d", len(req.Sources), len(resp.Rows))
+	}
 	out := make([][]Cell, len(resp.Rows))
 	for i, row := range resp.Rows {
+		if len(row) != len(req.Targets) {
+			return nil, fmt.Errorf("matrix: expected %d columns in row %d, got %d", len(req.Targets), i, len(row))
+		}
 		out[i] = make([]Cell, len(row))
 		for j, cell := range row {
 			if cell.Time != nil && cell.Distance != nil {
