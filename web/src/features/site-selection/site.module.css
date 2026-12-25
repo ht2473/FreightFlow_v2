@@ -120,3 +120,8 @@
   overflow-wrap: anywhere;
   min-width: 90px;
 }
+
+.best {
+  color: var(--acc-tx);
+  font-weight: 700;
+}

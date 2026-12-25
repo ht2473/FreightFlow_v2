@@ -21,6 +21,7 @@ import { formatCenter } from "../map/state";
 import { extentOf, MainMap, type Overlay, type Palette, usePalette, useScenarioStyle } from "../scenarios/ScenarioMap";
 import s from "../scenarios/scenario.module.css";
 import { pairKey, pairs, pairwiseMatrix, saatyScale, scaleId, scaleValue } from "./pairwise";
+import { preferred, shortlist } from "./shortlist";
 import site from "./site.module.css";
 
 type Params = Schemas["SiteParams"];
@@ -73,6 +74,8 @@ function SiteSelection() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [name, setName] = useState("");
   const [runId, setRunId] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [picked, setPicked] = useState("");
   const [map, setMap] = useState<MapLibreMap | null>(null);
 
   // Начальное состояние критериев — из каталога.
@@ -126,6 +129,7 @@ function SiteSelection() {
       { body: p },
       {
         onSuccess: (r) => {
+          setPicked("");
           setResult({ value: r, key: keyOf(p), at: new Date().toISOString() });
           setUsed(p.criteria.map((c) => c.metric));
           setSelected(new Set(r.top.slice(0, 3).map((c) => c.h3)));
@@ -175,10 +179,30 @@ function SiteSelection() {
     { params: { query: { resolution } } },
     { staleTime: Number.POSITIVE_INFINITY },
   );
+  const features = useMemo(() => scoreCells(cells.data as FeatureCollection | undefined, result), [cells.data, result]);
   const overlay = useMemo(
-    () => siteOverlay(cells.data as FeatureCollection | undefined, result, selected, palette),
-    [cells.data, result, selected, palette],
+    () => siteOverlay(features, result, selected, palette),
+    [features, result, selected, palette],
   );
+  const inspect = (point: [number, number]) => {
+    if (!map || !result || !map.getLayer("site:top")) return;
+    const hits = map.queryRenderedFeatures(map.project(point), { layers: ["site:top", "site:cells"] });
+    const top = hits.find((f) => f.layer.id === "site:top");
+    const cell = hits.find((f) => f.layer.id === "site:cells");
+    const c = result.top.find((c) => c.rank === top?.properties.rank || (!top && c.h3 === cell?.properties.h3));
+    if (c) {
+      const next = new Set(selected);
+      if (!next.delete(c.h3)) next.add(c.h3);
+      setSelected(next);
+      setPicked(`№ ${c.rank} · ${num(c.score, 3)} · ${next.has(c.h3) ? "в сравнении" : "убрана из сравнения"}`);
+    } else if (cell) {
+      setPicked(
+        cell.properties.excluded
+          ? "Ячейка исключена из оценки"
+          : `Оценка ${num(cell.properties.score, 3)} · вне списка кандидатов`,
+      );
+    } else setPicked("");
+  };
   const style = useScenarioStyle(context, overlay);
   const fit = useMemo(() => extentOf((result?.top ?? []).map((c) => [c.lon, c.lat])), [result]);
 
@@ -195,7 +219,13 @@ function SiteSelection() {
 
   return (
     <div className={s.workspace}>
-      <MapPanel defaultMobileOpen={false} className={s.panel} label="Оценка локации">
+      <MapPanel
+        mobileOpen={mobileOpen}
+        onMobileChange={setMobileOpen}
+        defaultMobileOpen={false}
+        className={s.panel}
+        label="Оценка локации"
+      >
         <div className={s.titleRow}>
           <h1 className={s.title}>Оценка локации</h1>
         </div>
@@ -410,18 +440,25 @@ function SiteSelection() {
 
         {result && (
           <ResultBlock
+            key={calculated?.at}
+            benefits={used.map((m) => criteria[m]?.benefit ?? false)}
             result={result}
             at={calculated?.at}
             defs={usedDefs}
             selected={selected}
-            onSelect={setSelected}
-            onFocus={(c) =>
+            onSelect={(next) => {
+              setPicked("");
+              setSelected(next);
+            }}
+            onFocus={(c) => {
+              setMobileOpen(false);
+              setPicked(`№ ${c.rank} · ${num(c.score, 3)} · ${c.district || "Ячейка"}`);
               map?.flyTo({
                 animate: !document.documentElement.hasAttribute("data-motion-off"),
                 center: [c.lon, c.lat],
                 zoom: Math.max(map.getZoom(), resolution === 8 ? 12 : 13.5),
-              })
-            }
+              });
+            }}
           />
         )}
 
@@ -495,7 +532,9 @@ function SiteSelection() {
       <div className={s.maps}>
         <MainMap
           style={style}
-          label={result ? "Пригодность" : undefined}
+          label={result && !picked ? "Пригодность" : undefined}
+          hint={(result && picked) || undefined}
+          onClick={inspect}
           fit={fit}
           onMap={setMap}
           legend={
@@ -509,6 +548,11 @@ function SiteSelection() {
                 <span>
                   <span className={s.swatch} style={{ background: "var(--acc)" }} /> кандидат
                 </span>
+                <span>
+                  <span className={s.swatch} style={{ background: "var(--acc)", outline: "2px solid var(--tx)" }} /> в
+                  сравнении · {selected.size}
+                </span>
+                <span>Нажмите номер для выбора</span>
               </>
             )
           }
@@ -519,6 +563,7 @@ function SiteSelection() {
 }
 
 function ResultBlock({
+  benefits,
   at,
   result,
   defs,
@@ -526,6 +571,7 @@ function ResultBlock({
   onSelect,
   onFocus,
 }: {
+  benefits: boolean[];
   at?: string;
   result: Result;
   defs: CriterionDef[];
@@ -535,6 +581,9 @@ function ResultBlock({
 }) {
   const metrics = useMetrics();
   const me = useMe();
+  const [minimum, setMinimum] = useState<number | null>(null);
+  const [complete, setComplete] = useState(false);
+  const candidates = shortlist(result.top, minimum, complete);
   const compare = result.top.filter((c) => selected.has(c.h3));
   return (
     <>
@@ -543,6 +592,10 @@ function ResultBlock({
         <p className={s.muted}>
           {dateTime(at)} · оценено {num(result.candidates)} из {num(result.cells)} · исключено{" "}
           {num(result.excluded.length)}
+        </p>
+        <p className={s.muted}>
+          Рейтинг использует выбранные показатели по ячейкам H3 и заданные ограничения. Оценка относится ко всей ячейке.
+          Границы участка, подъезды, свободную площадь и разрешённое использование нужно проверить отдельно.
         </p>
         {result.ahp && (
           <p>
@@ -596,13 +649,28 @@ function ResultBlock({
 
       <section className={s.block}>
         <h2>Кандидаты · выбрано {selected.size}</h2>
+        <NumberField
+          label="Минимальная оценка TOPSIS"
+          minValue={0}
+          maxValue={1}
+          step={0.001}
+          value={minimum}
+          onChange={setMinimum}
+        />
+        <Checkbox isSelected={complete} onChange={setComplete}>
+          Только с данными по всем критериям
+        </Checkbox>
+        <p className={s.muted} role="status">
+          В списке {candidates.length} из {result.top.length}. Фильтры не меняют рейтинг, карту и выбранные ячейки.
+          Нажмите номер на карте, чтобы изменить выбор.
+        </p>
         <div className={s.actions}>
           {[2, 3].map((n) => (
             <Button
               key={n}
               size="sm"
-              isDisabled={result.top.length < n}
-              onPress={() => onSelect(new Set(result.top.slice(0, n).map((c) => c.h3)))}
+              isDisabled={candidates.length < n}
+              onPress={() => onSelect(new Set(candidates.slice(0, n).map((c) => c.h3)))}
             >
               Первые {n}
             </Button>
@@ -612,7 +680,7 @@ function ResultBlock({
           </Button>
         </div>
         <ol className={s.list}>
-          {result.top.map((c) => (
+          {candidates.map((c) => (
             <li key={c.h3} className={site.candidate}>
               <Checkbox
                 isSelected={selected.has(c.h3)}
@@ -657,6 +725,12 @@ function ResultBlock({
       {compare.length > 0 && (
         <section className={s.block}>
           <h2>Сравнение кандидатов</h2>
+          {compare.length > 1 && (
+            <p className={s.muted}>
+              Жирным выделено лучшее известное значение каждой строки по выбранному направлению. Веса учитываются в
+              общей оценке.
+            </p>
+          )}
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: прокрутка сравнения с клавиатуры */}
           <section className={site.comparison} tabIndex={0} aria-label="Сравнение ячеек">
             <table className={tableClass} data-matrix="" aria-label="Показатели выбранных ячеек">
@@ -674,13 +748,19 @@ function ResultBlock({
                 {defs.map((d, i) => (
                   <tr key={d.metric}>
                     <td>
-                      {d.title}, {d.unit}
+                      {benefits[i] ? "↑" : "↓"} {d.title}, {d.unit}
                     </td>
                     {compare.map((c) => {
                       const v = c.values[i];
                       return (
                         <td key={c.h3} className={`${cellClass.right} num`}>
-                          {v === null || v === undefined ? "—" : num(v, v < 10 ? 1 : 0)}
+                          {v == null ? (
+                            "—"
+                          ) : v === preferred(compare, i, !!benefits[i]) ? (
+                            <strong className={site.best}>{num(v, 3)}</strong>
+                          ) : (
+                            num(v, 3)
+                          )}
                         </td>
                       );
                     })}
@@ -752,21 +832,19 @@ function contributionText(c: Schemas["SiteCell"], defs: CriterionDef[]): string 
 }
 
 /** Слои карты пригодности: ячейки по оценке, исключённые — серым, кандидаты — номерами. */
-function siteOverlay(
-  cells: FeatureCollection | undefined,
-  result: Result | null,
-  selected: Set<string>,
-  p: Palette,
-): Overlay {
+function scoreCells(cells: FeatureCollection | undefined, result: Result | null) {
   const score = new Map((result?.scores ?? []).map((x) => [x.h3, x.score]));
   const excluded = new Set(result?.excluded ?? []);
-  const features: Feature[] = (cells?.features ?? []).map((f) => {
+  return (cells?.features ?? []).map((f) => {
     const h3 = String(f.properties?.h3 ?? "");
     return {
       ...f,
       properties: { h3, score: score.get(h3) ?? null, excluded: excluded.has(h3) },
     };
   });
+}
+
+function siteOverlay(features: Feature[], result: Result | null, selected: Set<string>, p: Palette): Overlay {
   const tops: Feature[] = (result?.top ?? []).map((c) => ({
     type: "Feature",
     properties: { rank: c.rank, selected: selected.has(c.h3) },
@@ -796,7 +874,7 @@ function siteOverlay(
       paint: {
         "circle-radius": ["case", ["==", ["get", "selected"], true], 12, 10],
         "circle-color": color(p, "acc"),
-        "circle-stroke-color": color(p, "panel"),
+        "circle-stroke-color": ["case", ["==", ["get", "selected"], true], color(p, "tx"), color(p, "panel")],
         "circle-stroke-width": 2,
       },
     },
