@@ -3363,6 +3363,8 @@ export interface components {
             durationMs: number;
         };
         Scenario: {
+            /** @description Сценарий другого пользователя доступен для чтения в рабочем пространстве */
+            shared?: boolean;
             /** Format: uuid */
             id: string;
             name: string;

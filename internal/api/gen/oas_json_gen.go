@@ -32013,6 +32013,12 @@ func (s *Scenario) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *Scenario) encodeFields(e *jx.Encoder) {
 	{
+		if s.Shared.Set {
+			e.FieldStart("shared")
+			s.Shared.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("id")
 		json.EncodeUUID(e, s.ID)
 	}
@@ -32072,19 +32078,20 @@ func (s *Scenario) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScenario = [12]string{
-	0:  "id",
-	1:  "name",
-	2:  "description",
-	3:  "params",
-	4:  "status",
-	5:  "progress",
-	6:  "summary",
-	7:  "error",
-	8:  "graphBuiltAt",
-	9:  "createdAt",
-	10: "startedAt",
-	11: "finishedAt",
+var jsonFieldsNameOfScenario = [13]string{
+	0:  "shared",
+	1:  "id",
+	2:  "name",
+	3:  "description",
+	4:  "params",
+	5:  "status",
+	6:  "progress",
+	7:  "summary",
+	8:  "error",
+	9:  "graphBuiltAt",
+	10: "createdAt",
+	11: "startedAt",
+	12: "finishedAt",
 }
 
 // Decode decodes Scenario from json.
@@ -32096,8 +32103,18 @@ func (s *Scenario) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "shared":
+			if err := func() error {
+				s.Shared.Reset()
+				if err := s.Shared.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"shared\"")
+			}
 		case "id":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeUUID(d)
 				s.ID = v
@@ -32109,7 +32126,7 @@ func (s *Scenario) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -32121,7 +32138,7 @@ func (s *Scenario) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "description":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Description = string(v)
@@ -32133,7 +32150,7 @@ func (s *Scenario) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"description\"")
 			}
 		case "params":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Params.Decode(d); err != nil {
 					return err
@@ -32143,7 +32160,7 @@ func (s *Scenario) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"params\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -32153,7 +32170,7 @@ func (s *Scenario) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "progress":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Progress.Decode(d); err != nil {
 					return err
@@ -32193,7 +32210,7 @@ func (s *Scenario) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"graphBuiltAt\"")
 			}
 		case "createdAt":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -32234,8 +32251,8 @@ func (s *Scenario) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00111111,
-		0b00000010,
+		0b01111110,
+		0b00000100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

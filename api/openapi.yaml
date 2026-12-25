@@ -4708,6 +4708,7 @@ components:
       type: object
       required: [id, name, description, params, status, progress, createdAt]
       properties:
+        shared: { type: boolean, description: Сценарий другого пользователя доступен для чтения в рабочем пространстве }
         id: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }

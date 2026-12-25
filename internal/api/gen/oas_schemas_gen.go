@@ -16417,6 +16417,9 @@ func (s *SavedViewParams) init() SavedViewParams {
 
 // Ref: #/components/schemas/Scenario
 type Scenario struct {
+	// Сценарий другого пользователя доступен для чтения в
+	// рабочем пространстве.
+	Shared       OptBool            `json:"shared"`
 	ID           uuid.UUID          `json:"id"`
 	Name         string             `json:"name"`
 	Description  string             `json:"description"`
@@ -16429,6 +16432,11 @@ type Scenario struct {
 	CreatedAt    time.Time          `json:"createdAt"`
 	StartedAt    OptDateTime        `json:"startedAt"`
 	FinishedAt   OptDateTime        `json:"finishedAt"`
+}
+
+// GetShared returns the value of Shared.
+func (s *Scenario) GetShared() OptBool {
+	return s.Shared
 }
 
 // GetID returns the value of ID.
@@ -16489,6 +16497,11 @@ func (s *Scenario) GetStartedAt() OptDateTime {
 // GetFinishedAt returns the value of FinishedAt.
 func (s *Scenario) GetFinishedAt() OptDateTime {
 	return s.FinishedAt
+}
+
+// SetShared sets the value of Shared.
+func (s *Scenario) SetShared(val OptBool) {
+	s.Shared = val
 }
 
 // SetID sets the value of ID.
