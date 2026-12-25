@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endpoint, organizationOptions, type Space, spaceOptions } from "./api";
+import { currentSpace, endpoint, organizationOptions, type Space, spaceOptions } from "./api";
 import { workspaceSearch } from "./search";
 
 describe("Рабочие пространства", () => {
@@ -48,6 +48,11 @@ describe("Рабочие пространства", () => {
     ];
     expect(organizationOptions(spaces)).toEqual([{ id: "1", label: "Север" }]);
     expect(spaceOptions(spaces)).toHaveLength(3);
+    const search = { facility: "item" };
+    expect(currentSpace(spaces, search)).toBeUndefined();
+    expect(currentSpace(spaces, search, "c")?.id).toBe("c");
+    expect(currentSpace(spaces, { ...search, space: "deleted" }, "c")).toBeUndefined();
+    expect(currentSpace([owned], search)).toBe(owned);
     const sameName = spaceOptions([owned, { ...owned, id: "d" }]);
     expect(sameName[0]?.label).not.toEqual(sameName[1]?.label);
   });

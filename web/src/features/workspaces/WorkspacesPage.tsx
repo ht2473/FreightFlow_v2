@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Download, FileText, FlaskConical, Plus, RefreshCw, Users } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { problemMessage } from "@/shared/api/client";
 import { useMe } from "@/shared/auth";
@@ -10,6 +10,7 @@ import { Badge, Button, EmptyState, PageHeader, Section, Select, Skeleton } from
 import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import {
   base,
+  currentSpace,
   type Details,
   freshness,
   type Publication,
@@ -39,7 +40,12 @@ function Spaces() {
   const list = useSpaces();
   const qc = useQueryClient();
   const all = list.data ?? [];
-  const current = search.space ? all.find((item) => item.id === search.space) : all[0];
+  const userId = useMe().data?.id;
+  const current = currentSpace(all, search, qc.getQueryData<string>(["lastWorkspace", userId]));
+  const currentId = current?.id;
+  useEffect(() => {
+    if (userId && currentId) qc.setQueryData(["lastWorkspace", userId], currentId);
+  }, [qc, userId, currentId]);
   const select = (space?: string) => void navigate({ search: { space, facility: search.facility } });
   return (
     <>
@@ -95,7 +101,13 @@ function Spaces() {
                 removed={() => void navigate({ search: {}, replace: true })}
               />
             ) : (
-              !list.isFetching && <p role="status">Пространство недоступно. Выберите другое из списка.</p>
+              !list.isFetching && (
+                <p role="status">
+                  {search.space
+                    ? "Пространство недоступно. Выберите другое из списка."
+                    : "Выберите пространство, чтобы обсудить объект с нужной командой."}
+                </p>
+              )
             )}
           </>
         )}

@@ -25,7 +25,7 @@ function Share({ kind, id, title, close }: Props & { close: () => void }) {
   const spaces = useSpaces();
   const options = spaceOptions((spaces.data ?? []).filter((s) => s.role !== "reader"));
   const [choice, choose] = useState<string>();
-  const target = options.some((o) => o.id === choice) ? choice : options.length === 1 ? options[0]?.id : undefined;
+  const target = choice ? options.find((o) => o.id === choice)?.id : options.length === 1 ? options[0]?.id : undefined;
   const change = useChange();
   const selected = spaces.data?.find((s) => s.id === target);
   return (

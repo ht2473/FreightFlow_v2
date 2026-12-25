@@ -118,3 +118,12 @@ export function spaceOptions(spaces: Space[]) {
       : spaceLabel(space),
   }));
 }
+
+// При переходе из карточки объекта не подставляем случайную команду.
+export function currentSpace(spaces: Space[], search: { space?: string; facility?: string }, last?: string) {
+  if (search.space) return spaces.find((s) => s.id === search.space);
+  const previous = spaces.find((s) => s.id === last);
+  if (previous) return previous;
+  if (search.facility && spaces.length > 1) return undefined;
+  return spaces[0];
+}
