@@ -96,6 +96,11 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/research",
+    component: lazyRouteComponent(() => import("@/features/research/ResearchPage"), "ResearchPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/search",
     validateSearch: (search: Record<string, unknown>) => ({
       q: typeof search.q === "string" ? search.q.slice(0, 300) : undefined,

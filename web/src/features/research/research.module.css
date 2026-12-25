@@ -1,0 +1,54 @@
+.filters,
+.buttons,
+.item,
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.filters {
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+.filters > div {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.item {
+  border-top: 1px solid var(--line);
+  padding-block: 16px;
+  align-items: flex-start;
+}
+.meta {
+  font-size: 13px;
+  gap: 6px 12px;
+}
+.buttons {
+  gap: 4px;
+}
+.content {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.content > a {
+  font-weight: 600;
+  justify-self: start;
+}
+.content summary {
+  cursor: pointer;
+  font-weight: 500;
+  padding-block: 6px;
+}
+.content p {
+  white-space: pre-wrap;
+}
+@media (max-width: 600px) {
+  .filters > div,
+  .filters > button {
+    flex-basis: 100%;
+  }
+}

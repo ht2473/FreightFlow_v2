@@ -7,6 +7,7 @@ import {
   Construction,
   Database,
   FileText,
+  FolderHeart,
   GitBranch,
   KeyRound,
   Landmark,
@@ -14,6 +15,7 @@ import {
   type LucideIcon,
   Map as MapIcon,
   MapPinned,
+  PanelsTopLeft,
   Route,
   Scale,
   ScrollText,
@@ -54,6 +56,13 @@ export const navGroups: NavGroup[] = [
       { to: "/analytics", title: "Аналитика", icon: ChartLine, permission: "analytics.view" },
       { to: "/scenarios", title: "Сценарии", icon: GitBranch, permission: "scenarios.manage" },
       { to: "/site-selection", title: "Оценка локации", icon: MapPinned, permission: "scenarios.manage" },
+    ],
+  },
+  {
+    title: "Совместная работа",
+    items: [
+      { to: "/research", title: "Подборки", icon: FolderHeart, permission: "map.view" },
+      { to: "/workspaces", title: "Рабочие пространства", icon: PanelsTopLeft, permission: "map.view" },
     ],
   },
   {

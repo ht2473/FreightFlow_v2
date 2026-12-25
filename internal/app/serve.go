@@ -80,6 +80,10 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	}
 
 	mux := http.NewServeMux()
+	personalAPI := &personal{pool: pool, sessions: sessions, ids: ids, mailer: mailer, configured: cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"), dev: cfg.IsDev()}
+	mux.Handle("GET /api/research", personalAPI)
+	mux.Handle("POST /api/research", personalAPI)
+	mux.Handle("POST /api/me/test-email", personalAPI)
 	panel := &systemPanel{pool: pool, ids: ids, sessions: sessions, jobs: mods.inserter, routing: routingClient, dev: cfg.IsDev(), start: time.Now()}
 	panel.journal = panel.history(cfg.DataDir)
 	panel.initControls(mailer, cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"))

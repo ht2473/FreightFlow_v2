@@ -37,16 +37,18 @@ export function useResearch(enabled = true) {
     mutationFn: async (body: Change) => {
       const res = await fetch("/api/research", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-FreightFlow-Action": "research" },
+        headers: { "Content-Type": "application/json", "X-FreightFlow-Action": "personal" },
         body: JSON.stringify(body),
       });
       if (!res.ok)
         throw Error(
-          res.status === 409
-            ? "Такой материал или подборка уже есть. Проверьте содержимое подборки."
-            : res.status === 400
-              ? "Проверьте название, заметку и ссылку на материал."
-              : "Не удалось изменить подборку. Обновите список и повторите.",
+          res.status === 422
+            ? "Можно сохранить до 500 материалов. Удалите ненужные записи."
+            : res.status === 409
+              ? "Такой материал или подборка уже есть. Проверьте содержимое подборки."
+              : res.status === 400
+                ? "Проверьте название, заметку и ссылку на материал."
+                : "Не удалось изменить подборку. Обновите список и повторите.",
         );
     },
     onSettled: () => qc.invalidateQueries({ queryKey }),

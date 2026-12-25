@@ -7,6 +7,7 @@ import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, cellClass, EmptyState, Skeleton, tableClass } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
 import { Drawer } from "@/shared/ui/overlays";
+import { SaveMaterial } from "@/shared/ui/SaveMaterial";
 import { Panorama } from "@/shared/ui/Scene";
 import { useCompact } from "@/shared/useCompact";
 import { formatCenter } from "../map/state";
@@ -205,6 +206,7 @@ export function Actions({ f }: { f: Schemas["FacilityItem"] }) {
       >
         <GitCompare size={14} aria-hidden /> {inCompare ? "Убрать из сравнения" : "Сравнить"}
       </Button>
+      <SaveMaterial kind="facility" href={`/facilities/${f.id}`} title={name} />
       <Link
         to="/map"
         search={{

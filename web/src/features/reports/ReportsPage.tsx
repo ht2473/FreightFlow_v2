@@ -24,6 +24,7 @@ import {
 import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import { NumberField } from "@/shared/ui/fields";
 import { SegmentedControl, Tabs } from "@/shared/ui/navigation";
+import { SaveMaterial } from "@/shared/ui/SaveMaterial";
 import { toast } from "@/shared/ui/toast";
 import { PlaceSearch } from "../network/PlaceSearch";
 import s from "./reports.module.css";
@@ -209,6 +210,15 @@ function ReportList({ highlight }: { highlight?: string }) {
                     <a className="btn btn-sm" href={`/api/v1/reports/${r.id}/file`} download>
                       <Download size={14} aria-hidden /> Скачать{r.fileSize ? `, ${size(r.fileSize)}` : ""}
                     </a>
+                  )}
+                  {r.status === "done" && (
+                    <SaveMaterial
+                      kind="report"
+                      compact
+                      href={`/reports?report=${r.id}`}
+                      title={r.title}
+                      passport={`${r.format.toUpperCase()} · ${dateTime(r.createdAt)} · ${titles.get(r.template) ?? r.template}`}
+                    />
                   )}
                   <a
                     className="btn btn-sm btn-ghost"

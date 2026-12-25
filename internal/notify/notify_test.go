@@ -488,3 +488,36 @@ func TestWebhookURLValidation(t *testing.T) {
 		t.Fatal("wrong secret accepted")
 	}
 }
+
+type unavailableMail struct{}
+
+func (unavailableMail) Send(context.Context, mail.Message) error { return io.ErrUnexpectedEOF }
+
+func TestEmailRetry(t *testing.T) {
+	e := setup(t)
+	ctx := t.Context()
+	if _, err := e.svc.SetPreferences(ctx, e.owner, false, Preferences{EmailMode: "instant", DigestHour: 9, MinSeverity: "info", SubscribeSeverity: "info"}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.alerts.CreateRule(ctx, alerting.Actor{UserID: e.owner}, alerting.RuleInput{
+		Name: "Варварка", Kind: alerting.KindRoadworks, Enabled: true,
+		Scope:    alerting.Scope{Type: alerting.ScopeCorridor, Line: json.RawMessage(corridor)},
+		Channels: []string{"in_app", "email"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.raise(t, r, 1, "repair")
+	e.consume(t, 1)
+	e.svc.mailer = unavailableMail{}
+	e.deliverAll(t)
+	if e.count(t, `SELECT count(*) FROM notify.delivery WHERE channel='email' AND status='pending' AND attempts=1`) != 1 {
+		t.Fatal(e.statuses(t))
+	}
+	e.svc.mailer = e.mailer
+	e.deliverAll(t)
+	e.deliverAll(t)
+	if len(e.mailer.sent) != 1 || e.count(t, `SELECT count(*) FROM notify.delivery WHERE channel='email' AND status='sent' AND attempts=2 AND last_error IS NULL`) != 1 {
+		t.Fatal(e.statuses(t))
+	}
+}

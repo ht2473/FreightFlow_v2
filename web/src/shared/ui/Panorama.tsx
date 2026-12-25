@@ -674,6 +674,33 @@ const diagrams = {
       {rack(0, 110, ink, 5)}
     </>
   ),
+  research: () => (
+    <>
+      {line("M-480 76H-182L-132 50H-15M15 50H132L182 76H480", rim, 3, "6 7")}
+      {page(-107, 50, blue, 0.58)}
+      {panel(84, 26, 47, 49, sea)}
+      {line("M94 61L102 52L111 56L122 40", sea, 3)}
+      {shape("M-49 90V28Q-49 21-42 21H-16L-6 32H41Q49 32 49 40V90Z", ink)}
+      {panel(-34, 36, 68, 46, blue)}
+      {shape("M-48 94L-55 54Q-56 49-49 49H50Q56 49 55 54L48 94Q47 100 39 100H-39Q-47 100-48 94Z", blue)}
+      {shape("M-9 49H9V80L0 73L-9 80Z", paper)}
+    </>
+  ),
+  workspaces: () => (
+    <>
+      {line("M-480 72H-181L-137 49H-54M54 49H137L181 72H480", rim, 3)}
+      {avatar(-115, 49, sea, 0.68)}
+      {avatar(115, 49, blue, 0.68)}
+      {panel(-58, 17, 116, 85)}
+      {line("M-56 35H56", ink)}
+      {circle(-46, 26, 3, ink, ink, 0)}
+      {circle(-35, 26, 3, sea, sea, 0)}
+      {shape("M-46 46H-9V90H-46Z", ice)}
+      {line("M-41 79L-32 66L-25 70L-16 56", sea, 3)}
+      {line("M4 51H35M4 63H45M4 75H26", blue, 4)}
+      {shape("M42 70L74 90L61 94L55 107Z", ink)}
+    </>
+  ),
   team: () => (
     <>
       {line("M-480 76H-213L-126 42 0 64 126 42 213 76H480", blue, 3)}

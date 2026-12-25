@@ -42,7 +42,7 @@ const emailModes: { id: Settings["emailMode"]; label: string }[] = [
 export function NotificationsSection({ me }: { me: Me }) {
   return (
     <>
-      <SettingsSection manage={can(me, "alerts.manage")} />
+      <SettingsSection manage={can(me, "alerts.manage")} me={me} />
       <TelegramSection />
       {can(me, "alerts.own") && (
         <div id="webhooks" tabIndex={-1}>
@@ -53,7 +53,54 @@ export function NotificationsSection({ me }: { me: Me }) {
   );
 }
 
-function SettingsSection({ manage }: { manage: boolean }) {
+function EmailCheck({ me }: { me: Me }) {
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState("");
+  async function check() {
+    setSending(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/me/test-email", {
+        method: "POST",
+        headers: { "X-FreightFlow-Action": "personal" },
+      });
+      setMessage(
+        res.ok
+          ? "Почтовый сервер принял письмо. Проверьте входящие и папку «Спам»."
+          : res.status === 429
+            ? "Проверять доставку можно раз в минуту."
+            : "Почтовый сервер не принял письмо. Повторите позже или обратитесь к администратору.",
+      );
+    } catch {
+      setMessage("Нет связи с сервером. Повторите позже.");
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <div style={{ overflowWrap: "anywhere" }}>
+      <div className={s.row}>
+        <Badge tone={me.mailConfigured ? "info" : "warn"}>
+          {me.mailConfigured ? "Почта настроена" : "Почта не настроена"}
+        </Badge>
+        <span>{me.email}</span>
+        {me.mailConfigured && (
+          <Button size="sm" isDisabled={sending} onPress={() => void check()}>
+            <Send size={14} aria-hidden />
+            {sending ? "Отправляем…" : "Проверить доставку"}
+          </Button>
+        )}
+      </div>
+      <div className="muted" role="status">
+        {message ||
+          (me.mailConfigured
+            ? "Проверочное письмо придёт один раз, даже если уведомления выключены."
+            : "Для отправки писем администратору нужно настроить SMTP.")}
+      </div>
+    </div>
+  );
+}
+function SettingsSection({ manage, me }: { manage: boolean; me: Me }) {
   const qc = useQueryClient();
   const current = $api.useQuery("get", "/me/notification-settings");
   const save = $api.useMutation("put", "/me/notification-settings", {
@@ -80,6 +127,7 @@ function SettingsSection({ manage }: { manage: boolean }) {
   return (
     <Section title="Уведомления" description="Алерты остаются в системе. Почта и Telegram зависят от каналов правила.">
       <div className={s.stack}>
+        <EmailCheck me={me} />
         <Select
           label="Письма об алертах"
           options={emailModes}
