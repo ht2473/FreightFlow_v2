@@ -4252,6 +4252,7 @@ components:
       type: object
       required: [timeS, lengthKm, coordinates]
       properties:
+        crossedZones: { type: array, items: { type: string }, description: Коды зон с учётом колец на пути грузовика }
         timeS: { type: number }
         lengthKm: { type: number }
         legTimesS: { type: array, items: { type: number }, description: Время в пути в секундах между последовательными точками }
@@ -4697,6 +4698,7 @@ components:
       type: object
       required: [targets, closures, baseReused, facilities, durationMs]
       properties:
+        coverage: { type: array, items: { $ref: '#/components/schemas/ScenarioIsoSummary' }, description: 'Площадь объединения изохрон выбранных действующих точек без двойного учёта. В базе нет нового объекта, в сценарии нет закрытого.' }
         closedFacilityName: { type: string, description: Название закрытого объекта }
         targets:
           type: array

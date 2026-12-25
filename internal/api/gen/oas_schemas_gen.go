@@ -15482,8 +15482,10 @@ func (s *Role) SetPermissions(val []string) {
 
 // Ref: #/components/schemas/RouteLine
 type RouteLine struct {
-	TimeS    float64 `json:"timeS"`
-	LengthKm float64 `json:"lengthKm"`
+	// Коды зон с учётом колец на пути грузовика.
+	CrossedZones []string `json:"crossedZones"`
+	TimeS        float64  `json:"timeS"`
+	LengthKm     float64  `json:"lengthKm"`
 	// Время в пути в секундах между последовательными
 	// точками.
 	LegTimesS []float64 `json:"legTimesS"`
@@ -15492,6 +15494,11 @@ type RouteLine struct {
 	HasToll OptBool `json:"hasToll"`
 	// Линия маршрута [долгота, широта].
 	Coordinates [][]float64 `json:"coordinates"`
+}
+
+// GetCrossedZones returns the value of CrossedZones.
+func (s *RouteLine) GetCrossedZones() []string {
+	return s.CrossedZones
 }
 
 // GetTimeS returns the value of TimeS.
@@ -15517,6 +15524,11 @@ func (s *RouteLine) GetHasToll() OptBool {
 // GetCoordinates returns the value of Coordinates.
 func (s *RouteLine) GetCoordinates() [][]float64 {
 	return s.Coordinates
+}
+
+// SetCrossedZones sets the value of CrossedZones.
+func (s *RouteLine) SetCrossedZones(val []string) {
+	s.CrossedZones = val
 }
 
 // SetTimeS sets the value of TimeS.
@@ -17664,6 +17676,10 @@ func (s *ScenarioStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/ScenarioSummary
 type ScenarioSummary struct {
+	// Площадь объединения изохрон выбранных действующих
+	// точек без двойного учёта. В базе нет нового объекта, в
+	// сценарии нет закрытого.
+	Coverage []ScenarioIsoSummary `json:"coverage"`
 	// Название закрытого объекта.
 	ClosedFacilityName OptString               `json:"closedFacilityName"`
 	Targets            []ScenarioTargetSummary `json:"targets"`
@@ -17675,6 +17691,11 @@ type ScenarioSummary struct {
 	BaseReused bool `json:"baseReused"`
 	Facilities int  `json:"facilities"`
 	DurationMs int  `json:"durationMs"`
+}
+
+// GetCoverage returns the value of Coverage.
+func (s *ScenarioSummary) GetCoverage() []ScenarioIsoSummary {
+	return s.Coverage
 }
 
 // GetClosedFacilityName returns the value of ClosedFacilityName.
@@ -17720,6 +17741,11 @@ func (s *ScenarioSummary) GetFacilities() int {
 // GetDurationMs returns the value of DurationMs.
 func (s *ScenarioSummary) GetDurationMs() int {
 	return s.DurationMs
+}
+
+// SetCoverage sets the value of Coverage.
+func (s *ScenarioSummary) SetCoverage(val []ScenarioIsoSummary) {
+	s.Coverage = val
 }
 
 // SetClosedFacilityName sets the value of ClosedFacilityName.

@@ -3064,6 +3064,8 @@ export interface components {
             alternates?: number;
         };
         RouteLine: {
+            /** @description Коды зон с учётом колец на пути грузовика */
+            crossedZones?: string[];
             timeS: number;
             lengthKm: number;
             /** @description Время в пути в секундах между последовательными точками */
@@ -3368,6 +3370,8 @@ export interface components {
             scenarioClosed: boolean;
         };
         ScenarioSummary: {
+            /** @description Площадь объединения изохрон выбранных действующих точек без двойного учёта. В базе нет нового объекта, в сценарии нет закрытого. */
+            coverage?: components["schemas"]["ScenarioIsoSummary"][];
             /** @description Название закрытого объекта */
             closedFacilityName?: string;
             targets: components["schemas"]["ScenarioTargetSummary"][];

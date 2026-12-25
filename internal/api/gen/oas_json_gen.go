@@ -29793,6 +29793,16 @@ func (s *RouteLine) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *RouteLine) encodeFields(e *jx.Encoder) {
 	{
+		if s.CrossedZones != nil {
+			e.FieldStart("crossedZones")
+			e.ArrStart()
+			for _, elem := range s.CrossedZones {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("timeS")
 		e.Float64(s.TimeS)
 	}
@@ -29830,12 +29840,13 @@ func (s *RouteLine) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRouteLine = [5]string{
-	0: "timeS",
-	1: "lengthKm",
-	2: "legTimesS",
-	3: "hasToll",
-	4: "coordinates",
+var jsonFieldsNameOfRouteLine = [6]string{
+	0: "crossedZones",
+	1: "timeS",
+	2: "lengthKm",
+	3: "legTimesS",
+	4: "hasToll",
+	5: "coordinates",
 }
 
 // Decode decodes RouteLine from json.
@@ -29847,8 +29858,27 @@ func (s *RouteLine) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "crossedZones":
+			if err := func() error {
+				s.CrossedZones = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.CrossedZones = append(s.CrossedZones, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"crossedZones\"")
+			}
 		case "timeS":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Float64()
 				s.TimeS = float64(v)
@@ -29860,7 +29890,7 @@ func (s *RouteLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"timeS\"")
 			}
 		case "lengthKm":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Float64()
 				s.LengthKm = float64(v)
@@ -29901,7 +29931,7 @@ func (s *RouteLine) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"hasToll\"")
 			}
 		case "coordinates":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Coordinates = make([][]float64, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -29938,7 +29968,7 @@ func (s *RouteLine) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010011,
+		0b00100110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -34951,6 +34981,16 @@ func (s *ScenarioSummary) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ScenarioSummary) encodeFields(e *jx.Encoder) {
 	{
+		if s.Coverage != nil {
+			e.FieldStart("coverage")
+			e.ArrStart()
+			for _, elem := range s.Coverage {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.ClosedFacilityName.Set {
 			e.FieldStart("closedFacilityName")
 			s.ClosedFacilityName.Encode(e)
@@ -35016,16 +35056,17 @@ func (s *ScenarioSummary) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScenarioSummary = [9]string{
-	0: "closedFacilityName",
-	1: "targets",
-	2: "closures",
-	3: "newFacility",
-	4: "isochrones",
-	5: "zones",
-	6: "baseReused",
-	7: "facilities",
-	8: "durationMs",
+var jsonFieldsNameOfScenarioSummary = [10]string{
+	0: "coverage",
+	1: "closedFacilityName",
+	2: "targets",
+	3: "closures",
+	4: "newFacility",
+	5: "isochrones",
+	6: "zones",
+	7: "baseReused",
+	8: "facilities",
+	9: "durationMs",
 }
 
 // Decode decodes ScenarioSummary from json.
@@ -35037,6 +35078,23 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "coverage":
+			if err := func() error {
+				s.Coverage = make([]ScenarioIsoSummary, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ScenarioIsoSummary
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Coverage = append(s.Coverage, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"coverage\"")
+			}
 		case "closedFacilityName":
 			if err := func() error {
 				s.ClosedFacilityName.Reset()
@@ -35048,7 +35106,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"closedFacilityName\"")
 			}
 		case "targets":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Targets = make([]ScenarioTargetSummary, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -35066,7 +35124,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"targets\"")
 			}
 		case "closures":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Closures = make([]ScenarioClosureInfo, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -35135,7 +35193,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"zones\"")
 			}
 		case "baseReused":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Bool()
 				s.BaseReused = bool(v)
@@ -35147,7 +35205,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"baseReused\"")
 			}
 		case "facilities":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Facilities = int(v)
@@ -35159,7 +35217,7 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"facilities\"")
 			}
 		case "durationMs":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.DurationMs = int(v)
@@ -35180,8 +35238,8 @@ func (s *ScenarioSummary) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11000110,
-		0b00000001,
+		0b10001100,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
