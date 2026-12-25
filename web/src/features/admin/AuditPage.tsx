@@ -46,6 +46,7 @@ const groups: Record<string, string> = {
   user: "Пользователи",
   token: "Токены API",
   data: "Загрузки",
+  workspace: "Рабочие пространства",
   scenario: "Сценарии",
   report: "Отчёты",
   report_schedule: "Расписания",
