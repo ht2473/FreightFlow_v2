@@ -96,11 +96,12 @@ func (s *Server) ListScenarios(ctx context.Context) ([]gen.Scenario, error) {
 }
 
 func (s *Server) GetScenario(ctx context.Context, params gen.GetScenarioParams) (*gen.Scenario, error) {
-	sc, err := s.scenarios.Get(ctx, principal(ctx).UserID, params.ScenarioId)
+	sc, err := s.scenarios.View(ctx, principal(ctx).UserID, params.ScenarioId)
 	if err != nil {
 		return nil, err
 	}
 	out, err := toScenario(sc)
+	out.Shared = gen.NewOptBool(sc.UserID != principal(ctx).UserID)
 	return &out, err
 }
 

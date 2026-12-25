@@ -237,6 +237,18 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (*Scenario, err
 		WHERE id = $1 AND user_id = $2`, id, userID))
 }
 
+// View открывает готовый результат участнику пространства. Все изменения
+// и создание копий по-прежнему проверяют право владельца через Get.
+func (s *Service) View(ctx context.Context, userID, id uuid.UUID) (*Scenario, error) {
+	return scanScenario(s.pool.QueryRow(ctx, `SELECT `+scenarioColumns+` FROM scenario.scenario sc
+ WHERE id=$1 AND (user_id=$2 OR (status='done' AND EXISTS (
+ SELECT FROM team.publication pub
+ JOIN team.member viewer ON viewer.space_id=pub.space_id
+ JOIN core.app_user author ON author.id=pub.author_id
+ WHERE pub.scenario_id=sc.id AND pub.author_id=sc.user_id
+ AND viewer.user_id=$2 AND author.status='active')))`, id, userID))
+}
+
 // List — сценарии пользователя, новые первыми.
 func (s *Service) List(ctx context.Context, userID uuid.UUID, limit int) ([]Scenario, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+scenarioColumns+` FROM scenario.scenario
@@ -283,7 +295,7 @@ type FacilityRow struct {
 
 // Facilities — объекты с изменившимся временем до цели kind (все — при all), по убыванию прироста.
 func (s *Service) Facilities(ctx context.Context, userID, id uuid.UUID, kind string, all bool, limit int) ([]FacilityRow, error) {
-	if _, err := s.Get(ctx, userID, id); err != nil {
+	if _, err := s.View(ctx, userID, id); err != nil {
 		return nil, err
 	}
 	rows, err := s.pool.Query(ctx, `
@@ -324,7 +336,7 @@ type DistrictRow struct {
 
 // Districts — изменения доступности цели kind по районам (объекты реестра).
 func (s *Service) Districts(ctx context.Context, userID, id uuid.UUID, kind string) ([]DistrictRow, error) {
-	if _, err := s.Get(ctx, userID, id); err != nil {
+	if _, err := s.View(ctx, userID, id); err != nil {
 		return nil, err
 	}
 	rows, err := s.pool.Query(ctx, `
@@ -353,7 +365,7 @@ func (s *Service) Districts(ctx context.Context, userID, id uuid.UUID, kind stri
 // Isochrones — изохроны базы и сценария (GeoJSON FeatureCollection; свойства origin, name,
 // minutes, variant, areaKm2).
 func (s *Service) Isochrones(ctx context.Context, userID, id uuid.UUID) (json.RawMessage, error) {
-	if _, err := s.Get(ctx, userID, id); err != nil {
+	if _, err := s.View(ctx, userID, id); err != nil {
 		return nil, err
 	}
 	var out json.RawMessage
@@ -375,7 +387,7 @@ func (s *Service) Isochrones(ctx context.Context, userID, id uuid.UUID) (json.Ra
 // Closures — перекрытия сценария (GeoJSON FeatureCollection; свойства index, kind, label): участки
 // — линиями, области — многоугольниками.
 func (s *Service) Closures(ctx context.Context, userID, id uuid.UUID) (json.RawMessage, error) {
-	sc, err := s.Get(ctx, userID, id)
+	sc, err := s.View(ctx, userID, id)
 	if err != nil {
 		return nil, err
 	}
