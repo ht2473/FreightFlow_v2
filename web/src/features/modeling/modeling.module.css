@@ -86,7 +86,8 @@
   overflow: hidden;
   height: clamp(340px, 47vh, 560px);
 }
-.host {
+.host,
+.host > :global(.ff-map) {
   position: absolute;
   inset: 0;
 }
