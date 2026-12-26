@@ -145,7 +145,7 @@ func safeNext(raw string) string {
 func redirectLocal(w http.ResponseWriter, r *http.Request, next string) {
 	target := localTarget(next)
 	if target.Hostname() == "" && target.Scheme == "" {
-		http.Redirect(w, r, target.RequestURI(), http.StatusSeeOther)
+		http.Redirect(w, r, target.RequestURI(), http.StatusSeeOther) //nolint:gosec // localTarget проверяет разделители, RequestURI исключает хост и схему.
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
