@@ -24,7 +24,6 @@ import (
 	"freightflow/etl"
 	"freightflow/internal/ingest"
 	"freightflow/internal/platform/blob"
-	"freightflow/internal/platform/db"
 	"freightflow/internal/platform/jobs"
 	"freightflow/internal/platform/outbound"
 )
@@ -243,7 +242,7 @@ func (s *Source) Load(ctx context.Context, env ingest.LoadEnv) (ingest.LoadStats
 		return nil, err
 	}
 	if s.cfg.OutputDir != "" {
-		if err := install(routing, filepath.Join(s.cfg.OutputDir, RoutingFile)); err != nil {
+		if err := env.StageFile(filepath.Join(s.cfg.OutputDir, RoutingFile), func(dst string) error { return install(routing, dst) }); err != nil {
 			return nil, fmt.Errorf("save routing extract: %w", err)
 		}
 	}
@@ -262,7 +261,7 @@ func (s *Source) Load(ctx context.Context, env ingest.LoadEnv) (ingest.LoadStats
 
 	env.Log.Info(ctx, "перенос в домен")
 	var stats ingest.LoadStats
-	err = db.InTx(ctx, env.Pool, func(tx pgx.Tx) error {
+	err = env.Update(ctx, func(tx pgx.Tx) error {
 		if stats, err = transform(ctx, tx, env.Snapshot.ID); err != nil {
 			return err
 		}

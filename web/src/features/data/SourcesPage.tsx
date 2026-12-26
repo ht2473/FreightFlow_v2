@@ -239,7 +239,7 @@ function SourceList() {
                                 <MenuItem id="open" className={menuItemClass}>
                                   Запуски и проверки
                                 </MenuItem>
-                                <MenuItem id="force" className={menuItemClass} isDisabled={busy}>
+                                <MenuItem id="force" className={menuItemClass} isDisabled={busy || start.isPending}>
                                   Загрузить заново
                                 </MenuItem>
                                 {src.intervalSeconds && (
@@ -263,7 +263,14 @@ function SourceList() {
           </table>
         )}
       </Section>
-      {selected && <SourceDrawer source={selected} onClose={() => setOpen(null)} />}
+      {selected && (
+        <SourceDrawer
+          source={selected}
+          onClose={() => setOpen(null)}
+          pending={start.isPending}
+          retry={selected.serverLoad === "allowed" ? () => run(selected, false) : undefined}
+        />
+      )}
     </>
   );
 }

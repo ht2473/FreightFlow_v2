@@ -250,7 +250,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (source_code, sha256) DO UPDATE SET
     fetched_at = now(), validators = EXCLUDED.validators,
     source_version = coalesce(EXCLUDED.source_version, ingest.snapshot.source_version),
-    record_count = coalesce(EXCLUDED.record_count, ingest.snapshot.record_count)
+    record_count = CASE WHEN ingest.snapshot.loaded_at IS NULL
+                        THEN coalesce(EXCLUDED.record_count, ingest.snapshot.record_count)
+                        ELSE ingest.snapshot.record_count END
 RETURNING id, source_code, path, sha256, size_bytes, format, source_version, record_count, validators, fetched_at, loaded_at
 `
 
