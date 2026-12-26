@@ -12,6 +12,11 @@ import { duration, passZoneLabel, pointLabel, zoneName } from "./labels";
 import s from "./route.module.css";
 
 const rub = (v: number) => `${num(v, 2)} ₽`;
+function compareCost(base: number, total: number) {
+  const diff = (Math.round(base * 100) - Math.round(total * 100)) / 100;
+  if (diff === 0) return "Затраты совпадают с вариантом 1";
+  return `${diff > 0 ? "Экономия" : "Доплата"} ${rub(Math.abs(diff))} к варианту 1`;
+}
 const caveat =
   "Для всех вариантов действуют параметры одной машины и одни пропуска. Для доступных границ учтены правила на момент отправления. После ожидания и разгрузки время проезда и ограничения заново не рассчитываются. Пробки в реальном времени не учтены.";
 const tollInfo = (hasToll?: boolean) =>
@@ -65,6 +70,8 @@ export function JourneyReport({
   const differentFinish = onTime.some((v) => finishMinute(v.schedule?.elapsed ?? Infinity) > fastest);
   const canCompare = charged && !incompleteFuel && onTime.every((v) => v.estimate && !v.missingFee);
   const cheapest = canCompare ? Math.min(...onTime.map((v) => v.estimate?.total ?? Infinity)) : Infinity;
+  const base = variants[0];
+  const baseTotal = canCompare && base && onTime.includes(base) ? base.estimate?.total : undefined;
   const current = variants[selected];
   if (!current) return null;
   const { schedule, estimate, line } = current;
@@ -72,12 +79,8 @@ export function JourneyReport({
   const href = tripLink(plan);
   const vehicle = plan.fields;
   const title = `Маршрут · ${clock(plan.departure)} · ${num(line.lengthKm, 1)} км · ${vehicle.grossT} т`;
-  const notes = [
-    graphInfo,
-    ...(warning ? [warning] : []),
-    caveat,
-    "Тарифы и общая плата за проезд введены вручную. Пустые поля не входят в сумму.",
-  ];
+  const costNote = "Тарифы и общая плата за проезд введены вручную. Пустые поля не входят в сумму.";
+  const notes = [graphInfo, ...(warning ? [warning] : []), caveat, costNote];
   const winCount = plan.windows.filter((w) => w.from || w.to).length;
   return (
     <section className={s.result} aria-label="Сравнение маршрутов">
@@ -104,7 +107,7 @@ export function JourneyReport({
               differentFinish &&
               schedule?.late === 0 &&
               finishMinute(schedule.elapsed) === fastest && <Badge tone="ok">Ранний финиш</Badge>}
-            {variants.length > 1 &&
+            {onTime.length > 1 &&
               line.crossedZones &&
               !conflict &&
               schedule?.late === 0 &&
@@ -157,6 +160,9 @@ export function JourneyReport({
               По введённым ставкам {rub(estimate.total)}
               {rates.consumption.trim() && ` · ${num(estimate.litres, 1)} л`}
             </b>
+          )}
+          {i > 0 && baseTotal !== undefined && estimate && !conflict && line.crossedZones && schedule?.late === 0 && (
+            <div className={s.muted}>{compareCost(baseTotal, estimate.total)}</div>
           )}
           {missingFee && (
             <p className={s.muted}>
@@ -225,7 +231,7 @@ export function JourneyReport({
           <div>Пробег · {rub(estimate.wear)}</div>
           <div>Проезд · {current.missingFee ? "не учтён" : rub(estimate.fees)}</div>
           <div>За рейс · {rub(estimate.fixed)}</div>
-          <p className={s.muted}>{notes[1]}</p>
+          <p className={s.muted}>{costNote}</p>
         </details>
       )}
       <details className={s.trips}>
@@ -264,7 +270,20 @@ export function JourneyReport({
           onPress={() =>
             saveFile(
               JSON.stringify(
-                { at, graph, plan, rates, selectedVariant: selected + 1, variants, zones: result.zones, notes },
+                {
+                  at,
+                  graph,
+                  plan,
+                  rates,
+                  selectedVariant: selected + 1,
+                  variants,
+                  zones: result.zones,
+                  notes,
+                  savingsRub:
+                    baseTotal !== undefined && onTime.includes(current) && estimate
+                      ? (Math.round(baseTotal * 100) - Math.round(estimate.total * 100)) / 100
+                      : undefined,
+                },
                 null,
                 2,
               ),

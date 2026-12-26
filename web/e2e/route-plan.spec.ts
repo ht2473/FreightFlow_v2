@@ -65,7 +65,12 @@ test("план доставки, сохранение машины и стоим
   await panel.getByLabel("Проезд, ₽ · вариант 1").fill("120");
   await panel.getByText(/^Состав затрат/).click();
   await expect(panel.getByText(/^Проезд · 120/)).toBeVisible();
-  if (data.routes.length > 1) await panel.getByRole("button", { name: "Выбрать вариант 2" }).click();
+  if (data.routes.length > 1) {
+    for (let i = 1; i < data.routes.length; i++) await panel.getByLabel(`Проезд, ₽ · вариант ${i + 1}`).fill("90");
+    if (data.routes.every((r: { crossedZones?: string[] }) => r.crossedZones))
+      await expect(panel.getByText(/Экономия|Доплата|Затраты совпадают/).first()).toBeVisible();
+    await panel.getByRole("button", { name: "Выбрать вариант 2" }).click();
+  }
   await panel.getByText(/^Расписание · вариант/).click();
   const schedule = panel.getByText("Обслуживание 15 мин", { exact: true });
   await expect(schedule).toBeVisible();
