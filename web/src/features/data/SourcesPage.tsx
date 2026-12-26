@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Database, MoreHorizontal, Play, RotateCcw } from "lucide-react";
 import { Menu, MenuItem, MenuTrigger, Popover, Separator } from "react-aria-components";
 import { Guard } from "@/app/Guard";
@@ -90,7 +90,15 @@ function SourceList() {
 
   return (
     <>
-      <PageHeader illustration="pipeline" title="Источники данных" />
+      <PageHeader
+        actions={
+          <Link className="btn btn-sm" to="/quality">
+            Качество данных
+          </Link>
+        }
+        illustration="pipeline"
+        title="Источники данных"
+      />
       <div className={s.filters}>
         <TextField
           type="search"
