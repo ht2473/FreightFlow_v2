@@ -279,6 +279,28 @@ function hex(x: number, y: number, r: number, c: string, h = 0) {
 }
 
 const diagrams = {
+  forecasting: () => (
+    <>
+      {line("M-470 92H470", rim, 2)}
+      {shape("M5 53L149 9L149 79Z", sea, 0.18)}
+      {line("M-390 88H-132L-93 62L-56 72L-23 42L5 53", ink, 4)}
+      {line("M5 53L53 36L88 47L149 22H430", sea, 3, "6 6")}
+      {circle(-93, 62, 5)}
+      {circle(-56, 72, 5)}
+      {circle(-23, 42, 5)}
+      {circle(5, 53, 6, paper, sea, 3)}
+    </>
+  ),
+  modeling: () => (
+    <>
+      {line("M-480 61H-112Q-76 61 -39 31H45Q79 61 112 61H480", blue, 9)}
+      {line("M-480 96H-108L-40 70H40L108 96H480", sea, 5)}
+      {line("M-480 22H-132L-54 93H46L120 19H480", rim, 3)}
+      {circle(-110, 61, 9, paper, ink, 4)}
+      {circle(110, 61, 9, paper, ink, 4)}
+      {line("M-12 21L3 31L-12 41M13 60L-2 70L13 80", ink, 5)}
+    </>
+  ),
   fleet: () => (
     <>
       {line("M-500 98H500", rim, 3)}

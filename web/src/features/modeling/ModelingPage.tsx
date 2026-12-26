@@ -13,8 +13,6 @@ import { type Assumptions, applyPlan, type Network, type Plan, type Reply, type 
 import s from "./modeling.module.css";
 import { label, Method, Results } from "./Results";
 
-const panorama = "bridge" as const;
-
 export default function ModelingPage() {
   return (
     <Guard permission="analytics.view">
@@ -23,7 +21,7 @@ export default function ModelingPage() {
           <PageHeader
             title="Грузопотоки"
             subtitle="Спрос, загрузка сети и сравнение проектов"
-            illustration={panorama}
+            illustration="modeling"
             actions={
               <RouterLink className="btn btn-sm" to="/network/analysis">
                 <NetworkIcon size={15} aria-hidden />
