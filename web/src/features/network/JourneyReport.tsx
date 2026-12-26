@@ -6,11 +6,14 @@ import { num } from "@/shared/format";
 import { graphWarning } from "@/shared/graphAge";
 import { Badge, Button, TextField } from "@/shared/ui";
 import { SaveMaterial } from "@/shared/ui/SaveMaterial";
+import { travel } from "./compareStops";
 import { saveFile } from "./exportRoute";
 import { type Itinerary, tripLink } from "./itinerary";
 import { clock, cost, parseRate, type Rates, type Stop, timetable } from "./journey";
 import { duration, passZoneLabel, pointLabel, zoneName } from "./labels";
+import { ProfitCalculator } from "./ProfitCalculator";
 import s from "./route.module.css";
+import { StopImpact } from "./StopImpact";
 
 const rub = (v: number) => `${num(v, 2)} ₽`;
 function compareCost(base: number, total: number) {
@@ -74,6 +77,7 @@ export function JourneyReport({
   const base = variants[0];
   const baseTotal = canCompare && base && onTime.includes(base) ? base.estimate?.total : undefined;
   const current = variants[selected];
+  const baseTravel = travel(result, selected);
   if (!current) return null;
   const { schedule, estimate, line } = current;
   const atTime = (sec: number) => clock(new Date(Date.parse(plan.departure) + sec * 1000).toISOString());
@@ -235,6 +239,10 @@ export function JourneyReport({
           <div>За рейс · {rub(estimate.fixed)}</div>
           <p className={s.muted}>{costNote}</p>
         </details>
+      )}
+      <ProfitCalculator variants={variants} selected={selected} rates={rates} />
+      {plan.points.length > 2 && baseTravel && (
+        <StopImpact base={baseTravel} variant={selected + 1} plan={plan} stops={stops} rates={rates} names={names} />
       )}
       <details className={s.trips}>
         <summary className="disclosure">Паспорт расчёта</summary>

@@ -91,3 +91,21 @@
   min-width: 0;
   margin-block: 0;
 }
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.metrics dt {
+  color: var(--tx2);
+  font-size: 12.5px;
+}
+.metrics dd {
+  margin: 4px 0 0;
+  color: var(--tx);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

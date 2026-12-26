@@ -109,3 +109,28 @@ describe("Сеть доставки", () => {
     ).toEqual([{ name: "Склад", lat: 55.7, lon: 37.6 }]);
   });
 });
+
+describe("Проверка на выбранном горизонте", () => {
+  it("выбирает метод без знания будущего и сравнивает с фактом через нужное число периодов", () => {
+    const fc = forecast(history([100, 110, 120, 130, 0, 20]), 2);
+    expect(fc?.reliability.checks).toEqual([
+      { origin: 2022, period: 2024, useTrend: true, estimate: 150, actual: 20, error: 130, baseline: 130 },
+    ]);
+    expect(fc?.reliability).toMatchObject({ mae: 130, baselineMAE: 110, wape: 650, range: undefined });
+    expect(forecast(history([10, 20, 30, 40, 50]), 2)?.reliability.mae).toBeUndefined();
+  });
+  it("нулевой факт не превращается в нулевую относительную ошибку", () => {
+    const r = forecast(history([1, 1, 1, 1, 0]), 1)?.reliability;
+    expect(r?.mae).toBe(1);
+    expect(r?.wape).toBeUndefined();
+  });
+  it("показывает диапазон только при десяти проверках и ненулевом разбросе", () => {
+    const sample = history([2, 4, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0]);
+    expect(forecast(sample, 2)?.reliability.range).toBeUndefined();
+    expect(forecast(history(Array(20).fill(100)), 1)?.reliability.range).toBeUndefined();
+    const fc = forecast(sample, 1);
+    const errors = fc?.reliability.checks.map((x) => Math.abs(x.error)).sort((a, b) => a - b) ?? [];
+    expect(errors).toHaveLength(10);
+    expect(fc?.reliability.range).toEqual({ low: 0, high: errors[7] });
+  });
+});

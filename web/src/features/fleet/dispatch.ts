@@ -1,5 +1,5 @@
 import { redirectToLogin, type Schemas } from "@/shared/api/client";
-import { tripLink } from "../network/itinerary";
+import { type Itinerary, tripLink } from "../network/itinerary";
 import { emptyWindow, moscowInput, moscowISO } from "../network/journey";
 
 export type Point = { label: string; lon: number; lat: number };
@@ -71,9 +71,15 @@ export function cargo(orders: Order[]): Capacity {
   return orders.reduce((a, x) => ({ kg: a.kg + x.kg, liters: a.liters + x.liters }), { kg: 0, liters: 0 });
 }
 
-export function itinerary(day: string, board: Board, vehicle: Vehicle, profile: Profile, orders: Order[]) {
-  if (!board.depot || orders.length === 0) return "";
-  return tripLink({
+export function tripPlan(
+  day: string,
+  board: Board,
+  vehicle: Vehicle,
+  profile: Profile,
+  orders: Order[],
+): Itinerary | null {
+  if (!board.depot || orders.length === 0) return null;
+  return {
     points: [board.depot, ...orders.map((o) => o.point)].map((p) => [p.lon, p.lat]),
     fields: {
       grossT: String(profile.grossT),
@@ -88,5 +94,10 @@ export function itinerary(day: string, board: Board, vehicle: Vehicle, profile: 
     passes: [],
     departure: moscowISO(`${day}T${board.departure}`),
     windows: [emptyWindow, ...orders.map((o) => ({ ...emptyWindow, to: `${day}T${o.due}` }))],
-  });
+  };
+}
+
+export function itinerary(day: string, board: Board, vehicle: Vehicle, profile: Profile, orders: Order[]) {
+  const plan = tripPlan(day, board, vehicle, profile, orders);
+  return plan ? tripLink(plan) : "";
 }

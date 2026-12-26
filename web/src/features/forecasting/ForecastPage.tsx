@@ -67,26 +67,120 @@ function Projection({ fc, measure, format = String }: { fc: FC; measure: string;
         ]}
         exportName="forecast"
       />
+      <Reliability fc={fc} measure={measure} format={format} />
+    </>
+  );
+}
+
+function Reliability({ fc, measure, format }: { fc: FC; measure: string; format: (n: number) => string }) {
+  const { checks, mae, baselineMAE, wape, range } = fc.reliability;
+  const n = checks.length;
+  const target = format(fc.target);
+  return (
+    <section className={s.panel} aria-label="Достоверность прогноза">
+      <div className={s.actions}>
+        <b>Проверка прогноза</b>
+        <Badge tone="info">{fc.model === "trend" ? "Линейный тренд" : "Последнее значение"}</Badge>
+      </div>
       <p className={s.note}>
-        <Badge tone="info">Модель</Badge> {fc.model === "trend" ? "Линейный тренд" : "Последнее значение"}. Средняя
-        абсолютная ошибка на один шаг — {num(fc.mae, 1)} {measure} Проверочных периодов — {fc.validation.length}.
+        Горизонт в периодах · {fc.horizon}. Сопоставимых прогнозов в прошлом · {n}.
       </p>
+      {mae !== undefined && baselineMAE !== undefined ? (
+        <>
+          <dl className={s.metrics}>
+            <div>
+              <dt>Средняя ошибка</dt>
+              <dd>
+                {num(mae, 1)} {measure}
+              </dd>
+            </div>
+            <div>
+              <dt>При повторении</dt>
+              <dd>
+                {num(baselineMAE, 1)} {measure}
+              </dd>
+            </div>
+            {wape !== undefined && (
+              <div>
+                <dt>Ошибка к объёму</dt>
+                <dd>{num(wape, 1)} %</dd>
+              </div>
+            )}
+          </dl>
+          <p>
+            {mae < baselineMAE
+              ? "На проверенных периодах метод точнее повторения последнего значения."
+              : mae > baselineMAE
+                ? "На этом горизонте простое повторение было точнее. Учитывайте это при планировании."
+                : "На этом горизонте метод и повторение дали одинаковую среднюю ошибку."}
+          </p>
+          {range ? (
+            <p>
+              Ориентировочный диапазон на {target} ·{" "}
+              <b>
+                {num(range.low, 1)}–{num(range.high, 1)} {measure}
+              </b>
+            </p>
+          ) : (
+            <p className={s.note}>
+              {n < 10
+                ? "Для оценки разброса нужно хотя бы десять проверок на выбранном горизонте. Пока выводы предварительные."
+                : "В большинстве проверок ошибки нулевые. Без измеримого разброса границы не показываем."}
+            </p>
+          )}
+        </>
+      ) : (
+        <p>
+          Проверить этот горизонт пока нельзя. Нужно как минимум {4 + fc.horizon} последовательных наблюдений, доступно{" "}
+          {fc.history.length}.
+        </p>
+      )}
       <details>
         <summary className="disclosure learn">
           Как проверяли прогноз?
           <span className="disclosure-state" aria-hidden="true" />
         </summary>
         <p className={s.note}>
-          Для каждого периода начиная с четвёртого строим прямую по всем предыдущим наблюдениям непрерывного ряда и
-          сравниваем с повторением последнего значения. Выбираем метод с меньшей средней абсолютной ошибкой. При
-          равенстве сохраняем последнее значение. Отрицательные оценки заменяем нулём. Ошибка измерена на периодах
-          отбора модели. Для нескольких шагов вперёд точность может быть ниже.
+          Берём непрерывный ряд с {format(fc.history[0]?.year ?? 0)} по {format(fc.target - fc.horizon)}. С четвёртого
+          периода сравниваем прогноз линейного тренда и повторение последнего значения на один шаг вперёд. Выбираем
+          метод с меньшей средней абсолютной ошибкой. При равенстве оставляем повторение. Отрицательные оценки заменяем
+          нулём.
         </p>
+        <p className={s.note}>
+          На каждом прошлом старте выбираем метод только по уже известным значениям. Смотрим, насколько прогноз
+          отклонился от факта на том же горизонте, который вы выбрали. Средняя ошибка учитывает величину отклонений без
+          знака. Для ошибки к объёму делим сумму абсолютных ошибок на сумму фактических значений. При нулевой сумме долю
+          не считаем.
+        </p>
+        <p className={s.note}>
+          Для границ берём 80-й процентиль абсолютных ошибок того же горизонта и откладываем его в обе стороны от
+          прогноза, с нижней границей в нуле. Периоды проверки могут пересекаться. Диапазон описывает прошлые ошибки и
+          не гарантирует попадания в будущем. Изменения границ районов, методики или режима ввода объектов могут
+          увеличить ошибку.
+        </p>
+        {!!n && (
+          <SummaryTable
+            label="Исторические прогнозы на выбранный горизонт"
+            rows={checks.toReversed()}
+            rowKey={(v) => String(v.period)}
+            columns={[
+              { title: "Период", value: (v) => format(v.period) },
+              { title: "Метод", value: (v) => (v.useTrend ? "Тренд" : "Повторение") },
+              { title: "Оценка", numeric: true, digits: 1, value: (v) => v.estimate },
+              { title: "Факт", numeric: true, value: (v) => v.actual },
+              { title: "Отклонение", numeric: true, digits: 1, value: (v) => v.error },
+            ]}
+          />
+        )}
+        {!!n && (
+          <p className={s.note}>В таблице отклонение равно прогнозу за вычетом факта. Плюс означает завышение.</p>
+        )}
         <p>
-          Средняя ошибка тренда — {num(fc.trendMAE, 1)}, повторения — {num(fc.baselineMAE, 1)}.
+          При выборе метода на один шаг средняя ошибка тренда — {num(fc.trendMAE, 1)}, повторения —{" "}
+          {num(fc.baselineMAE, 1)} {measure}
         </p>
         <SummaryTable
-          label="Проверка прогноза по периодам"
+          label="Выбор модели на один шаг"
           rows={fc.validation.toReversed()}
           rowKey={(v) => String(v.period)}
           columns={[
@@ -97,7 +191,7 @@ function Projection({ fc, measure, format = String }: { fc: FC; measure: string;
           ]}
         />
       </details>
-    </>
+    </section>
   );
 }
 
@@ -236,7 +330,12 @@ function Demand() {
             </div>
           </div>
           {"validation" in focus.fc ? (
-            <Projection fc={focus.fc} measure="чел." />
+            <>
+              <Projection fc={focus.fc} measure="чел." />
+              <p className={s.note}>
+                Проверка относится к численности населения. Историческая точность оценки спроса на склады неизвестна.
+              </p>
+            </>
           ) : (
             <p>
               Население по сценарию · {num(focus.population)} → {num(focus.fc.estimate)} чел.

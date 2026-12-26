@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Plus, RefreshCw, Truck, Users } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
 import { useMe } from "@/shared/auth";
@@ -10,11 +10,14 @@ import { CopyValue } from "@/shared/ui/CopyValue";
 import { Tabs } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { spaceOptions, useSpaces } from "../workspaces/api";
+import { Brief, type Destination } from "./Brief";
 import { DispatchMap } from "./DispatchMap";
 import { dispatch, displayDate, type Edit, today } from "./dispatch";
 import { Editor, type FormKind } from "./Editor";
 import s from "./fleet.module.css";
 import { Orders, Runs, Vehicles } from "./Lists";
+import { Review } from "./Review";
+import { shiftSummary } from "./shift";
 
 export default function FleetPage() {
   return (
@@ -113,16 +116,36 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
   const [form, setForm] = useState<FormKind>();
   const [confirm, setConfirm] = useState<{ title: string; edit: Edit }>();
   const [tab, setTab] = useState("orders");
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [review, setReview] = useState<string>();
+  const list = useRef<HTMLDivElement>(null);
+  const show = (next: string) => {
+    setTab(next);
+    setQuery("");
+    setFilter("all");
+  };
+  const go = (...[next, status]: Destination) => {
+    setTab(next);
+    setQuery("");
+    setFilter(status);
+    requestAnimationFrame(() => {
+      list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+      list.current?.scrollIntoView({ block: "start" });
+    });
+  };
   const result = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => dispatch(space, day, signal),
     retry: false,
     gcTime: 0,
-    refetchInterval: form || confirm ? false : 30000,
-    refetchOnWindowFocus: !form && !confirm,
+    refetchInterval: form || confirm || review ? false : 30000,
+    refetchOnWindowFocus: !form && !confirm && !review,
   });
   const profiles = $api.useQuery("get", "/routing/profiles");
   const board = result.data;
+  const asOf = new Date(result.dataUpdatedAt).toISOString();
+  const summary = useMemo(() => board && shiftSummary(board, day, asOf), [board, day, asOf]);
   const submit = useMutation({
     mutationFn: (edit: Edit) => dispatch(space, day, undefined, { ...edit, revision: board?.revision ?? -1 }),
     onMutate: async () => {
@@ -132,9 +155,10 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
       qc.setQueryData(key, next);
       setForm(undefined);
       setConfirm(undefined);
-      if (edit.action === "plan" || edit.action === "start") setTab("trips");
-      if (edit.action === "order" || edit.action === "shift") setTab("orders");
-      if (edit.action === "vehicle") setTab("vehicles");
+      setReview(undefined);
+      if (edit.action === "plan" || edit.action === "start") show("trips");
+      if (edit.action === "order" || edit.action === "shift") show("orders");
+      if (edit.action === "vehicle") show("vehicles");
       toast.success(edit.action === "plan" ? "Рейсы сформированы" : "Изменения сохранены");
     },
     onError: (err) => {
@@ -143,7 +167,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
     },
   });
   if (result.isPending) return <Skeleton height={240} />;
-  if (!board || result.isError)
+  if (!board || !summary || result.isError)
     return (
       <div role="alert" className="notice notice-error">
         {problemMessage(result.error)}
@@ -153,9 +177,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
   const editable = board.editable;
   const pending = submit.isPending;
   const active = day >= today();
-  const orders = board.orders.filter((o) => !o.canceled);
-  const assigned = new Set(board.trips.flatMap((t) => t.stops));
-  const free = orders.filter((o) => !assigned.has(o.id)).length;
+  const free = summary.orders.free.length;
   const started = board.trips.some((t) => t.started);
   const config = {
     board,
@@ -176,7 +198,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
     setConfirm(undefined);
     setForm(undefined);
   };
-  const completed = orders.filter((o) => o.delivered).length;
+
   return (
     <>
       <Section
@@ -201,19 +223,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
         }
       >
         <div className={s.stack}>
-          <div className={s.grid}>
-            {[
-              ["В парке", board.vehicles.length, "vehicles"],
-              ["Без машины", free, "orders"],
-              ["В пути", board.trips.filter((t) => t.started && !t.finished).length, "trips"],
-              ["Доставлено", `${completed} из ${orders.length}`, "trips"],
-            ].map(([label, count, to]) => (
-              <button type="button" className={s.stat} key={label} onClick={() => setTab(String(to))}>
-                {label}
-                <strong>{count}</strong>
-              </button>
-            ))}
-          </div>
+          <Brief summary={summary} day={day} asOf={asOf} go={go} fleet={board.vehicles.length} />
           <div className={s.controls}>
             {board.dates.length > 0 && (
               <div className={s.grow}>
@@ -314,18 +324,48 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
         </div>
       </Section>
       <Section>
-        <Tabs
-          label="Диспетчеризация"
-          selected={tab}
-          onChange={setTab}
-          items={[
-            { id: "orders", title: `Заказы · ${orders.length}`, content: <Orders {...config} /> },
-            { id: "trips", title: `Рейсы · ${board.trips.length}`, content: <Runs {...config} /> },
-            { id: "vehicles", title: "Машины", content: <Vehicles {...config} /> },
-            ...(board.depot ? [{ id: "map", title: "Карта", content: <DispatchMap board={board} /> }] : []),
-          ]}
-        />
+        <div ref={list} className={s.list}>
+          <Tabs
+            label="Диспетчеризация"
+            selected={tab}
+            onChange={show}
+            items={[
+              {
+                id: "orders",
+                title: `Заказы · ${board.orders.length}`,
+                content: (
+                  <Orders
+                    {...config}
+                    query={query}
+                    setQuery={setQuery}
+                    summary={summary}
+                    filter={filter}
+                    setFilter={setFilter}
+                  />
+                ),
+              },
+              {
+                id: "trips",
+                title: `Рейсы · ${board.trips.length}`,
+                content: (
+                  <Runs {...config} summary={summary} filter={filter} setFilter={setFilter} review={setReview} />
+                ),
+              },
+              { id: "vehicles", title: "Машины", content: <Vehicles {...config} /> },
+              ...(board.depot ? [{ id: "map", title: "Карта", content: <DispatchMap board={board} /> }] : []),
+            ]}
+          />
+        </div>
       </Section>
+      {review && (
+        <Review
+          key={board.revision}
+          {...config}
+          vehicleId={review}
+          close={() => setReview(undefined)}
+          start={() => submit.mutate({ action: "start", vehicleId: review })}
+        />
+      )}
       {form && (
         <Editor
           kind={form}

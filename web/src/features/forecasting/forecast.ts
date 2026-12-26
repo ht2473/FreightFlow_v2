@@ -31,18 +31,57 @@ export function forecast(data: Sample[], horizon: number) {
     const baseline = prior.at(-1) ?? 0;
     return { period: actual.year, actual: actual.value, trend, baseline };
   });
-  const error = (model: "baseline" | "trend") =>
-    validation.reduce((sum, v) => sum + Math.abs(v.actual - v[model]), 0) / validation.length;
-  const trendMAE = error("trend"),
-    baselineMAE = error("baseline");
+  // При проверке на h шагов выбор метода тоже делаем заново на дату расчёта.
+  // Например, для проверки прогноза 2025 года из 2022-го не используем 2023 и 2024 годы.
+  let trendError = 0;
+  let baselineError = 0;
+  const checks = validation.flatMap((v, i) => {
+    trendError += Math.abs(v.actual - v.trend);
+    baselineError += Math.abs(v.actual - v.baseline);
+    const target = history[i + 3 + horizon];
+    if (!target) return [];
+    const useTrend = trendError < baselineError;
+    const estimate = useTrend ? linearFit(values.slice(0, i + 4))(horizon) : v.actual;
+    return [
+      {
+        origin: v.period,
+        period: target.year,
+        actual: target.value,
+        estimate,
+        baseline: v.actual,
+        error: estimate - target.value,
+        useTrend,
+      },
+    ];
+  });
+  const trendMAE = trendError / validation.length;
+  const baselineMAE = baselineError / validation.length;
   const model = trendMAE < baselineMAE ? "trend" : "baseline";
   const predict = linearFit(values);
   const projection = Array.from({ length: horizon }, (_, index) => ({
     year: last.year + index + 1,
     value: model === "trend" ? predict(index + 1) : last.value,
   }));
+  const estimate = projection.at(-1)?.value ?? 0;
+  const errors = checks.map((x) => Math.abs(x.error)).sort((a, b) => a - b);
+  const count = errors.length;
+  const absolute = errors.reduce((a, b) => a + b, 0);
+  const volume = checks.reduce((sum, c) => sum + c.actual, 0);
+  const reference = checks.reduce((sum, c) => sum + Math.abs(c.actual - c.baseline), 0);
+  // Эмпирический разброс на выбранном горизонте. На коротком ряду и при
+  // нулевом разбросе границы создавали бы ложное впечатление точности.
+  const radius = count >= 10 ? errors[Math.ceil(0.8 * count) - 1] : undefined;
+  const reliability = {
+    checks,
+    mae: count ? absolute / count : undefined,
+    baselineMAE: count ? reference / count : undefined,
+    wape: volume ? (100 * absolute) / volume : undefined,
+    range: radius && radius > 0 ? { low: Math.max(0, estimate - radius), high: estimate + radius } : undefined,
+  };
   return {
     history,
+    horizon,
+    reliability,
     projection,
     model,
     trendMAE,
@@ -50,7 +89,7 @@ export function forecast(data: Sample[], horizon: number) {
     validation,
     mae: Math.min(trendMAE, baselineMAE),
     target: last.year + horizon,
-    estimate: projection.at(-1)?.value ?? 0,
+    estimate,
   };
 }
 

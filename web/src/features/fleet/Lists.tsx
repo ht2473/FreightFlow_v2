@@ -1,5 +1,4 @@
 import { Boxes, Route, Truck } from "lucide-react";
-import { useState } from "react";
 import { num } from "@/shared/format";
 import { Badge, Button, EmptyState, Select, TextField } from "@/shared/ui";
 import {
@@ -15,6 +14,9 @@ import {
   today,
 } from "./dispatch";
 import s from "./fleet.module.css";
+import { orderFilters, type Summary, tripFilters } from "./shift";
+
+type FilterProps = { summary: Summary; filter: string; setFilter: (s: string) => void };
 
 type Props = {
   board: Board;
@@ -62,21 +64,23 @@ function Load({ orders, vehicle }: { orders: Order[]; vehicle: Capacity }) {
   );
 }
 
-export function Orders({ board, day, pending, save, ask }: Props) {
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
-  const assigned = new Map(board.trips.flatMap((t) => t.stops.map((id) => [id, t] as const)));
+export function Orders({
+  board,
+  day,
+  pending,
+  save,
+  ask,
+  summary,
+  filter,
+  setFilter,
+  query,
+  setQuery,
+}: Props & FilterProps & { query: string; setQuery: (q: string) => void }) {
+  const { assigned } = summary;
   const active = day >= today();
-  const rows = board.orders.filter(
-    (o) =>
-      (filter === "all" ||
-        (filter === "free"
-          ? !assigned.has(o.id) && !o.canceled
-          : filter === "done"
-            ? o.delivered
-            : !o.canceled && !o.delivered)) &&
-      `${o.number} ${o.point.label}`.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const source = summary.orders[filter as keyof Summary["orders"]] ?? board.orders;
+  const match = query.trim().toLowerCase();
+  const rows = match ? source.filter((o) => `${o.number} ${o.point.label}`.toLowerCase().includes(match)) : source;
   const vehicles = board.vehicles
     .filter((v) => !v.offline && !board.trips.some((t) => t.vehicleId === v.id && t.started))
     .map((v) => ({ id: v.id, label: v.name }));
@@ -92,19 +96,25 @@ export function Orders({ board, day, pending, save, ask }: Props) {
     <div className={s.stack}>
       <div className={s.grid}>
         <TextField type="search" label="Номер или адрес" value={query} onChange={setQuery} />
-        <Select
-          label="Показать"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { id: "all", label: "Все заказы" },
-            { id: "free", label: "Без машины" },
-            { id: "active", label: "Ожидают доставки" },
-            { id: "done", label: "Доставлены" },
-          ]}
-        />
+        <Select label="Показать" value={filter} onChange={setFilter} options={orderFilters} />
       </div>
       {!rows.length && <p role="status">По этим условиям заказов нет.</p>}
+      {(query || filter !== "all") && (
+        <div className={s.row}>
+          <span className={s.hint}>
+            Показано {rows.length} из {board.orders.length}
+          </span>
+          <Button
+            size="sm"
+            onPress={() => {
+              setFilter("all");
+              setQuery("");
+            }}
+          >
+            Все заказы
+          </Button>
+        </div>
+      )}
       {rows.map((o) => {
         const trip = assigned.get(o.id);
         const vehicle = board.vehicles.find((v) => v.id === trip?.vehicleId);
@@ -166,17 +176,36 @@ export function Orders({ board, day, pending, save, ask }: Props) {
   );
 }
 
-export function Runs({ board, day, pending, profiles, save, ask }: Props) {
+export function Runs({
+  board,
+  day,
+  pending,
+  profiles,
+  save,
+  ask,
+  review,
+  summary,
+  filter,
+  setFilter,
+}: Props & FilterProps & { review: (vehicleId: string) => void }) {
   if (!board.trips.length)
     return (
       <EmptyState title="Рейсов на эту дату нет" icon={<Route size={22} />}>
         Назначьте машину в заказе или распределите свободные заказы автоматически.
       </EmptyState>
     );
+  const trips = summary.trips[filter as keyof Summary["trips"]] ?? board.trips;
   const byId = new Map(board.orders.map((o) => [o.id, o]));
   return (
     <div className={s.stack}>
-      {board.trips.map((t) => {
+      <div className={s.controls}>
+        <div className={s.choice}>
+          <Select label="Показать рейсы" options={tripFilters} value={filter} onChange={setFilter} />
+        </div>
+        {filter !== "all" && <Button onPress={() => setFilter("all")}>Все рейсы</Button>}
+      </div>
+      {!trips.length && <p role="status">По этим условиям рейсов нет.</p>}
+      {trips.map((t) => {
         const v = board.vehicles.find((x) => x.id === t.vehicleId);
         if (!v) return null;
         const profile = profiles.find((p) => p.code === v.profile);
@@ -219,23 +248,19 @@ export function Runs({ board, day, pending, profiles, save, ask }: Props) {
                     Проверить маршрут
                   </a>
                 )}
-                {board.editable && !t.started && day === today() && (
-                  <Button
-                    size="sm"
-                    isDisabled={pending}
-                    onPress={() =>
-                      ask(`Подтвердить выезд «${v.name}»? Изменить состав рейса после выезда нельзя.`, {
-                        action: "start",
-                        vehicleId: v.id,
-                      })
-                    }
-                  >
-                    Отметить выезд
+                {!t.started && day >= today() && (
+                  <Button size="sm" isDisabled={pending} onPress={() => review(v.id)}>
+                    {board.editable && day === today() ? "Отметить выезд" : "Проверка рейса"}
                   </Button>
                 )}
               </div>
             </div>
             <Load vehicle={v} orders={orders} />
+            {!t.started && day === today() && board.editable && (
+              <p className={s.hint}>
+                «Отметить выезд» откроет проверку загрузки, диспетчера и сроков. Выезд фиксируется после подтверждения.
+              </p>
+            )}
             <ol className={s.stops}>
               {orders.map((o) => (
                 <li key={o.id}>
