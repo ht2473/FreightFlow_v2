@@ -4192,7 +4192,7 @@ components:
           description: Территория (GeoJSON)
           additionalProperties: {}
         levels: { type: integer }
-        osmType: { type: string, enum: [N, W, R] }
+        osmType: { type: string, enum: ["N", W, R] }
         osmId: { type: integer, format: int64 }
         attrs:
           type: object
@@ -5290,7 +5290,7 @@ components:
       properties:
         emailMode:
           type: string
-          enum: [instant, digest, off]
+          enum: [instant, digest, "off"]
           description: Почта сразу, раз в сутки дайджестом или не отправлять
         digestHour: { type: integer, minimum: 0, maximum: 23, description: Час дайджеста по Москве }
         quietFrom: { type: integer, minimum: 0, maximum: 23, description: Начало тихих часов по Москве }

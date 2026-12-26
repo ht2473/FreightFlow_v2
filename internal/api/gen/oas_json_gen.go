@@ -10998,8 +10998,8 @@ func (s *FacilityCardOsmType) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch FacilityCardOsmType(v) {
-	case FacilityCardOsmTypeFalse:
-		*s = FacilityCardOsmTypeFalse
+	case FacilityCardOsmTypeN:
+		*s = FacilityCardOsmTypeN
 	case FacilityCardOsmTypeW:
 		*s = FacilityCardOsmTypeW
 	case FacilityCardOsmTypeR:
@@ -22060,6 +22060,8 @@ func (s *NotificationKind) Decode(d *jx.Decoder) error {
 		*s = NotificationKindReportReady
 	case NotificationKindReportFailed:
 		*s = NotificationKindReportFailed
+	case NotificationKindWorkspace:
+		*s = NotificationKindWorkspace
 	case NotificationKindTest:
 		*s = NotificationKindTest
 	default:
@@ -22468,8 +22470,8 @@ func (s *NotificationSettingsEmailMode) Decode(d *jx.Decoder) error {
 		*s = NotificationSettingsEmailModeInstant
 	case NotificationSettingsEmailModeDigest:
 		*s = NotificationSettingsEmailModeDigest
-	case NotificationSettingsEmailModeFalse:
-		*s = NotificationSettingsEmailModeFalse
+	case NotificationSettingsEmailModeOff:
+		*s = NotificationSettingsEmailModeOff
 	default:
 		*s = NotificationSettingsEmailMode(v)
 	}
