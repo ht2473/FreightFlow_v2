@@ -279,6 +279,9 @@ function hex(x: number, y: number, r: number, c: string, h = 0) {
 }
 
 const diagrams = {
+  cartography: () => (<>
+  {line("M-450 65H-140L-92 41M92 41L140 65H450",rim,3)}{[94,73,52].map((y,i)=><g key={y}>{at(0,y,<><path d="M-78-11L-12-36L78-12L12 14Z" fill={i===2?ice:paper} stroke={i===1?sea:ink} strokeWidth="2"/>{i===2&&line("M-50-14L-15-3 15-17 52-10",blue,3)}</>)}</g>)}{pin(15,35,sea,.68)}
+  </>),
   quality: () => (
     <>
       {line("M-450 60H450", rim, 3, "7 7")}

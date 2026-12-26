@@ -1,0 +1,258 @@
+import type { FeatureCollection } from "geojson";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Guard } from "@/app/Guard";
+import type { MapLibreMap } from "@/shared/map/instance";
+import { dayLabel, type Observation, useDates, useSnapshot } from "@/shared/registry";
+import { Button, Checkbox, PageHeader, Section, Select } from "@/shared/ui";
+import { toast } from "@/shared/ui/toast";
+import { AtlasMap, type AtlasMode, styles } from "./AtlasMap";
+import s from "./atlas.module.css";
+import { bounds, readLayer, type Zone, zoneGeometry } from "./layers";
+
+export function AtlasPage() {
+  return (
+    <Guard permission="map.view">
+      <Studio />
+    </Guard>
+  );
+}
+
+const options = Object.entries(styles).map(([id, label]) => ({ id, label }));
+type Custom = { name: string; data: FeatureCollection; visible: boolean };
+function points(rows?: Observation[], zone?: Zone): FeatureCollection {
+  const matches =
+    rows?.filter(
+      (row) =>
+        !zone || (row.lon >= zone[0][0] && row.lon <= zone[1][0] && row.lat >= zone[0][1] && row.lat <= zone[1][1]),
+    ) ?? [];
+  return {
+    type: "FeatureCollection",
+    features: matches.map(({ lon, lat, ...properties }) => ({
+      type: "Feature",
+      properties,
+      geometry: { type: "Point", coordinates: [lon, lat] },
+    })),
+  };
+}
+function Studio() {
+  const dates = useDates();
+  const days = dates.data ?? [];
+  const [left, setLeft] = useState("");
+  const [right, setRight] = useState("");
+  const [playing, play] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [mode, setMode] = useState<AtlasMode>("points");
+  const [second, setSecond] = useState<AtlasMode>("heat");
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [layers, setLayers] = useState<Custom[]>([]);
+  const [zone, setZone] = useState<Zone>();
+  const [drawing, draw] = useState(false);
+  const [corner, setCorner] = useState<[number, number]>();
+  const root = useRef<HTMLDivElement>(null);
+  const a = left || days.at(-1),
+    b = right || days[0];
+  const one = useSnapshot(a),
+    two = useSnapshot(compare ? b : undefined);
+  const first = useMemo(() => points(one.data, zone), [one.data, zone]);
+  const last = useMemo(() => points(two.data, zone), [two.data, zone]);
+  const custom = useMemo<FeatureCollection>(
+    () => ({ type: "FeatureCollection", features: layers.flatMap((l) => (l.visible ? l.data.features : [])) }),
+    [layers],
+  );
+  useEffect(() => {
+    if (!playing || !a || one.isFetching) return;
+    const next = dates.data?.[(dates.data?.indexOf(a) ?? -1) + 1];
+    const id = window.setTimeout(() => {
+      if (next && !one.isError) setLeft(next);
+      else play(false);
+    }, 1600);
+    return () => clearTimeout(id);
+  }, [a, playing, dates.data, one.isFetching, one.isError]);
+  async function add(file: File) {
+    try {
+      if (file.size > 3000000 || layers.length >= 5 || layers.some((l) => l.name === file.name)) {
+        toast.error("До пяти файлов с разными именами, каждый до 3 МБ");
+        return;
+      }
+      const data = readLayer(file.name, await file.text());
+      const [[w, south], [e, n]] = bounds(data);
+      if (w < 36.3 || e > 39 || south < 54.9 || n > 56.55) {
+        toast.error("Слой выходит за пределы карты Московской агломерации");
+        return;
+      }
+      setLayers((prev) => [...prev, { name: file.name, data, visible: true }]);
+    } catch {
+      toast.error("Проверьте геометрию, формат и координаты WGS 84. До 10 000 объектов на слой.");
+    }
+  }
+  function select(p: [number, number]) {
+    if (!corner) {
+      setCorner(p);
+      return;
+    }
+    if (corner[0] === p[0] || corner[1] === p[1]) return;
+    setZone([
+      [Math.min(corner[0], p[0]), Math.min(corner[1], p[1])],
+      [Math.max(corner[0], p[0]), Math.max(corner[1], p[1])],
+    ]);
+    draw(false);
+    setCorner(undefined);
+  }
+  const dayOptions = days.map((d) => ({ id: d, label: dayLabel(d) }));
+  const err = [dates, one, compare ? two : undefined].find((q) => q?.isError);
+  function title(day: string | undefined, loading: boolean, data: FeatureCollection) {
+    return loading ? "Загрузка…" : day ? dayLabel(day) + " · Объектов " + data.features.length : "Нет снимков";
+  }
+  return (
+    <>
+      <PageHeader illustration="cartography" title="Картография" subtitle="Снимки реестра Москвы и свои слои" />
+      <div ref={root} className={s.studio}>
+        <Section
+          title="Тематическая карта"
+          actions={
+            <Button
+              size="sm"
+              onPress={() => {
+                if (document.fullscreenElement) void document.exitFullscreen();
+                else if (root.current?.requestFullscreen)
+                  void root.current
+                    .requestFullscreen()
+                    .catch(() => toast.error("Браузер ограничил полноэкранный режим"));
+                else toast.error("Полноэкранный режим недоступен");
+              }}
+            >
+              Презентация
+            </Button>
+          }
+        >
+          <div className={s.controls}>
+            <Select label="Показатель" value={mode} options={options} onChange={(v) => setMode(v as AtlasMode)} />
+            {a && (
+              <Select
+                label="Снимок"
+                value={a}
+                options={dayOptions}
+                onChange={(v) => {
+                  play(false);
+                  setLeft(v);
+                }}
+              />
+            )}
+            {days.length > 1 && (
+              <Button
+                onPress={() => {
+                  if (!playing) setLeft(days[0] ?? "");
+                  play(!playing);
+                }}
+              >
+                {playing ? "Пауза" : "Динамика"}
+              </Button>
+            )}
+            <Checkbox isSelected={compare} onChange={setCompare}>
+              Сравнить
+            </Checkbox>
+            {compare && (
+              <>
+                <Select
+                  label="Второй показатель"
+                  value={second}
+                  options={options}
+                  onChange={(v) => setSecond(v as AtlasMode)}
+                />
+                {b && <Select label="Второй снимок" options={dayOptions} value={b} onChange={setRight} />}
+              </>
+            )}
+          </div>
+          <div className={s.controls}>
+            <Button
+              size="sm"
+              onPress={() => {
+                setCorner(undefined);
+                draw(!drawing);
+              }}
+            >
+              {drawing ? "Отмена" : "Выделить зону"}
+            </Button>
+            {drawing && (
+              <span role="status">{corner ? "Укажите противоположный угол" : "Укажите первый угол на карте"}</span>
+            )}
+            {zone && (
+              <>
+                <Button size="sm" onPress={() => setZone(undefined)}>
+                  Вся Москва
+                </Button>
+                <a
+                  className="btn btn-sm"
+                  download="zone.geojson"
+                  href={
+                    "data:application/geo+json;charset=utf-8," +
+                    encodeURIComponent(
+                      JSON.stringify({
+                        type: "FeatureCollection",
+                        features: [{ type: "Feature", properties: {}, geometry: zoneGeometry(zone) }],
+                      }),
+                    )
+                  }
+                >
+                  Зона GeoJSON
+                </a>
+              </>
+            )}
+            {days.length === 1 && <span className="muted">Динамика доступна со второго дня наблюдений</span>}
+          </div>
+          {err && <Button onPress={() => void err.refetch()}>Снимок недоступен. Повторить</Button>}
+          <div className={s.pair}>
+            <AtlasMap
+              title={title(a, one.isPending, first)}
+              mode={mode}
+              features={first}
+              custom={custom}
+              zone={zone}
+              onMap={setMap}
+              onPoint={drawing ? select : undefined}
+            />
+            {compare && (
+              <AtlasMap
+                title={title(b, two.isPending, last)}
+                mode={second}
+                features={last}
+                custom={custom}
+                zone={zone}
+                peer={map}
+                onPoint={drawing ? select : undefined}
+              />
+            )}
+          </div>
+        </Section>
+      </div>
+      <Section
+        title="Пользовательские слои"
+        description="GeoJSON, KML или CSV с полями lon, lat и name. Координаты WGS 84. Файлы остаются в этой вкладке до ухода со страницы."
+      >
+        <input
+          aria-label="Добавить слой"
+          type="file"
+          accept=".geojson,.json,.kml,.csv"
+          onChange={(e) => {
+            const f = e.currentTarget.files?.[0];
+            if (f) void add(f);
+            e.currentTarget.value = "";
+          }}
+        />
+        {layers.map((l) => (
+          <div key={l.name} className={s.heading}>
+            <Checkbox
+              isSelected={l.visible}
+              onChange={() => setLayers(layers.map((row) => (l === row ? { ...row, visible: !row.visible } : row)))}
+            >
+              {l.name} · {l.data.features.length}
+            </Checkbox>
+            <Button size="sm" onPress={() => setLayers(layers.filter((x) => x !== l))}>
+              Убрать
+            </Button>
+          </div>
+        ))}
+      </Section>
+    </>
+  );
+}

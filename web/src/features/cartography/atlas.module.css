@@ -1,0 +1,74 @@
+.studio {
+  min-width: 0;
+  margin-bottom: 16px;
+}
+.studio:fullscreen {
+  background: var(--panel);
+  overflow: auto;
+  padding: 16px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: 16px;
+}
+.pane {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.controls,
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+.controls > div {
+  flex: 1 1 152px;
+  min-width: 0;
+}
+.heading {
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.frame {
+  height: clamp(345px, 59dvh, 780px);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  position: relative;
+  overflow: hidden;
+}
+.studio:fullscreen .frame {
+  height: 70dvh;
+}
+.map {
+  position: absolute;
+  inset: 0;
+}
+.info {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: 90%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--panel);
+  color: var(--tx);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .controls > div {
+    flex-basis: 100%;
+  }
+  .frame {
+    height: 48dvh;
+    min-height: 290px;
+  }
+}
