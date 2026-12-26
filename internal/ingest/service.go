@@ -247,6 +247,9 @@ func (s *Service) Execute(ctx context.Context, runID uuid.UUID) (err error) {
 		rl.Warn(ctx, ferr.Error())
 		return s.finish(context.WithoutCancel(ctx), run, StatusFailed, stats, snapID, ferr.Error())
 	}
+	if status == StatusSucceeded {
+		return nil
+	}
 	return s.finish(context.WithoutCancel(ctx), run, status, stats, snapID, "")
 }
 
@@ -346,9 +349,11 @@ func (s *Service) execute(ctx context.Context, run sqlc.IngestRun, src Source, d
 	}
 
 	rl.Info(ctx, "загрузка")
+	batch := publication{pool: s.d.Pool}
+	defer batch.close()
 	failed := false
 	stats, err := src.Load(ctx, LoadEnv{
-		Pool: s.d.Pool, Blobs: s.d.Blobs, Snapshot: snapshot, RunID: run.ID, TempDir: tmp, Log: rl,
+		Update: batch.update, StageFile: batch.stageFile, Blobs: s.d.Blobs, Snapshot: snapshot, RunID: run.ID, TempDir: tmp, Log: rl,
 		Check: func(ctx context.Context, c Check) {
 			if !c.Passed && c.Severity == SeverityCritical {
 				failed = true
@@ -363,39 +368,58 @@ func (s *Service) execute(ctx context.Context, run sqlc.IngestRun, src Source, d
 		return "", stats, &snapshot.ID, ErrQualityFailed
 	}
 
-	if err := s.publish(ctx, run, desc, snapshot.ID, stats); err != nil {
+	err = batch.update(ctx, func(tx pgx.Tx) error {
+		if err := s.publish(ctx, tx, run, desc, snapshot.ID, stats); err != nil {
+			return err
+		}
+		return s.finishTx(ctx, tx, run, StatusSucceeded, stats, &snapshot.ID, "")
+	})
+	if err == nil {
+		err = batch.commit(ctx, func(ctx context.Context) bool {
+			r, err := s.q.GetRun(ctx, run.ID)
+			return err == nil && r.Status == StatusSucceeded
+		})
+	}
+	if err != nil {
 		return "", stats, &snapshot.ID, err
 	}
+	s.d.Log.InfoContext(ctx, "ingest run finished", "source", run.SourceCode, "run", run.ID, "status", StatusSucceeded)
 	rl.Info(ctx, "данные опубликованы: "+strings.Join(desc.Domains, ", "))
 	return StatusSucceeded, stats, &snapshot.ID, nil
 }
 
 // publish отмечает снимок загруженным, повышает версии доменов и сообщает об этом.
-func (s *Service) publish(ctx context.Context, run sqlc.IngestRun, desc Descriptor, snapID uuid.UUID, stats LoadStats) error {
-	return db.InTx(ctx, s.d.Pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var records *int64
-		if n, ok := stats["records"]; ok {
-			records = &n
+func (s *Service) publish(ctx context.Context, tx pgx.Tx, run sqlc.IngestRun, desc Descriptor, snapID uuid.UUID, stats LoadStats) error {
+	q := s.q.WithTx(tx)
+	var records *int64
+	if n, ok := stats["records"]; ok {
+		records = &n
+	}
+	if err := q.MarkSnapshotLoaded(ctx, sqlc.MarkSnapshotLoadedParams{ID: snapID, RecordCount: records}); err != nil {
+		return fmt.Errorf("mark snapshot loaded: %w", err)
+	}
+	versions := map[string]int64{}
+	for _, d := range desc.Domains {
+		v, err := q.BumpDataVersion(ctx, sqlc.BumpDataVersionParams{Domain: d, SourceCode: &desc.Code, RunID: &run.ID})
+		if err != nil {
+			return fmt.Errorf("bump data version %s: %w", d, err)
 		}
-		if err := q.MarkSnapshotLoaded(ctx, sqlc.MarkSnapshotLoadedParams{ID: snapID, RecordCount: records}); err != nil {
-			return fmt.Errorf("mark snapshot loaded: %w", err)
-		}
-		versions := map[string]int64{}
-		for _, d := range desc.Domains {
-			v, err := q.BumpDataVersion(ctx, sqlc.BumpDataVersionParams{Domain: d, SourceCode: &desc.Code, RunID: &run.ID})
-			if err != nil {
-				return fmt.Errorf("bump data version %s: %w", d, err)
-			}
-			versions[d] = v
-		}
-		return events.Publish(ctx, tx, events.DataPublished, map[string]any{
-			"source": desc.Code, "run": run.ID, "versions": versions,
-		})
+		versions[d] = v
+	}
+	return events.Publish(ctx, tx, events.DataPublished, map[string]any{
+		"source": desc.Code, "run": run.ID, "versions": versions,
 	})
 }
 
 func (s *Service) finish(ctx context.Context, run sqlc.IngestRun, status string, stats LoadStats, snapID *uuid.UUID, msg string) error {
+	err := db.InTx(ctx, s.d.Pool, func(tx pgx.Tx) error { return s.finishTx(ctx, tx, run, status, stats, snapID, msg) })
+	if err == nil {
+		s.d.Log.InfoContext(ctx, "ingest run finished", "source", run.SourceCode, "run", run.ID, "status", status, "error", msg)
+	}
+	return err
+}
+
+func (s *Service) finishTx(ctx context.Context, tx pgx.Tx, run sqlc.IngestRun, status string, stats LoadStats, snapID *uuid.UUID, msg string) error {
 	if stats == nil {
 		stats = LoadStats{}
 	}
@@ -407,15 +431,14 @@ func (s *Service) finish(ctx context.Context, run sqlc.IngestRun, status string,
 		}
 		errText = &msg
 	}
-	if err := s.q.FinishRun(ctx, sqlc.FinishRunParams{ID: run.ID, Status: status, Stats: b, Error: errText, SnapshotID: snapID}); err != nil {
+	if err := s.q.WithTx(tx).FinishRun(ctx, sqlc.FinishRunParams{ID: run.ID, Status: status, Stats: b, Error: errText, SnapshotID: snapID}); err != nil {
 		return fmt.Errorf("finish run: %w", err)
 	}
-	if err := events.Publish(ctx, s.d.Pool, events.IngestRunFinished, map[string]any{
+	if err := events.Publish(ctx, tx, events.IngestRunFinished, map[string]any{
 		"source": run.SourceCode, "run": run.ID, "status": status,
 	}); err != nil {
 		return err
 	}
-	s.d.Log.InfoContext(ctx, "ingest run finished", "source", run.SourceCode, "run", run.ID, "status", status, "error", msg)
 	return nil
 }
 

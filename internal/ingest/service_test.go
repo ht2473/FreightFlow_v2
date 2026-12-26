@@ -8,12 +8,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"go.opentelemetry.io/otel/metric/noop"
@@ -32,6 +35,7 @@ type feed struct {
 	host    string
 	secrets []string
 	loads   atomic.Int32
+	apply   func(context.Context, ingest.LoadEnv, []byte) error
 }
 
 func (f *feed) Descriptor() ingest.Descriptor {
@@ -72,6 +76,11 @@ func (f *feed) Load(ctx context.Context, env ingest.LoadEnv) (ingest.LoadStats, 
 	}
 	defer r.Close()
 	b, _ := io.ReadAll(r)
+	if f.apply != nil {
+		if err := f.apply(ctx, env, b); err != nil {
+			return nil, err
+		}
+	}
 	lines := strings.Count(string(b), "\n")
 	bad := strings.Contains(string(b), "bad")
 	env.Check(ctx, ingest.Check{
@@ -329,4 +338,64 @@ func TestQueuedRunIsExecutedByWorker(t *testing.T) {
 			t.Fatal("run was not executed")
 		}
 	}
+}
+
+func TestRestorePublication(t *testing.T) {
+	t.Parallel()
+	e := setup(t, nil, nil)
+	ctx := t.Context()
+	file := filepath.Join(t.TempDir(), "current")
+	exec := func(query string) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("CREATE TABLE feed_values (value text NOT NULL)")
+	e.src.apply = func(ctx context.Context, env ingest.LoadEnv, b []byte) error {
+		if err := env.StageFile(file, func(dst string) error { return os.WriteFile(dst, b, 0o600) }); err != nil {
+			return err
+		}
+		return env.Update(ctx, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "DELETE FROM feed_values"); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, "INSERT INTO feed_values VALUES ($1)", string(b))
+			return err
+		})
+	}
+	check := func(body string, status string, expected string, version int64) {
+		t.Helper()
+		e.data.set(body, "", "name")
+		run, err := e.svc.RunNow(ctx, "test_feed", false)
+		if err != nil || run.Status != status {
+			t.Fatalf("run=%+v err=%v", run, err)
+		}
+		if got := e.version(t, "test"); got != version {
+			t.Fatalf("version=%d, want %d", got, version)
+		}
+		var actual string
+		if err := e.pool.QueryRow(ctx, "SELECT value FROM feed_values").Scan(&actual); err != nil || actual != expected {
+			t.Fatalf("domain=%q err=%v", actual, err)
+		}
+		b, err := os.ReadFile(file)
+		if err != nil || string(b) != expected {
+			t.Fatalf("file=%q err=%v", b, err)
+		}
+		st, err := e.svc.Source(ctx, "test_feed")
+		if err != nil || st.LastSuccessAt == nil || st.RecordCount == nil || *st.RecordCount != int64(strings.Count(expected, "\n")) {
+			t.Fatalf("source=%+v err=%v", st, err)
+		}
+	}
+	const first = "a\nb\n"
+	check(first, ingest.StatusSucceeded, first, 1)
+	check("bad\n", ingest.StatusFailed, first, 1)
+	// Отложенное ограничение срабатывает на COMMIT, после замены файла.
+	exec(`CREATE FUNCTION refuse_publish() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN RAISE EXCEPTION 'test: commit failed'; END; $$;
+ CREATE CONSTRAINT TRIGGER refuse_publish AFTER UPDATE ON ingest.data_version
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_publish()`)
+	check("next\n", ingest.StatusFailed, first, 1)
+	exec("DROP TRIGGER refuse_publish ON ingest.data_version")
+	check("next\n", ingest.StatusSucceeded, "next\n", 2)
 }

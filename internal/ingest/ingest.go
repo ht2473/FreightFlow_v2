@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
 
 	"freightflow/internal/platform/blob"
 	"freightflow/internal/platform/outbound"
@@ -119,12 +119,15 @@ type Fetched struct {
 
 // LoadEnv — окружение шага загрузки.
 type LoadEnv struct {
-	Pool     *pgxpool.Pool
-	Blobs    *blob.Store
-	Snapshot Snapshot
-	RunID    uuid.UUID
-	TempDir  string
-	Log      RunLog
+	// Update выполняет запись в общей транзакции с публикацией версии.
+	Update func(context.Context, func(pgx.Tx) error) error
+	// StageFile готовит файл, который станет доступен после проверок.
+	StageFile func(string, func(string) error) error
+	Blobs     *blob.Store
+	Snapshot  Snapshot
+	RunID     uuid.UUID
+	TempDir   string
+	Log       RunLog
 	// Check записывает результат проверки качества.
 	Check func(ctx context.Context, c Check)
 }
