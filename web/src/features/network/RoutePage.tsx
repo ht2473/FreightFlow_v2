@@ -48,6 +48,7 @@ import {
   passZones,
   pointLabel,
   restrictionText,
+  routeMarks,
   ruleHint,
   zoneName,
 } from "./labels";
@@ -1089,10 +1090,10 @@ function overlay(
   };
   const marks = {
     type: "FeatureCollection" as const,
-    features: points.map((pt, i) => ({
+    features: routeMarks(points).map(({ point, label, radius }) => ({
       type: "Feature" as const,
-      properties: { label: pointLabel(i, points.length) },
-      geometry: { type: "Point" as const, coordinates: pt },
+      properties: { label, radius },
+      geometry: { type: "Point" as const, coordinates: point },
     })),
   };
   const sources: Record<string, GeoJSONSourceSpecification> = {
@@ -1155,7 +1156,7 @@ function overlay(
       type: "circle",
       source: "route:points",
       paint: {
-        "circle-radius": 11,
+        "circle-radius": ["get", "radius"],
         "circle-color": color(p, "acc"),
         "circle-stroke-color": color(p, "panel"),
         "circle-stroke-width": 2,

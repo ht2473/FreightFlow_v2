@@ -60,7 +60,9 @@ export function JourneyReport({
   const graphInfo = graph?.graphBuiltAt
     ? `Граф Valhalla от ${clock(graph.graphBuiltAt)} мск, ${graph.graphBuiltAt.slice(0, 4)} г.`
     : "Дата сборки графа неизвестна.";
-  const fastest = Math.min(...onTime.map((v) => v.schedule?.elapsed ?? Infinity));
+  const finishMinute = (elapsed: number) => Math.floor((Date.parse(plan.departure) / 1000 + elapsed) / 60);
+  const fastest = Math.min(...onTime.map((v) => finishMinute(v.schedule?.elapsed ?? Infinity)));
+  const differentFinish = onTime.some((v) => finishMinute(v.schedule?.elapsed ?? Infinity) > fastest);
   const canCompare = charged && !incompleteFuel && onTime.every((v) => v.estimate && !v.missingFee);
   const cheapest = canCompare ? Math.min(...onTime.map((v) => v.estimate?.total ?? Infinity)) : Infinity;
   const current = variants[selected];
@@ -80,9 +82,9 @@ export function JourneyReport({
   return (
     <section className={s.result} aria-label="Сравнение маршрутов">
       <h2>{variants.length === 1 ? "Параметры рейса" : "Выбор маршрута"}</h2>
-      {warning && <p className="notice">{warning}</p>}
+      {warning && <p className="notice notice-info">{warning}</p>}
       {unknown && (
-        <p className="notice">
+        <p className="notice notice-info">
           Для части маршрутов не удалось проверить все границы. Эти варианты исключены из сравнения по времени и
           затратам.
         </p>
@@ -99,9 +101,9 @@ export function JourneyReport({
             {variants.length > 1 &&
               line.crossedZones &&
               !conflict &&
-              onTime.length > 0 &&
+              differentFinish &&
               schedule?.late === 0 &&
-              schedule.elapsed === fastest && <Badge tone="ok">Ранний финиш</Badge>}
+              finishMinute(schedule.elapsed) === fastest && <Badge tone="ok">Ранний финиш</Badge>}
             {variants.length > 1 &&
               line.crossedZones &&
               !conflict &&

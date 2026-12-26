@@ -122,7 +122,10 @@ export function ResearchPage() {
                   {row.note && <p>{row.note}</p>}
                   {row.passport && (
                     <details>
-                      <summary>Паспорт расчёта</summary>
+                      <summary className="disclosure learn">
+                        <span>Паспорт расчёта</span>
+                        <span className="disclosure-state" aria-hidden="true" />
+                      </summary>
                       <p>{row.passport}</p>
                     </details>
                   )}

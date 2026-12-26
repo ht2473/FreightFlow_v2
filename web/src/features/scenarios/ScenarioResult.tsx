@@ -229,7 +229,7 @@ function ScenarioResult() {
               {sc.graphBuiltAt ? `, граф маршрутизации от ${dateTime(sc.graphBuiltAt)}` : ""}.
               {sc.summary.baseReused ? " Использована база с тем же графом." : ""}
             </p>
-            {graphWarning(sc.graphBuiltAt) && <p className="notice">{graphWarning(sc.graphBuiltAt)}</p>}
+            {graphWarning(sc.graphBuiltAt) && <p className="notice notice-info">{graphWarning(sc.graphBuiltAt)}</p>}
             <details>
               <summary className="disclosure learn">
                 <span>Паспорт расчёта</span>

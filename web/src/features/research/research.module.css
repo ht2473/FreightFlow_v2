@@ -35,13 +35,14 @@
   overflow-wrap: anywhere;
 }
 .content > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-weight: 600;
   justify-self: start;
 }
-.content summary {
-  cursor: pointer;
-  font-weight: 500;
-  padding-block: 6px;
+.content > a svg {
+  flex-shrink: 0;
 }
 .content p {
   white-space: pre-wrap;

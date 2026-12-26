@@ -10,6 +10,7 @@ import {
   mapCenter,
   pointLabel,
   restrictionText,
+  routeMarks,
   segmentsLabel,
 } from "./labels";
 
@@ -82,4 +83,10 @@ describe("проверка критичности", () => {
     expect(segmentsLabel(6)).toBe("6 участков");
     expect(segmentsLabel(2)).toBe("2 участка");
   });
+});
+
+it("объединяет начало и конец кольцевого маршрута на карте", () => {
+  const p: [number, number] = [37.59, 55.7];
+  expect(routeMarks([p, [37.64, 55.76], p]).map((m) => m.label)).toEqual(["A/B", "1"]);
+  expect(routeMarks([p, p, p])[0]?.label).toBe("×3");
 });

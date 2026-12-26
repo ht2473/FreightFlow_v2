@@ -153,3 +153,19 @@ function plural(n: number, one: string, few: string, many: string): string {
   }
   return many;
 }
+
+/** У повторных остановок общая метка. В расписании они остаются разными посещениями. */
+export function routeMarks(points: [number, number][]) {
+  const marks = new Map<string, { point: [number, number]; labels: string[] }>();
+  for (const [i, point] of points.entries()) {
+    const key = point.join(",");
+    const item = marks.get(key) ?? { point, labels: [] };
+    item.labels.push(pointLabel(i, points.length));
+    marks.set(key, item);
+  }
+  return Array.from(marks.values(), ({ point, labels }) => ({
+    point,
+    label: labels.length > 2 ? `×${labels.length}` : labels.join("/"),
+    radius: labels.length > 1 ? 17 : 11,
+  }));
+}
