@@ -350,7 +350,7 @@ func (s *Service) execute(ctx context.Context, run sqlc.IngestRun, src Source, d
 
 	rl.Info(ctx, "загрузка")
 	batch := publication{pool: s.d.Pool}
-	defer batch.close()
+	defer batch.close(ctx)
 	failed := false
 	stats, err := src.Load(ctx, LoadEnv{
 		Update: batch.update, StageFile: batch.stageFile, Blobs: s.d.Blobs, Snapshot: snapshot, RunID: run.ID, TempDir: tmp, Log: rl,

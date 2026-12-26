@@ -47,9 +47,9 @@ func (p *publication) stageFile(dst string, write func(string) error) error {
 	return write(filepath.Join(dir, "next"))
 }
 
-func (p *publication) close() {
+func (p *publication) close(parent context.Context) {
 	if p.tx != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
 		defer cancel()
 		_ = p.tx.Rollback(ctx)
 	}

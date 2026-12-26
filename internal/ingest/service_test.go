@@ -159,7 +159,7 @@ func newEnv(t *testing.T, pool *pgxpool.Pool, client *jobs.Client, secrets map[s
 
 func (e *env) version(t *testing.T, domain string) int64 {
 	t.Helper()
-	v, err := e.svc.DataVersions(context.Background())
+	v, err := e.svc.DataVersions(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
