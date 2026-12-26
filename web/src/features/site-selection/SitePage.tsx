@@ -9,6 +9,7 @@ import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { dateTime, num } from "@/shared/format";
 import { color } from "@/shared/map/dataLayers";
+import { motionAllowed } from "@/shared/motion";
 import { Badge, Button, Checkbox, cellClass, IconButton, Select, TextField, tableClass } from "@/shared/ui";
 import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import { NumberField } from "@/shared/ui/fields";
@@ -454,7 +455,8 @@ function SiteSelection() {
               setMobileOpen(false);
               setPicked(`№ ${c.rank} · ${num(c.score, 3)} · ${c.district || "Ячейка"}`);
               map?.flyTo({
-                animate: !document.documentElement.hasAttribute("data-motion-off"),
+                animate: motionAllowed(),
+                duration: 450,
                 center: [c.lon, c.lat],
                 zoom: Math.max(map.getZoom(), resolution === 8 ? 12 : 13.5),
               });

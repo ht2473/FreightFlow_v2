@@ -15,6 +15,7 @@ import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, color, readPalette } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
+import { motionAllowed } from "@/shared/motion";
 import { usePageState } from "@/shared/pageTrail";
 import { Badge, Button, Checkbox, IconButton, Select, Switch, TextField } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
@@ -866,19 +867,33 @@ function isoOpacity(minutes: number): number {
   return 0.12;
 }
 
-/** Охват координат линии или многоугольника: [запад, юг, восток, север]. */
-function extent(coords: number[][]): [number, number, number, number] | null {
-  if (coords.length < 2) {
-    return null;
+/** Общая рамка всех альтернатив и контуров обоих профилей, включая MultiPolygon. */
+function extent(result: Result | null, iso: IsoResult | null, compare: IsoResult | null) {
+  let west = Infinity,
+    south = Infinity,
+    east = -Infinity,
+    north = -Infinity;
+  function include(coords: unknown) {
+    if (!Array.isArray(coords)) return;
+    const [lon, lat] = coords;
+    if (typeof lon !== "number" || typeof lat !== "number") {
+      for (const part of coords) include(part);
+      return;
+    }
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
   }
-  let [w, sth, e, n] = [180, 90, -180, -90];
-  for (const [lon = 0, lat = 0] of coords) {
-    w = Math.min(w, lon);
-    e = Math.max(e, lon);
-    sth = Math.min(sth, lat);
-    n = Math.max(n, lat);
+  for (const line of result?.routes ?? []) include(line.coordinates);
+  include(result?.baseline?.coordinates);
+  for (const profile of [iso, compare]) {
+    for (const contour of profile?.contours ?? []) {
+      const geometry = contour.geometry as { coordinates?: unknown };
+      include(geometry?.coordinates);
+    }
   }
-  return [w, sth, e, n];
+  return { west, south, east, north };
 }
 
 function RouteMap({
@@ -968,7 +983,7 @@ function RouteMap({
   useEffect(() => {
     if (map && focus) {
       map.flyTo({
-        animate: !document.documentElement.hasAttribute("data-motion-off"),
+        animate: motionAllowed(),
         center: focus,
         zoom: Math.max(map.getZoom(), 14),
         duration: 600,
@@ -976,28 +991,25 @@ function RouteMap({
     }
   }, [map, focus]);
 
-  // Новый маршрут или изохроны — в видимую область (изохроны — по самому дальнему контуру).
+  // При переключении альтернатив сохраняем выбранный пользователем масштаб.
+  const { west, south, east, north } = useMemo(
+    () => extent(result, isochrones, compare),
+    [result, isochrones, compare],
+  );
+  const alternatives = (result?.routes.length ?? 0) > 1;
   useEffect(() => {
-    const far = isochrones?.contours.reduce<IsoResult["contours"][number] | undefined>(
-      (a, c) => (!a || c.minutes > a.minutes ? c : a),
-      undefined,
-    );
-    const ring = (far?.geometry as unknown as { coordinates?: number[][][] } | undefined)?.coordinates?.[0];
-    const box = extent(ring ?? result?.routes.flatMap((line) => line.coordinates) ?? []);
-    if (!map || !box) {
-      return;
-    }
+    if (!map || ![west, south, east, north].every(Number.isFinite)) return;
     const space = Math.floor(map.getContainer().clientHeight / 3);
     const edge = Math.min(48, space, Math.floor(map.getContainer().clientWidth / 4));
-    const bottom = Math.min(space, result && result.routes.length > 1 ? 124 : 52);
+    const bottom = Math.min(space, alternatives ? 124 : 52);
     map.fitBounds(
       [
-        [box[0], box[1]],
-        [box[2], box[3]],
+        [west, south],
+        [east, north],
       ],
       { padding: { top: edge, right: edge, bottom, left: edge }, duration: 0 },
     );
-  }, [map, result, isochrones]);
+  }, [map, west, south, east, north, alternatives]);
 
   return (
     <section className={s.mapArea} aria-label="Карта маршрута">

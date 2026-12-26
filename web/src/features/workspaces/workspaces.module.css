@@ -33,6 +33,10 @@
   min-width: 0;
   max-width: 540px;
 }
+.stack > .selector {
+  flex: none;
+  width: 100%;
+}
 .actions {
   gap: 6px;
 }

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { CalendarDays, ChevronLeft, ChevronRight, History, Plus, Reply, Send } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { problemMessage } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
 import { Badge, Button, Checkbox, Modal, Select, Skeleton, TextArea, TextField } from "@/shared/ui";
@@ -45,6 +45,7 @@ const subtitle = (c: Card) =>
     .filter(Boolean)
     .join(" · ");
 const blank = "—";
+const emptyMessage = { body: "", mention: blank };
 const memberOptions = (members: Member[]) => members.map((m) => ({ id: m.id, label: m.name }));
 
 export function ProjectContent(props: Props) {
@@ -75,6 +76,7 @@ export function ProjectContent(props: Props) {
   const [history, show] = useState<string>();
   const [decision, decide] = useState<Revision>();
   const [answer, reply] = useState<Revision>();
+  const [messageDraft, setMessageDraft] = useState(emptyMessage);
   const [mine, filter] = useState(focus === "mine" || focus === "late");
   const [query, search] = useState("");
   const [day, pick] = useState(moscowDay);
@@ -384,7 +386,8 @@ export function ProjectContent(props: Props) {
     <div className={s.stack}>
       {edit && (
         <Composer
-          key={answer?.id ?? "new"}
+          draft={messageDraft}
+          onChange={setMessageDraft}
           answer={answer}
           cancel={() => reply(undefined)}
           members={members.filter((m) => m.id !== userId)}
@@ -417,13 +420,7 @@ export function ProjectContent(props: Props) {
               </p>
               {edit && (
                 <div>
-                  <Button
-                    size="sm"
-                    onPress={() => {
-                      reply(e);
-                      document.getElementById("project-message")?.scrollIntoView({ block: "center" });
-                    }}
-                  >
+                  <Button size="sm" isDisabled={pending} onPress={() => reply(e)}>
                     <Reply size={14} aria-hidden />
                     Ответить
                   </Button>
@@ -789,20 +786,30 @@ function Versions({
 }
 
 function Composer({
+  draft,
+  onChange,
   answer,
   cancel,
   submit,
   members,
   pending,
 }: {
+  draft: typeof emptyMessage;
+  onChange: (draft: typeof emptyMessage) => void;
   answer?: Revision;
   cancel: () => void;
   submit: Submit;
   members: Member[];
   pending: boolean;
 }) {
-  const [body, write] = useState("");
-  const [mention, set] = useState(blank);
+  const { body, mention } = draft;
+  const form = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!answer?.id) return;
+    const field = form.current?.querySelector("textarea");
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "nearest" });
+  }, [answer?.id]);
   const send = () =>
     submit(
       {
@@ -810,22 +817,28 @@ function Composer({
         card: { ...emptyCard("message"), body, mention: mention === blank ? undefined : mention, parent: answer?.id },
       },
       () => {
-        write("");
-        set(blank);
+        onChange(emptyMessage);
         cancel();
       },
     );
   return (
-    <div id="project-message" className={s.stack}>
+    <div ref={form} className={s.stack}>
       {answer && (
         <div className={s.row}>
           <blockquote className={s.quote}>Ответ · {label(answer.card)}</blockquote>
-          <Button size="sm" onPress={cancel}>
+          <Button size="sm" isDisabled={pending} onPress={cancel}>
             Отменить ответ
           </Button>
         </div>
       )}
-      <TextArea rows={3} label="Сообщение команде" value={body} onChange={write} maxLength={2000} />
+      <TextArea
+        rows={3}
+        label="Сообщение команде"
+        value={body}
+        onChange={(body) => onChange({ ...draft, body })}
+        isReadOnly={pending}
+        maxLength={2000}
+      />
       <div className={s.controls}>
         {members.length > 0 && (
           <div className={s.selector}>
@@ -836,7 +849,8 @@ function Composer({
                 { id: blank, label: "Без упоминания" },
                 ...members.map((m) => ({ id: m.id, label: `@${m.name}` })),
               ]}
-              onChange={set}
+              isDisabled={pending}
+              onChange={(mention) => onChange({ ...draft, mention })}
             />
           </div>
         )}

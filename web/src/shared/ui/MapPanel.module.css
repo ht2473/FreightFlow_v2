@@ -78,3 +78,15 @@
     font-weight: 600;
   }
 }
+
+@keyframes openPanel {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (max-width: 900px) {
+  .wrap[data-expanded="true"] > aside {
+    animation: openPanel var(--motion-panel);
+  }
+}

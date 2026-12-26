@@ -103,6 +103,8 @@ function SearchResults() {
                             }}
                             onMouseEnter={() => setFocus(`${h.kind}:${h.ref}`)}
                             onMouseLeave={() => setFocus(undefined)}
+                            onFocus={() => setFocus(`${h.kind}:${h.ref}`)}
+                            onBlur={() => setFocus(undefined)}
                           >
                             <Icon size={16} strokeWidth={1.7} aria-hidden />
                             <span>
@@ -173,6 +175,8 @@ function Facilities({ r, onFocus }: { r: Result; onFocus: (k: string | undefined
                   className={s.hit}
                   onMouseEnter={() => onFocus(`facility:${it.id}`)}
                   onMouseLeave={() => onFocus(undefined)}
+                  onFocus={() => onFocus(`facility:${it.id}`)}
+                  onBlur={() => onFocus(undefined)}
                 >
                   <Building2 size={16} strokeWidth={1.7} aria-hidden />
                   <span>
@@ -242,20 +246,15 @@ function ResultMap({ r, focus }: { r: Result; focus: string | undefined }) {
           type: "circle",
           source: "results",
           paint: {
-            "circle-radius": ["case", ["==", ["get", "key"], focus ?? ""], 9, 6],
-            "circle-color": [
-              "case",
-              ["==", ["get", "key"], focus ?? ""],
-              color(palette, "crit"),
-              color(palette, "acc"),
-            ],
+            "circle-radius": 6,
+            "circle-color": color(palette, "acc"),
             "circle-stroke-color": color(palette, "panel"),
             "circle-stroke-width": 2,
           },
         },
       ],
     });
-  }, [basemap.data, catalog.data, theme, palette, data, focus]);
+  }, [basemap.data, catalog.data, theme, palette, data]);
 
   const latest = useRef(style);
   latest.current = style;
@@ -278,6 +277,20 @@ function ResultMap({ r, focus }: { r: Result; focus: string | undefined }) {
     }
     return onStyleReady(map, () => map.setStyle(style, { diff: true }));
   }, [map, style]);
+
+  useEffect(() => {
+    if (!map || !style) return;
+    return onStyleReady(map, () => {
+      if (!map.getLayer("results:point")) return;
+      map.setPaintProperty("results:point", "circle-radius", ["case", ["==", ["get", "key"], focus ?? ""], 9, 6]);
+      map.setPaintProperty("results:point", "circle-color", [
+        "case",
+        ["==", ["get", "key"], focus ?? ""],
+        color(palette, "crit"),
+        color(palette, "acc"),
+      ]);
+    });
+  }, [map, style, focus, palette]);
 
   // Рамка по найденным точкам.
   useEffect(() => {

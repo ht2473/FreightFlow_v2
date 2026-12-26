@@ -9,7 +9,7 @@ import { Badge, Button, EmptyState, IconButton, PageHeader, Section, Select, Ske
 import { NumberField } from "@/shared/ui/fields";
 import { Editor } from "./Editor";
 import { LoadMap } from "./LoadMap";
-import { type Assumptions, applyPlan, type Network, type Plan, type Reply, type Result } from "./model";
+import { type Assumptions, applyPlan, type Network, type Plan, type Point, type Reply, type Result } from "./model";
 import s from "./modeling.module.css";
 import { label, Method, Results } from "./Results";
 
@@ -90,6 +90,7 @@ function Workspace({ net }: { net: Network }) {
   const [report, setReport] = useState<{ input: Assumptions; plans: Plan[]; result: Result } | null>(null);
   const [active, setActive] = useState(0),
     [index, pick] = useState(-1);
+  const [focus, setFocus] = useState<{ point: Point | null }>();
   const [search, filter] = useState("");
   const worker = useRef<Worker | null>(null);
   const mapArea = useRef<HTMLDivElement>(null);
@@ -111,6 +112,10 @@ function Workspace({ net }: { net: Network }) {
   const run = report?.result.runs[active];
   const links = useMemo(() => applyPlan(net, report?.plans[active - 1]?.changes ?? []), [net, report, active]);
   const selected = links[index];
+  function showOnMap(i: number) {
+    pick(i);
+    setFocus({ point: links[i]?.point ?? null });
+  }
   const reverse = selected?.id ? links.findIndex((l) => l.id === -selected.id) : -1;
   const matches = search.trim()
     ? links
@@ -141,7 +146,7 @@ function Workspace({ net }: { net: Network }) {
         }
         setReport({ input, plans, result: data });
         setActive(plans.length);
-        pick(-1);
+        pick((i) => (i < net.links.length ? i : -1));
         requestAnimationFrame(() => resultArea.current?.scrollIntoView({ block: "start" }));
       };
       w.onerror = fail;
@@ -220,7 +225,7 @@ function Workspace({ net }: { net: Network }) {
               value={String(active)}
               onChange={(i) => {
                 setActive(Number(i));
-                pick(-1);
+                pick((i) => (i < net.links.length ? i : -1));
               }}
               options={report.result.runs.map((r, i) => ({ id: String(i), label: r.name }))}
             />
@@ -240,7 +245,8 @@ function Workspace({ net }: { net: Network }) {
                 links={links}
                 run={run}
                 capacity={report?.input.capacity ?? 1}
-                selected={selected}
+                index={index}
+                focus={focus}
                 pick={pick}
               />
               <div className={s.fields}>
@@ -251,7 +257,7 @@ function Workspace({ net }: { net: Network }) {
                       label="Совпадения · первые 20"
                       options={matches}
                       value={matches.some((m) => m.id === String(index)) ? String(index) : null}
-                      onChange={(id) => pick(Number(id))}
+                      onChange={(id) => showOnMap(Number(id))}
                     />
                   ) : (
                     <p className="muted">Нет совпадений</p>
@@ -267,7 +273,7 @@ function Workspace({ net }: { net: Network }) {
                         Обратно
                       </Button>
                     )}
-                    <IconButton label="К общей карте" onPress={() => pick(-1)}>
+                    <IconButton label="К общей карте" onPress={() => showOnMap(-1)}>
                       <X size={16} />
                     </IconButton>
                   </div>
@@ -341,7 +347,7 @@ function Workspace({ net }: { net: Network }) {
             result={report.result}
             links={links}
             pick={(i) => {
-              pick(i);
+              showOnMap(i);
               mapArea.current?.scrollIntoView({ block: "start" });
             }}
           />

@@ -51,9 +51,20 @@ for (const width of [1440, 390]) {
         await page.getByRole("button", { name: "Сбросить фильтры" }).click();
         await expect(query).toHaveValue("");
         await page.getByRole("button", { name: "Обсудить", exact: true }).click();
-        await page.getByRole("textbox", { name: "Сообщение команде" }).fill("Проверить срок");
+        const composer = page.getByRole("textbox", { name: "Сообщение команде" });
+        await composer.fill("Проверить срок");
         await page.getByRole("button", { name: "Отправить", exact: true }).click();
         await expect(page.getByText("Проверить срок", { exact: true })).toBeVisible();
+        await expect(composer).toHaveValue("");
+        const draft = "Сверю с графиком разгрузки";
+        await composer.fill(draft);
+        await page.getByRole("button", { name: "Ответить", exact: true }).click();
+        const cancel = page.getByRole("button", { name: "Отменить ответ", exact: true });
+        await expect(cancel).toBeVisible();
+        await expect(composer).toHaveValue(draft);
+        await cancel.click();
+        await expect(cancel).toBeHidden();
+        await expect(composer).toHaveValue(draft);
         if (width === 390) {
           await page.getByRole("button", { name: /Раздел проекта/ }).click();
           await page.getByRole("option", { name: "Календарь" }).click();

@@ -37,6 +37,7 @@ import {
 } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
+import { motionAllowed } from "@/shared/motion";
 import { useCloseCard, usePageState } from "@/shared/pageTrail";
 import { Button, IconButton, Modal, menuItemClass, popoverClass } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
@@ -304,7 +305,14 @@ function MapWorkspace() {
     if (!map) {
       return;
     }
+    // Изменение подсветки тоже вызывает idle, но не меняет состав списка.
+    let dirty = true;
+    const markDirty = () => {
+      dirty = true;
+    };
     const collect = () => {
+      if (!dirty) return;
+      dirty = false;
       const id = layerId("facilities", "circle");
       if (!map.getLayer(id)) {
         setObjects([]);
@@ -330,8 +338,15 @@ function MapWorkspace() {
       }
       setObjects([...seen.values()].sort((a, b) => (b.area ?? 0) - (a.area ?? 0)));
     };
+    map.on("moveend", markDirty);
+    map.on("sourcedata", markDirty);
+    map.on("styledata", markDirty);
     map.on("idle", collect);
+    if (map.loaded()) collect();
     return () => {
+      map.off("moveend", markDirty);
+      map.off("sourcedata", markDirty);
+      map.off("styledata", markDirty);
       map.off("idle", collect);
     };
   }, [map]);
@@ -355,29 +370,46 @@ function MapWorkspace() {
       const found = map.queryRenderedFeatures([point.x, point.y], { layers });
       return found.find((f) => includeBoundaries || codeOf(f.layer.id) !== "boundaries") ?? null;
     };
-    const onMove = (e: { point: { x: number; y: number } }) => {
-      if (drawing.current) return;
-      const f = pick(e.point, false);
-      if (hovered && (!f || f.id !== hovered.id || f.source !== hovered.source)) {
+    let frame: number | undefined;
+    let point: { x: number; y: number };
+    const updateHover = () => {
+      frame = undefined;
+      if (drawing.current || map.isMoving()) return;
+      const f = pick(point, false);
+      if (!hovered && !f) return;
+      if (
+        !hovered ||
+        !f ||
+        f.id !== hovered.id ||
+        f.source !== hovered.source ||
+        f.sourceLayer !== hovered.sourceLayer
+      ) {
         setState(hovered, { hover: false });
-        hovered = null;
+        hovered = f;
+        setState(f, { hover: true });
+        map.getCanvas().style.cursor = f ? "pointer" : "";
       }
-      map.getCanvas().style.cursor = f ? "pointer" : "";
       if (!f) {
         setHover(null);
         return;
       }
-      hovered = f;
-      setState(f, { hover: true });
       if (isClusterLayer(f.layer.id)) {
         const n = Number((f.properties as Record<string, unknown>).point_count ?? 0);
-        setHover({ x: e.point.x, y: e.point.y, title: `Объектов: ${num(n)}`, subtitle: "Щёлкните, чтобы приблизить" });
+        setHover({ x: point.x, y: point.y, title: `Объектов: ${num(n)}`, subtitle: "Щёлкните, чтобы приблизить" });
         return;
       }
       const layer = catalogRef.current.find((l) => l.code === codeOf(f.layer.id));
-      setHover({ x: e.point.x, y: e.point.y, ...describeFeature(f, layer) });
+      setHover({ x: point.x, y: point.y, ...describeFeature(f, layer) });
+    };
+    const onMove = (e: { point: { x: number; y: number } }) => {
+      if (drawing.current || map.isMoving()) return;
+      point = e.point;
+      frame ??= requestAnimationFrame(updateHover);
     };
     const onLeave = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      if (map.getCanvas().style.cursor === "pointer") map.getCanvas().style.cursor = "";
       setState(hovered, { hover: false });
       hovered = null;
       setHover(null);
@@ -387,7 +419,7 @@ function MapWorkspace() {
       if (drawing.current || Date.now() - drawnAt.current < 500) {
         return;
       }
-      setHover(null);
+      onLeave();
       setHere(null);
       setDrawn(null);
       const f = pick(e.point, true);
@@ -398,7 +430,7 @@ function MapWorkspace() {
         const center = f.geometry.type === "Point" ? (f.geometry.coordinates as [number, number]) : undefined;
         void src?.getClusterExpansionZoom(clusterId).then((z) =>
           map.easeTo({
-            animate: !document.documentElement.hasAttribute("data-motion-off"),
+            animate: motionAllowed(),
             center,
             zoom: z + 0.1,
             duration: 500,
@@ -424,10 +456,13 @@ function MapWorkspace() {
     };
     map.on("mousemove", onMove);
     map.on("mouseout", onLeave);
+    map.on("movestart", onLeave);
     map.on("click", onClick);
     return () => {
       map.off("mousemove", onMove);
       map.off("mouseout", onLeave);
+      map.off("movestart", onLeave);
+      onLeave();
       map.off("click", onClick);
     };
   }, [map, navigate, setListOrigin, setHere, setDrawn]);
@@ -540,7 +575,7 @@ function MapWorkspace() {
         ]);
         map.easeTo({
           center: target,
-          animate: !document.documentElement.hasAttribute("data-motion-off"),
+          animate: motionAllowed(),
           duration: 180,
         });
       });
@@ -574,7 +609,7 @@ function MapWorkspace() {
           [Math.max(...x), Math.max(...y)],
         ],
         {
-          animate: !document.documentElement.hasAttribute("data-motion-off"),
+          animate: motionAllowed(),
           padding: { left: 44, top: 26, right, bottom },
           duration: 320,
           maxZoom: 17,
@@ -824,7 +859,7 @@ function MapWorkspace() {
                         });
                       if (key === "removePin") return;
                       map.easeTo({
-                        animate: !document.documentElement.hasAttribute("data-motion-off"),
+                        animate: motionAllowed(),
                         ...DEFAULT_VIEW,
                         duration: 350,
                       });

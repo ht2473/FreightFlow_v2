@@ -15,14 +15,16 @@ export function LoadMap({
   links,
   run,
   capacity,
-  selected,
+  index,
+  focus,
   pick,
 }: {
   net: Network;
   links: Link[];
   run: Run | undefined;
   capacity: number;
-  selected: Link | undefined;
+  index: number;
+  focus: { point: Link["point"] | null } | undefined;
   pick: (i: number) => void;
 }) {
   const theme = useResolvedTheme(),
@@ -40,7 +42,7 @@ export function LoadMap({
         return {
           type: "Feature" as const,
           geometry: { type: "LineString" as const, coordinates: l.line },
-          properties: { i, load, active: l === selected, closed: !Number.isFinite(l.minutes), proposed: l.id === 0 },
+          properties: { i, load, closed: !Number.isFinite(l.minutes), proposed: l.id === 0 },
         };
       }),
     };
@@ -96,7 +98,7 @@ export function LoadMap({
           id: "selected-link",
           type: "line",
           source: "flow",
-          filter: ["==", ["get", "active"], true],
+          filter: ["==", ["get", "i"], -1],
           paint: { "line-color": color(palette, "info"), "line-width": 8, "line-opacity": 0.8 },
         },
         {
@@ -128,7 +130,7 @@ export function LoadMap({
         },
       ],
     };
-  }, [base.data, theme, links, net, run, capacity, selected]);
+  }, [base.data, theme, links, net, run, capacity]);
   const latest = useRef(style);
   latest.current = style;
   const ready = !!style;
@@ -163,9 +165,20 @@ export function LoadMap({
     };
   }, [map, pick]);
   useEffect(() => {
-    if (!map) return;
-    map.jumpTo({ center: selected?.point ?? DEFAULT_VIEW.center, zoom: selected ? Math.max(map.getZoom(), 13) : 8.6 });
-  }, [map, selected]);
+    if (!map || !style) return;
+    const highlight = () => {
+      if (map.getLayer("selected-link")) map.setFilter("selected-link", ["==", ["get", "i"], index]);
+    };
+    highlight();
+    map.on("style.load", highlight);
+    return () => {
+      map.off("style.load", highlight);
+    };
+  }, [map, style, index]);
+  useEffect(() => {
+    if (!map || !focus) return;
+    map.jumpTo({ center: focus.point ?? DEFAULT_VIEW.center, zoom: focus.point ? Math.max(map.getZoom(), 13) : 8.6 });
+  }, [map, focus]);
   return (
     <>
       <div className={s.map}>

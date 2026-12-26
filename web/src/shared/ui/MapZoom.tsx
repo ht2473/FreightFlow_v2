@@ -1,6 +1,7 @@
 import { Minus, Navigation2, Plus, RotateCcw, RotateCw } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useRef } from "react";
+import { motionAllowed } from "@/shared/motion";
 import { IconButton } from "@/shared/ui";
 import s from "./MapZoom.module.css";
 
@@ -26,10 +27,7 @@ export function MapZoom({
     };
   }, [map, rotation]);
   function motion() {
-    const reduced =
-      document.documentElement.hasAttribute("data-motion-off") ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    return { duration: reduced ? 0 : 180 };
+    return { duration: motionAllowed() ? 180 : 0 };
   }
   function zoom(step: number) {
     if (!map) return;

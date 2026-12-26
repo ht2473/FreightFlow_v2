@@ -2,10 +2,100 @@
   min-width: 0;
   margin-bottom: 16px;
 }
+.studio .settings,
+.exit {
+  display: none;
+}
+.hint,
+.credit {
+  color: var(--tx2);
+  font-size: 13px;
+}
 .studio:fullscreen {
+  margin: 0;
   background: var(--panel);
   overflow: auto;
+  overscroll-behavior: contain;
+}
+.studio:fullscreen > section {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.studio:fullscreen > section > div:first-child {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 4px;
+  flex: none;
+  gap: 6px;
+}
+.studio:fullscreen .enter,
+.studio:fullscreen .hint,
+.studio:fullscreen .settingsPanel:not([data-open="true"]) {
+  display: none;
+}
+.studio:fullscreen .settings,
+.studio:fullscreen .exit {
+  display: inline-flex;
+}
+.studio:fullscreen .settingsPanel {
+  position: absolute;
+  top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  inset-inline: 12px;
+  z-index: 6;
+  max-height: calc(100% - 88px);
+  overflow: auto;
   padding: 16px;
+  border-radius: var(--r2);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--sh2);
+}
+.studio:fullscreen .pair {
+  flex: 1;
+  grid-auto-rows: minmax(0, 1fr);
+  min-height: 0;
+  gap: 10px;
+}
+.studio:fullscreen .pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.studio:fullscreen .heading {
+  margin: 0;
+  font-size: 13px;
+  align-items: center;
+  gap: 4px;
+}
+.studio:fullscreen .frame {
+  flex: 1;
+  height: auto;
+  min-height: 140px;
+  container-type: size;
+}
+.studio:fullscreen .key,
+.studio:fullscreen .credit {
+  font-size: 12px;
+  line-height: 1.3;
+}
+@media (max-width: 860px) {
+  .studio:fullscreen > section > div:first-child > div:first-child {
+    display: none;
+  }
+  .studio:fullscreen .pair {
+    grid-template-columns: 1fr;
+    grid-auto-rows: minmax(255px, 1fr);
+  }
+}
+@media (max-height: 540px) and (min-width: 620px) {
+  .studio:fullscreen .pair {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
 }
 .pair {
   display: grid;
@@ -43,9 +133,7 @@
   position: relative;
   overflow: hidden;
 }
-.studio:fullscreen .frame {
-  height: 70dvh;
-}
+
 .map {
   position: absolute;
   inset: 0;

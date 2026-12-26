@@ -2,6 +2,7 @@ import type { FeatureCollection } from "geojson";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import type { MapLibreMap } from "@/shared/map/instance";
+import { motionAllowed } from "@/shared/motion";
 import { dayLabel, type Observation, useDates, useSnapshot } from "@/shared/registry";
 import { Button, Checkbox, PageHeader, Section, Select } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
@@ -49,6 +50,29 @@ function Studio() {
   const [drawing, draw] = useState(false);
   const [corner, setCorner] = useState<[number, number]>();
   const root = useRef<HTMLDivElement>(null);
+  const [presenting, setPresenting] = useState(false);
+  const [settings, setSettings] = useState(false);
+  useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    let active = false;
+    let fade: Animation | undefined;
+    function change() {
+      const current = document.fullscreenElement === node;
+      if (current === active) return;
+      active = current;
+      setPresenting(current);
+      setSettings(false);
+      fade?.cancel();
+      if (motionAllowed())
+        fade = node?.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    }
+    document.addEventListener("fullscreenchange", change);
+    return () => {
+      fade?.cancel();
+      document.removeEventListener("fullscreenchange", change);
+    };
+  }, []);
   const a = left || days.at(-1),
     b = right || days[0];
   const one = useSnapshot(a),
@@ -117,97 +141,128 @@ function Studio() {
         <Section
           title="Тематическая карта"
           actions={
-            <Button
-              size="sm"
-              onPress={() => {
-                if (document.fullscreenElement) void document.exitFullscreen();
-                else if (root.current?.requestFullscreen)
-                  void root.current
-                    .requestFullscreen()
-                    .catch(() => toast.error("Браузер ограничил полноэкранный режим"));
-                else toast.error("Полноэкранный режим недоступен");
-              }}
-            >
-              Презентация
-            </Button>
-          }
-        >
-          <div className={s.controls}>
-            <Select label="Показатель" value={mode} options={options} onChange={(v) => setMode(v as AtlasMode)} />
-            {a && (
-              <Select
-                label="Снимок"
-                value={a}
-                options={dayOptions}
-                onChange={(v) => {
-                  play(false);
-                  setLeft(v);
-                }}
-              />
-            )}
-            {days.length > 1 && (
+            <>
+              <Button size="sm" className={s.settings} aria-expanded={settings} onPress={() => setSettings(!settings)}>
+                Параметры
+              </Button>
               <Button
+                size="sm"
                 onPress={() => {
-                  if (!playing) setLeft(days[0] ?? "");
-                  play(!playing);
+                  if (document.fullscreenElement) {
+                    void document.exitFullscreen().catch(() => toast.error("Не удалось выйти из презентации"));
+                  } else if (root.current?.requestFullscreen) {
+                    void root.current
+                      .requestFullscreen()
+                      .catch(() => toast.error("Браузер ограничил полноэкранный режим"));
+                  } else toast.error("Полноэкранный режим недоступен");
                 }}
               >
-                {playing ? "Пауза" : "Динамика"}
+                <span className={s.enter}>Презентация</span>
+                <span className={s.exit}>Выйти из презентации</span>
               </Button>
-            )}
-            <Checkbox isSelected={compare} onChange={setCompare}>
-              Сравнить
-            </Checkbox>
-            {compare && (
-              <>
+            </>
+          }
+        >
+          <div className={s.settingsPanel} data-open={settings}>
+            <div className={s.controls}>
+              <Select
+                portal={presenting ? root.current : null}
+                label="Показатель"
+                value={mode}
+                options={options}
+                onChange={(v) => setMode(v as AtlasMode)}
+              />
+              {a && (
                 <Select
-                  label="Второй показатель"
-                  value={second}
-                  options={options}
-                  onChange={(v) => setSecond(v as AtlasMode)}
+                  portal={presenting ? root.current : null}
+                  label="Снимок"
+                  value={a}
+                  options={dayOptions}
+                  onChange={(v) => {
+                    play(false);
+                    setLeft(v);
+                  }}
                 />
-                {b && <Select label="Второй снимок" options={dayOptions} value={b} onChange={setRight} />}
-              </>
-            )}
-          </div>
-          <div className={s.controls}>
-            <Button
-              size="sm"
-              onPress={() => {
-                setCorner(undefined);
-                draw(!drawing);
-              }}
-            >
-              {drawing ? "Отмена" : "Выделить зону"}
-            </Button>
-            {drawing && (
-              <span role="status">{corner ? "Укажите противоположный угол" : "Укажите первый угол на карте"}</span>
-            )}
-            {zone && (
-              <>
-                <Button size="sm" onPress={() => setZone(undefined)}>
-                  Вся Москва
-                </Button>
-                <a
-                  className="btn btn-sm"
-                  download="zone.geojson"
-                  href={
-                    "data:application/geo+json;charset=utf-8," +
-                    encodeURIComponent(
-                      JSON.stringify({
-                        type: "FeatureCollection",
-                        features: [{ type: "Feature", properties: {}, geometry: zoneGeometry(zone) }],
-                      }),
-                    )
-                  }
+              )}
+              {days.length > 1 && (
+                <Button
+                  onPress={() => {
+                    if (!playing) setLeft(days[0] ?? "");
+                    play(!playing);
+                  }}
                 >
-                  Зона GeoJSON
-                </a>
-              </>
-            )}
-            {days.length === 1 && <span className="muted">Динамика доступна со второго дня наблюдений</span>}
+                  {playing ? "Пауза" : "Динамика"}
+                </Button>
+              )}
+              <Checkbox isSelected={compare} onChange={setCompare}>
+                Сравнить
+              </Checkbox>
+              {compare && (
+                <>
+                  <Select
+                    portal={presenting ? root.current : null}
+                    label="Второй показатель"
+                    value={second}
+                    options={options}
+                    onChange={(v) => setSecond(v as AtlasMode)}
+                  />
+                  {b && (
+                    <Select
+                      portal={presenting ? root.current : null}
+                      label="Второй снимок"
+                      options={dayOptions}
+                      value={b}
+                      onChange={setRight}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+            <div className={s.controls}>
+              <Button
+                size="sm"
+                onPress={() => {
+                  setCorner(undefined);
+                  draw(!drawing);
+                  setSettings(false);
+                }}
+              >
+                {drawing ? "Отмена" : "Выделить зону"}
+              </Button>
+              {drawing && (
+                <span role="status">{corner ? "Укажите противоположный угол" : "Укажите первый угол на карте"}</span>
+              )}
+              {zone && (
+                <>
+                  <Button size="sm" onPress={() => setZone(undefined)}>
+                    Вся Москва
+                  </Button>
+                  <a
+                    className="btn btn-sm"
+                    download="zone.geojson"
+                    href={
+                      "data:application/geo+json;charset=utf-8," +
+                      encodeURIComponent(
+                        JSON.stringify({
+                          type: "FeatureCollection",
+                          features: [{ type: "Feature", properties: {}, geometry: zoneGeometry(zone) }],
+                        }),
+                      )
+                    }
+                  >
+                    Зона GeoJSON
+                  </a>
+                </>
+              )}
+              {days.length === 1 && <span className="muted">Динамика доступна со второго дня наблюдений</span>}
+            </div>
           </div>
           {err && <Button onPress={() => void err.refetch()}>Снимок недоступен. Повторить</Button>}
+          {presenting && drawing && (
+            <Button size="sm" onPress={() => draw(false)}>
+              {corner ? "Укажите противоположный угол" : "Укажите первый угол"} · Отмена
+            </Button>
+          )}
           <div className={s.pair}>
             <AtlasMap
               tilted={tilted}

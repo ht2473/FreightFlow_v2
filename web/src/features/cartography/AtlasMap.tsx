@@ -85,8 +85,6 @@ export function AtlasMap({
       return;
     }
     lockToBounds(m);
-    const watch = new ResizeObserver(() => m.resize());
-    watch.observe(host.current);
     m.once("load", () => {
       if (available)
         m.addLayer({
@@ -173,7 +171,6 @@ export function AtlasMap({
         pitch: m.getPitch(),
         bearing: m.getBearing(),
       };
-      watch.disconnect();
       onMap?.(null);
       setMap(null);
       m.remove();
@@ -184,6 +181,14 @@ export function AtlasMap({
     let pending = false;
     const sync = (src: MapLibreMap, dest: MapLibreMap) => {
       if (pending) return;
+      if (
+        src.getZoom() === dest.getZoom() &&
+        src.getPitch() === dest.getPitch() &&
+        src.getBearing() === dest.getBearing() &&
+        src.getCenter().lng === dest.getCenter().lng &&
+        src.getCenter().lat === dest.getCenter().lat
+      )
+        return;
       pending = true;
       try {
         dest.jumpTo({ center: src.getCenter(), zoom: src.getZoom(), pitch: src.getPitch(), bearing: src.getBearing() });
@@ -346,11 +351,11 @@ export function AtlasMap({
         )}
       </div>
       {mode === "buildings" && available && (
-        <span className="muted">
+        <span className={s.hint}>
           Поворот карты — правой кнопкой мыши или двумя пальцами. Стрелка возвращает север наверх.
         </span>
       )}
-      <span className="muted">{available ? "© OpenStreetMap · Protomaps" : "Подложка недоступна"}</span>
+      <span className={s.credit}>{available ? "© OpenStreetMap · Protomaps" : "Подложка недоступна"}</span>
     </div>
   );
 }
