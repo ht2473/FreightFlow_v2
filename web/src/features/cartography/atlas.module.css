@@ -108,3 +108,6 @@
   border-radius: 3px;
   background: linear-gradient(to right, #4168b4, #84b8e3, #f9f9b9, #eb7236, #b20025);
 }
+.controls > :global(.field) {
+  margin-block: 0;
+}

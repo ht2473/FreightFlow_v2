@@ -159,3 +159,7 @@
     padding: 12px;
   }
 }
+.grid > :global(.field) {
+  align-self: end;
+  margin-block: 0;
+}

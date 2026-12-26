@@ -19,7 +19,9 @@ const useToasts = create<ToastState>((set) => ({
   items: [],
   push: (text, error) => {
     const id = nextId++;
-    set((st) => ({ items: [...st.items, { id, text, error }] }));
+    set((st) => ({
+      items: [...st.items.filter((item) => item.text !== text || item.error !== error), { id, text, error }],
+    }));
     setTimeout(() => set((st) => ({ items: st.items.filter((t) => t.id !== id) })), error ? 5000 : 2200);
   },
   remove: (id) => set((st) => ({ items: st.items.filter((t) => t.id !== id) })),
