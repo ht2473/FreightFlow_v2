@@ -126,18 +126,29 @@ func clientKey(r *http.Request) string {
 	return httpx.ClientFrom(r.Context()).IP.String()
 }
 
-// safeNext допускает только относительные адреса внутри приложения (защита от открытого перенаправления).
-func safeNext(raw string) string {
-	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, "/\\") {
-		return "/"
-	}
+// Разбираем адрес до проверки пути, чтобы учесть экранированные разделители.
+func localTarget(raw string) *url.URL {
 	u, err := url.Parse(raw)
-	if err != nil || u.Host != "" || u.Scheme != "" || strings.HasPrefix(u.Path, "//") ||
-		strings.ContainsAny(u.Path, "\\\r\n\t") {
-		return "/"
+	if err != nil || u.IsAbs() || u.Host != "" || u.User != nil ||
+		!strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") ||
+		strings.HasPrefix(u.Path, "//") || strings.ContainsAny(u.Path, "\\\r\n\t") {
+		return &url.URL{Path: "/"}
 	}
-	// Собираем локальный адрес с единственным начальным слешем.
-	return "/" + strings.TrimLeft(u.RequestURI(), "/")
+	u.Fragment, u.RawFragment = "", ""
+	return u
+}
+
+func safeNext(raw string) string {
+	return localTarget(raw).RequestURI()
+}
+
+func redirectLocal(w http.ResponseWriter, r *http.Request, next string) {
+	target := localTarget(next)
+	if target.Hostname() == "" && target.Scheme == "" {
+		http.Redirect(w, r, target.String(), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // userID — пользователь действующего сеанса. Сеанс, начатый до смены пароля или отзыва сеансов
@@ -180,7 +191,7 @@ func (h *handler) setupUser(r *http.Request) (uid uuid.UUID, fresh, ok bool) {
 func (h *handler) loginForm(w http.ResponseWriter, r *http.Request) {
 	next := safeNext(r.URL.Query().Get("next"))
 	if _, ok := h.userID(r); ok {
-		http.Redirect(w, r, next, http.StatusSeeOther) //nolint:gosec // next проверен safeNext
+		redirectLocal(w, r, next)
 		return
 	}
 	h.render(w, r, http.StatusOK, loginPage(h.page(r, "Вход"), formState{}, next))
@@ -250,7 +261,7 @@ func (h *handler) completeLogin(w http.ResponseWriter, r *http.Request, userID u
 		http.Redirect(w, r, setup, http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, next, http.StatusSeeOther) //nolint:gosec // next проверен safeNext
+	redirectLocal(w, r, next)
 }
 
 func (h *handler) secondFactorForm(w http.ResponseWriter, r *http.Request) {
@@ -301,12 +312,12 @@ func (h *handler) setupTOTPForm(w http.ResponseWriter, r *http.Request) {
 	next := safeNext(r.URL.Query().Get("next"))
 	uid, _, ok := h.setupUser(r)
 	if !ok {
-		http.Redirect(w, r, "/login?next="+url.QueryEscape("/setup-2fa?next="+next), http.StatusSeeOther)
+		http.Redirect(w, r, "/login?next="+url.QueryEscape("/setup-2fa?next="+url.QueryEscape(next)), http.StatusSeeOther)
 		return
 	}
 	setup, err := h.Identity.BeginTOTPSetup(r.Context(), uid)
 	if errors.Is(err, identity.ErrTOTPEnabled) {
-		http.Redirect(w, r, next, http.StatusSeeOther) //nolint:gosec // next проверен safeNext
+		redirectLocal(w, r, next)
 		return
 	}
 	if err != nil {
