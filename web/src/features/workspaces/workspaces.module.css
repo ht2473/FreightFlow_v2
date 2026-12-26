@@ -237,3 +237,15 @@
     padding: 0 2px;
   }
 }
+.tabs {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .controls .selector {
+    flex: 1 1 190px;
+  }
+  .item .actions {
+    margin-left: 0;
+  }
+}

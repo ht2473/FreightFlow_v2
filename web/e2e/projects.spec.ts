@@ -45,7 +45,10 @@ for (const width of [1440, 390]) {
         await page.getByRole("textbox", { name: "Сообщение команде" }).fill("Проверить срок");
         await page.getByRole("button", { name: "Отправить", exact: true }).click();
         await expect(page.getByText("Проверить срок", { exact: true })).toBeVisible();
-        await page.getByRole("tab", { name: "Календарь" }).click();
+        if (width === 390) {
+          await page.getByRole("button", { name: /Раздел проекта/ }).click();
+          await page.getByRole("option", { name: "Календарь" }).click();
+        } else await page.getByRole("tab", { name: "Календарь" }).click();
         await expect(page.getByRole("button", { name: "Сегодня" })).toBeVisible();
       } finally {
         await page.request.post(`/api/workspaces/${space}/delete`, { headers, data: {} });

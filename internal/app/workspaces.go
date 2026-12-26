@@ -31,6 +31,7 @@ type workspaceHandler struct {
 func mountWorkspaces(mux *http.ServeMux, pool *pgxpool.Pool, ids *identity.Service, sessions *session.Manager, requireTOTP bool, reports *report.Service) {
 	h := &workspaceHandler{workspaces.New(pool, ids), reports, ids, sessions, requireTOTP}
 	mux.Handle("GET /api/workspaces/{$}", h)
+	mux.Handle("GET /api/workspaces/agenda", h)
 	mux.Handle("GET /api/workspaces/{space}", h)
 	mux.Handle("GET /api/workspaces/{space}/facilities/{id}", h)
 	mux.Handle("GET /api/workspaces/{space}/projects/{id}", h)
@@ -119,6 +120,8 @@ func (h *workspaceHandler) handle(w http.ResponseWriter, r *http.Request, p iden
 		return map[string]uuid.UUID{"space": id}, err
 	}
 	switch r.Pattern {
+	case "GET /api/workspaces/agenda":
+		return h.service.Agenda(ctx, p)
 	case "GET /api/workspaces/{$}":
 		return h.service.List(ctx, p.UserID)
 	case "GET /api/workspaces/{space}":
@@ -139,6 +142,13 @@ func (h *workspaceHandler) handle(w http.ResponseWriter, r *http.Request, p iden
 			if card, err = uuid.Parse(id); err != nil || card == uuid.Nil {
 				return nil, problem.BadRequest
 			}
+		}
+		if raw := r.URL.Query().Get("since"); raw != "" {
+			sequence, err := strconv.Atoi(raw)
+			if err != nil || sequence < 0 || card != uuid.Nil {
+				return nil, problem.BadRequest
+			}
+			return h.service.BoardSince(ctx, p, space, target, sequence)
 		}
 		return h.service.Board(ctx, p, space, target, card)
 	case "GET /api/workspaces/{space}/reports/{id}":

@@ -8,6 +8,7 @@ import { useMe } from "@/shared/auth";
 import { dateTime } from "@/shared/format";
 import { Badge, Button, EmptyState, PageHeader, Section, Select, Skeleton } from "@/shared/ui";
 import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
+import { Agenda } from "./Agenda";
 import {
   base,
   currentSpace,
@@ -97,6 +98,7 @@ function Spaces() {
                 </div>
               </div>
             </Section>
+            {!search.project && !search.resource && !search.facility && <Agenda spaces={all} />}
             {current ? (
               <Contents
                 key={current.id}

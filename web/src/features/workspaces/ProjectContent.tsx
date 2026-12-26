@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { CalendarDays, ChevronLeft, ChevronRight, History, Plus, Reply, Send } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { problemMessage } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
 import { Badge, Button, Checkbox, Modal, Select, Skeleton, TextArea, TextField } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
+import { useCompact } from "@/shared/useCompact";
 import { base, freshness, type Member, type Publication, request, type Space } from "./api";
 import {
   type Board,
@@ -49,20 +50,53 @@ const memberOptions = (members: Member[]) => members.map((m) => ({ id: m.id, lab
 export function ProjectContent(props: Props) {
   const { board, members, publications, team, userId, submit, resource, pending, space, path, dismissResource } = props;
   const edit = board.project.role !== "reader";
-  const [tab, setTab] = useState(resource ? "materials" : "tasks");
+  const { focus } = useSearch({ from: "/workspaces" });
+  const [tab, setTab] = useState(
+    resource || focus === "materials" || focus === "review" ? "materials" : focus === "chat" ? "chat" : "tasks",
+  );
+  const [pendingOnly, filterDecisions] = useState(focus === "review");
+  const [scope, setScope] = useState(focus === "late" ? "late" : focus === "mine" ? "active" : "all");
+  const [lane, setLane] = useState("all");
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  function page(items: Revision[], key: string) {
+    return items.slice(0, limits[key] ?? 12);
+  }
+  function load(items: Revision[], key: string) {
+    const n = limits[key] ?? 12;
+    return n < items.length ? (
+      <Button size="sm" onPress={() => setLimits({ ...limits, [key]: n + 20 })}>
+        Показать ещё · {items.length - n}
+      </Button>
+    ) : null;
+  }
   const [draft, setDraft] = useState<{ kind: Card["kind"]; entry?: Revision } | undefined>(
     resource && edit ? { kind: "material" } : undefined,
   );
   const [history, show] = useState<string>();
   const [decision, decide] = useState<Revision>();
   const [answer, reply] = useState<Revision>();
-  const [mine, filter] = useState(false);
+  const [mine, filter] = useState(focus === "mine" || focus === "late");
   const [query, search] = useState("");
   const [day, pick] = useState(moscowDay);
   const [month, changeMonth] = useState(day.slice(0, 7));
   const entries = board.cards;
-  const tasks = visibleTasks(entries, mine ? userId : "", query);
+  const today = moscowDay();
+  const tasks = visibleTasks(entries, mine ? userId : "", query).filter(
+    ({ card }) =>
+      scope === "all" || (card.status !== "done" && (scope === "active" || Boolean(card.due && card.due < today))),
+  );
+  const counts = new Map<string, number>();
+  for (const { card } of tasks) counts.set(card.due, (counts.get(card.due) ?? 0) + 1);
+  const [materialSearch, findMaterial] = useState("");
+  const [messageSearch, findMessage] = useState("");
   const materials = entries.filter((e) => e.card.kind === "material" && e.card.status !== "archived");
+  const match = (e: Revision, q: string) =>
+    [e.card.title, e.card.body, e.author].some((text) =>
+      text.toLocaleLowerCase("ru").includes(q.trim().toLocaleLowerCase("ru")),
+    );
+  const filteredMaterials = materials.filter(
+    (e) => (!pendingOnly || e.card.status === "review") && match(e, materialSearch),
+  );
   const lookup = new Map(entries.map((e) => [e.id, e]));
   const author = (id?: string) =>
     members.find((m) => m.id === id)?.name ?? (id ? "Бывший участник" : "Без исполнителя");
@@ -91,7 +125,7 @@ export function ProjectContent(props: Props) {
       {openHistory(e)}
     </div>
   );
-  const today = moscowDay();
+
   const task = (e: Revision) => {
     const c = e.card;
     return (
@@ -130,14 +164,47 @@ export function ProjectContent(props: Props) {
       </article>
     );
   };
+  const reset = () => {
+    setLane("all");
+    search("");
+    setScope("all");
+    filter(false);
+  };
   const controls = (
     <div className={s.controls}>
       <div className={s.selector}>
         <TextField label="Поиск задач" type="search" value={query} onChange={search} />
       </div>
+      <div className={s.selector}>
+        <Select
+          label="Сроки"
+          options={[
+            { id: "all", label: "Все задачи" },
+            { id: "active", label: "Открытые" },
+            { id: "late", label: "Просроченные" },
+          ]}
+          value={scope}
+          onChange={setScope}
+        />
+      </div>
+      {tab === "tasks" && (
+        <div className={s.selector}>
+          <Select
+            label="Колонки доски"
+            options={[{ id: "all", label: "Все статусы" }, ...lanes.map((id) => ({ id, label: statuses[id] }))]}
+            value={lane}
+            onChange={setLane}
+          />
+        </div>
+      )}
       <Checkbox isSelected={mine} onChange={filter}>
         Назначены мне
       </Checkbox>
+      {(mine || lane !== "all" || scope !== "all" || query) && (
+        <Button size="sm" onPress={reset}>
+          Сбросить фильтры
+        </Button>
+      )}
       {edit && (
         <Button onPress={() => setDraft({ kind: "task" })}>
           <Plus size={16} aria-hidden />
@@ -150,19 +217,22 @@ export function ProjectContent(props: Props) {
     <div className={s.stack}>
       {controls}
       <div className={s.board}>
-        {lanes.map((l) => {
-          const group = tasks.filter((e) => e.card.status === l);
-          return (
-            <div key={l} className={s.lane}>
-              <div className={s.row}>
-                <strong>{statuses[l]}</strong>
-                <Badge tone={l === "doing" ? "info" : l === "done" ? "ok" : "neutral"}>{group.length}</Badge>
+        {lanes
+          .filter((l) => lane === "all" || l === lane)
+          .map((l) => {
+            const group = tasks.filter((e) => e.card.status === l);
+            return (
+              <div key={l} className={s.lane}>
+                <div className={s.row}>
+                  <strong>{statuses[l]}</strong>
+                  <Badge tone={l === "doing" ? "info" : l === "done" ? "ok" : "neutral"}>{group.length}</Badge>
+                </div>
+                {page(group, l).map(task)}
+                {load(group, l)}
+                {!group.length && <p className={s.muted}>Нет задач</p>}
               </div>
-              {group.map(task)}
-              {!group.length && <p className={s.muted}>Нет задач</p>}
-            </div>
-          );
-        })}
+            );
+          })}
       </div>
     </div>
   );
@@ -204,7 +274,7 @@ export function ProjectContent(props: Props) {
         ))}
         {monthGrid(month).map((iso) => {
           if (iso.startsWith("gap-")) return <span key={iso} />;
-          const n = tasks.filter((e) => e.card.due === iso).length;
+          const n = counts.get(iso) ?? 0;
           return (
             <button
               key={iso}
@@ -222,7 +292,8 @@ export function ProjectContent(props: Props) {
       <strong>
         {dueDate(day)} · Задач {due.length}
       </strong>
-      {due.map(task)}
+      {page(due, "due").map(task)}
+      {load(due, "due")}
       <p className={s.muted}>Задач без срока на доске · {tasks.filter((e) => !e.card.due).length}</p>
     </div>
   );
@@ -239,8 +310,16 @@ export function ProjectContent(props: Props) {
           </Button>
         )}
       </div>
+      <div className={s.controls}>
+        <div className={s.selector}>
+          <TextField type="search" label="Поиск материалов" value={materialSearch} onChange={findMaterial} />
+        </div>
+        <Checkbox isSelected={pendingOnly} onChange={filterDecisions}>
+          Ждут решения
+        </Checkbox>
+      </div>
       <ul className={s.list}>
-        {materials.map((e) => {
+        {page(filteredMaterials, "material").map((e) => {
           const c = e.card;
           const pub = publications.find((p) => p.id === c.publication);
           return (
@@ -290,12 +369,17 @@ export function ProjectContent(props: Props) {
           );
         })}
       </ul>
+      {load(filteredMaterials, "material")}
+      {materials.length > 0 && filteredMaterials.length === 0 && (
+        <p role="status">Нет материалов по заданным условиям.</p>
+      )}
       {!materials.length && (
         <p className={s.muted}>На согласование можно передать маршрут, карту, опубликованный сценарий или отчёт.</p>
       )}
     </div>
   );
   const messages = entries.filter((e) => e.card.kind === "message");
+  const filteredMessages = messages.filter((e) => match(e, messageSearch));
   const chat = (
     <div className={s.stack}>
       {edit && (
@@ -308,8 +392,13 @@ export function ProjectContent(props: Props) {
           submit={submit}
         />
       )}
+      {messages.length > 1 && (
+        <div className={s.selector}>
+          <TextField type="search" label="Поиск по тексту и автору" value={messageSearch} onChange={findMessage} />
+        </div>
+      )}
       <ul className={s.list}>
-        {messages.map((e) => {
+        {page(filteredMessages, "message").map((e) => {
           const parent = e.card.parent && lookup.get(e.card.parent);
           return (
             <li className={s.comment} key={e.id}>
@@ -344,6 +433,8 @@ export function ProjectContent(props: Props) {
           );
         })}
       </ul>
+      {load(filteredMessages, "message")}
+      {messages.length > 0 && !filteredMessages.length && <p role="status">Нет сообщений по заданным условиям.</p>}
       {!messages.length && <p className={s.muted}>Сообщения проекта появятся здесь.</p>}
     </div>
   );
@@ -373,45 +464,65 @@ export function ProjectContent(props: Props) {
     setDraft(undefined);
     dismissResource();
   };
+  const compact = useCompact();
+  const tabs = [
+    { id: "tasks", title: "Доска", content: columns },
+    { id: "calendar", title: "Календарь", content: calendar },
+    {
+      id: "materials",
+      title: `Согласование · ${materials.filter((m) => m.card.status === "review").length}`,
+      content: materialList,
+    },
+    { id: "chat", title: `Обсуждение · ${messages.length}`, content: chat },
+    { id: "activity", title: "Активность", content: activity },
+    { id: "team", title: "Команда", content: team },
+    ...(archive.length
+      ? [
+          {
+            id: "archive",
+            title: "Архив",
+            content: (
+              <ul className={s.list}>
+                {page(archive, "archive").map((e) => (
+                  <li className={s.item} key={e.id}>
+                    <span className={s.content}>{e.card.title}</span>
+                    {openHistory(e)}
+                  </li>
+                ))}
+                {archive.length > 12 && <li>{load(archive, "archive")}</li>}
+              </ul>
+            ),
+          },
+        ]
+      : []),
+  ];
+  const selected = tab === "archive" && !archive.length ? "tasks" : tab;
   return (
     <>
-      <Tabs
-        label="Проект"
-        selected={tab}
-        onChange={setTab}
-        items={[
-          { id: "tasks", title: "Доска", content: columns },
-          { id: "calendar", title: "Календарь", content: calendar },
-          {
-            id: "materials",
-            title: `Согласование · ${materials.filter((m) => m.card.status === "review").length}`,
-            content: materialList,
-          },
-          { id: "chat", title: `Обсуждение · ${messages.length}`, content: chat },
-          { id: "activity", title: "Активность", content: activity },
-          { id: "team", title: "Команда", content: team },
-          ...(archive.length
-            ? [
-                {
-                  id: "archive",
-                  title: "Архив",
-                  content: (
-                    <ul className={s.list}>
-                      {archive.map((e) => (
-                        <li className={s.item} key={e.id}>
-                          <span className={s.content}>{e.card.title}</span>
-                          {openHistory(e)}
-                        </li>
-                      ))}
-                    </ul>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      {compact ? (
+        <div className={s.stack}>
+          <Select
+            label="Раздел проекта"
+            options={tabs.map(({ id, title }) => ({ id, label: title }))}
+            value={selected}
+            onChange={setTab}
+          />
+          {tabs.find((t) => t.id === selected)?.content}
+        </div>
+      ) : (
+        <div className={s.tabs}>
+          <Tabs label="Проект" selected={selected} onChange={setTab} items={tabs} />
+        </div>
+      )}
       {draft && edit && (
-        <Edit {...props} kind={draft.kind} initial={draft.entry} close={close} day={tab === "calendar" ? day : ""} />
+        <Edit
+          {...props}
+          clearFilters={reset}
+          kind={draft.kind}
+          initial={draft.entry}
+          close={close}
+          day={tab === "calendar" ? day : ""}
+        />
       )}
       {history && (
         <Versions
@@ -462,6 +573,7 @@ function Decision({ entry, submit, pending, close }: Actions & { entry: Revision
 }
 
 function Edit({
+  clearFilters,
   kind,
   initial,
   close,
@@ -472,7 +584,7 @@ function Edit({
   resource,
   submit,
   pending,
-}: Props & { kind: Card["kind"]; initial?: Revision; close: () => void; day: string }) {
+}: Props & { clearFilters: () => void; kind: Card["kind"]; initial?: Revision; close: () => void; day: string }) {
   const [card, set] = useState<Card>(() => initial?.card ?? { ...emptyCard(kind), due: day, link: resource ?? "" });
   const setField = (patch: Partial<Card>) => set({ ...card, ...patch });
   const material = kind === "material";
@@ -480,14 +592,19 @@ function Edit({
   const editors = members.filter(
     (m) => m.role !== "reader" && board.members.some((a) => a.id === m.id && a.access !== "reader"),
   );
+  const stale = initial && initial.version !== board.cards.find((e) => e.id === initial.id)?.version;
   const valid =
+    !stale &&
     card.title.trim() &&
     (!material || link || (card.publication && publications.some((p) => p.id === card.publication))) &&
     (!card.assignee || editors.some((m) => m.id === card.assignee));
   const save = () =>
     submit(
       { op: initial ? "edit" : "create", id: initial?.id, version: initial?.version, card: { ...card, link } },
-      close,
+      () => {
+        if (!initial && !material) clearFilters();
+        close();
+      },
     );
   return (
     <Modal
@@ -512,7 +629,7 @@ function Edit({
       }
     >
       <div className={s.stack}>
-        {initial && initial.version !== board.cards.find((e) => e.id === initial.id)?.version && (
+        {stale && (
           <p role="alert" className="notice notice-error">
             Карточку изменили. Скопируйте свои правки и откройте её заново.
           </p>
