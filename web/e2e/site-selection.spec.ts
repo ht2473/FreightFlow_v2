@@ -32,7 +32,7 @@ test("оценка локации: критерии, TOPSIS, МАИ, сравн�
   const desktop = page.viewportSize();
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 776 });
-    const panel = page.getByRole("button", { name: "Оценка локации", exact: true });
+    const panel = page.getByRole("button", { name: /^(Оценка локации|К карте)$/ });
     if ((await panel.getAttribute("aria-expanded")) === "false") await panel.click();
     const names = candidates.locator("li label");
     await expect(names.first()).toBeVisible();
