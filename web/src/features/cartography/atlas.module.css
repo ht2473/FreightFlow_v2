@@ -54,7 +54,7 @@
   position: absolute;
   left: 8px;
   bottom: 8px;
-  max-width: 90%;
+  max-width: calc(100% - 76px);
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--r2);

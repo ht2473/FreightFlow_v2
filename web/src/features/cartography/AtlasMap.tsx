@@ -12,6 +12,7 @@ import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { mapImage } from "../map/exportImage";
 import s from "./atlas.module.css";
 import { bounds, type Zone, zoneGeometry } from "./layers";
+import { bindPerspective, detailZoom, overviewZoom } from "./perspective";
 
 export type AtlasMode = "points" | "heat" | "buildings" | "area" | "confidence";
 export const styles = {
@@ -24,7 +25,7 @@ export const styles = {
 export const legends = {
   points: "Одна точка — один объект",
   heat: "От синего к красному — выше локальная плотность при текущем масштабе",
-  buildings: "Высота из подложки в метрах · масштаб от 14",
+  buildings: "Высота зданий по данным подложки · приближайте карту для детализации",
   area: "Площадь застройки, м² · до 1 000, до 10 000, от 10 000",
   confidence: "Достоверность записи · до 50%, до 80%, от 80%",
 };
@@ -57,6 +58,9 @@ export function AtlasMap({
   onMap?: (map: MapLibreMap | null) => void;
   onPoint?: (p: [number, number]) => void;
 }) {
+  const view = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number } | null>(null);
+  const lastLayer = useRef<FeatureCollection | null>(null);
+  const in3D = useRef(false);
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [error, setError] = useState(false);
@@ -70,7 +74,8 @@ export function AtlasMap({
       m = new MapLibreMap({
         container: host.current,
         style: available ? basemapStyle(theme) : emptyStyle(theme, readPalette()),
-        ...DEFAULT_VIEW,
+        ...(view.current ?? DEFAULT_VIEW),
+        pixelRatio: Math.min(window.devicePixelRatio, 2),
         maxZoom: 18,
         attributionControl: false,
         locale: { "Map.Title": "Картографическая студия" },
@@ -89,13 +94,25 @@ export function AtlasMap({
           source: BASEMAP_SOURCE,
           "source-layer": "buildings",
           type: "fill-extrusion",
-          minzoom: 14,
+          minzoom: overviewZoom,
           layout: { visibility: "none" },
           filter: [">", ["to-number", ["get", "height"], 0], 0],
           paint: {
             "fill-extrusion-height": ["to-number", ["get", "height"], 0],
             "fill-extrusion-color": theme === "light" ? "#9dace4" : "#697ab6",
-            "fill-extrusion-opacity": 0.8,
+            "fill-extrusion-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              overviewZoom,
+              0,
+              12,
+              0.23,
+              13.5,
+              0.65,
+              detailZoom,
+              0.8,
+            ],
           },
         });
       for (const id of ["registry", "zone", "user"]) m.addSource(id, { type: "geojson", data: empty });
@@ -150,6 +167,12 @@ export function AtlasMap({
       onMap?.(m);
     });
     return () => {
+      view.current = {
+        center: m.getCenter().toArray(),
+        zoom: m.getZoom(),
+        pitch: m.getPitch(),
+        bearing: m.getBearing(),
+      };
       watch.disconnect();
       onMap?.(null);
       setMap(null);
@@ -216,7 +239,10 @@ export function AtlasMap({
   useEffect(() => {
     if (!map) return;
     map.getSource<GeoJSONSource>("user")?.setData(custom);
-    if (custom.features.length) map.fitBounds(bounds(custom), { padding: 42, maxZoom: 15, duration: 0 });
+    if (custom.features.length && custom !== lastLayer.current) {
+      map.fitBounds(bounds(custom), { padding: 42, maxZoom: 15, duration: 0 });
+    }
+    lastLayer.current = custom;
   }, [custom, map]);
   useEffect(() => {
     if (!map) return;
@@ -243,9 +269,15 @@ export function AtlasMap({
           ]
         : "#574ce7",
     );
-    if (tilted) map.jumpTo({ pitch: 53, zoom: Math.max(map.getZoom(), 14.5) });
-    else if (map.getPitch()) map.jumpTo({ pitch: 0, bearing: 0 });
-  }, [map, mode, tilted]);
+  }, [map, mode]);
+  useEffect(() => {
+    if (!map) return;
+    const entering = tilted && !in3D.current;
+    const leaving = !tilted && in3D.current;
+    in3D.current = tilted;
+    if (tilted) return bindPerspective(map, entering && !!onMap);
+    if (leaving) map.jumpTo({ pitch: 0, bearing: 0 });
+  }, [map, tilted, onMap]);
   const scale =
     mode === "area" || mode === "confidence"
       ? classes.map(([color, area, confidence]) => ({ color, text: mode === "area" ? area : confidence }))
@@ -285,7 +317,7 @@ export function AtlasMap({
       </div>
       <div className={s.frame}>
         <div ref={host} className={s.map} />
-        {error ? <p role="alert">Для просмотра нужен WebGL 2</p> : <MapZoom map={map} />}
+        {error ? <p role="alert">Для просмотра нужен WebGL 2</p> : <MapZoom map={map} rotation={tilted} />}
         {info && (
           <button type="button" className={s.info} onClick={() => setInfo("")}>
             {info} ×
@@ -313,6 +345,11 @@ export function AtlasMap({
           </span>
         )}
       </div>
+      {mode === "buildings" && available && (
+        <span className="muted">
+          Поворот карты — правой кнопкой мыши или двумя пальцами. Стрелка возвращает север наверх.
+        </span>
+      )}
       <span className="muted">{available ? "© OpenStreetMap · Protomaps" : "Подложка недоступна"}</span>
     </div>
   );
