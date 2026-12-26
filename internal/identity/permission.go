@@ -11,6 +11,7 @@ const (
 	PermAnalyticsView   Permission = "analytics.view"
 	PermReportsView     Permission = "reports.view"
 	PermRoutingUse      Permission = "routing.use"
+	PermFleetManage     Permission = "fleet.manage"
 	PermViewsManage     Permission = "views.manage"
 	PermExportsCreate   Permission = "exports.create"
 	PermReportsCreate   Permission = "reports.create"
@@ -37,6 +38,7 @@ var Permissions = []PermissionInfo{
 	{PermAnalyticsView, "Просмотр аналитики"},
 	{PermReportsView, "Просмотр отчётов"},
 	{PermRoutingUse, "Маршруты и изохроны"},
+	{PermFleetManage, "Автопарк и диспетчеризация в рабочих пространствах"},
 	{PermViewsManage, "Сохранённые виды"},
 	{PermExportsCreate, "Выгрузки данных"},
 	{PermReportsCreate, "Формирование отчётов"},
@@ -70,8 +72,8 @@ type BuiltinRole struct {
 
 var (
 	viewerPerms   = []Permission{PermMapView, PermAnalyticsView, PermReportsView, PermRoutingUse}
-	analystPerms  = append(slices.Clone(viewerPerms), PermViewsManage, PermExportsCreate, PermReportsCreate, PermScenariosManage, PermAlertsOwn, PermTokensOwn)
-	operatorPerms = append(slices.Clone(viewerPerms), PermViewsManage, PermExportsCreate, PermReportsCreate, PermAlertsOwn, PermAlertsManage, PermTokensOwn)
+	analystPerms  = append(slices.Clone(viewerPerms), PermViewsManage, PermExportsCreate, PermReportsCreate, PermScenariosManage, PermAlertsOwn, PermTokensOwn, PermFleetManage)
+	operatorPerms = append(slices.Clone(viewerPerms), PermViewsManage, PermExportsCreate, PermReportsCreate, PermAlertsOwn, PermAlertsManage, PermTokensOwn, PermFleetManage)
 	stewardPerms  = append(slices.Clone(analystPerms), PermRegistryCurate, PermDataManage)
 )
 
