@@ -1,5 +1,6 @@
 import {
   Activity,
+  Layers,
   Bell,
   Braces,
   Building2,
@@ -43,6 +44,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: "/dashboard", title: "Дашборд", icon: LayoutDashboard, permission: "analytics.view" },
       { to: "/map", title: "Карта", icon: MapIcon, permission: "map.view" },
+      { to: "/cartography", title: "Картография", icon: Layers, permission: "map.view" },
       { to: "/operations", title: "Обстановка", icon: Construction, permission: "map.view" },
       { to: "/alerts", title: "Алерты", icon: Bell, permission: "alerts.own" },
     ],
