@@ -10,7 +10,7 @@ import { can, useMe } from "@/shared/auth";
 import { dateTime, num } from "@/shared/format";
 import { color } from "@/shared/map/dataLayers";
 import { motionAllowed } from "@/shared/motion";
-import { Badge, Button, Checkbox, cellClass, IconButton, Select, TextField, tableClass } from "@/shared/ui";
+import { Badge, Button, Checkbox, cellClass, IconButton, Select, Skeleton, TextField, tableClass } from "@/shared/ui";
 import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import { NumberField } from "@/shared/ui/fields";
 import { MapPanel } from "@/shared/ui/MapPanel";
@@ -261,274 +261,280 @@ function SiteSelection() {
             {problemMessage(catalog.error)} <Button onPress={() => void catalog.refetch()}>Повторить</Button>
           </div>
         )}
-        {(runs.data?.length ?? 0) > 0 && (
-          <section className={s.block}>
-            <h2>Сохранённые оценки</h2>
-            <Select
-              label="Открыть оценку"
-              options={(runs.data ?? []).map((r) => ({ id: r.id, label: `${r.name} · ${dateTime(r.createdAt)}` }))}
-              value={runId}
-              onChange={(id) => {
-                const r = runs.data?.find((x) => x.id === id);
-                if (r) load(r);
-              }}
-            />
-          </section>
-        )}
-
-        <section className={s.block}>
-          <h2>Площадь ячейки</h2>
-          <SegmentedControl
-            label="Разрешение ячеек H3"
-            value={String(resolution)}
-            onChange={(v) => setResolution(Number(v) as 8 | 9)}
-            options={[
-              { id: "8", label: "≈ 0,74 км² · H3-8" },
-              { id: "9", label: "≈ 0,11 км² · H3-9" },
-            ]}
-          />
-        </section>
-
-        <section className={s.block}>
-          <h2>Критерии · выбрано {active.length}</h2>
-          <p className={s.muted}>
-            Стрелка меняет направление оценки. ↑ лучше большее значение, ↓ лучше меньшее.
-            {weighting === "direct" && " Чем выше вес от 0 до 10, тем важнее критерий."}
-          </p>
-          <ul className={s.list}>
-            {(catalog.data?.criteria ?? []).map((c) => {
-              const st = criteria[c.metric];
-              if (!st) {
-                return null;
-              }
-              const set = (patch: Partial<CriterionState>) =>
-                setCriteria((all) => ({ ...all, [c.metric]: { ...st, ...patch } }));
-              return (
-                <li key={c.metric} className={site.criterion}>
-                  <Checkbox isSelected={st.on} onChange={(on) => set({ on })}>
-                    <span className={site.criterionText}>
-                      <span>{c.title}</span>
-                      <span className={s.itemNote}>{c.note}</span>
-                    </span>
-                  </Checkbox>
-                  {st.on && (
-                    <div className={site.criterionControls}>
-                      <IconButton
-                        label={st.benefit ? `${c.title}: больше — лучше` : `${c.title}: меньше — лучше`}
-                        onPress={() => set({ benefit: !st.benefit })}
-                      >
-                        {st.benefit ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
-                      </IconButton>
-                      {weighting === "direct" && (
-                        <NumberField
-                          label={`Вес: ${c.title}`}
-                          hideLabel
-                          value={st.weight}
-                          onChange={(v) => set({ weight: v ?? 0 })}
-                          minValue={0}
-                          maxValue={10}
-                          step={1}
-                        />
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section className={s.block}>
-          <h2>Веса</h2>
-          <SegmentedControl
-            label="Способ задания весов"
-            value={weighting}
-            onChange={(v) => setWeighting(v as "direct" | "ahp")}
-            options={[
-              { id: "direct", label: "Прямые" },
-              { id: "ahp", label: "Попарное сравнение (МАИ)" },
-            ]}
-          />
-          {weighting === "ahp" && (
-            <div className={s.block}>
-              {pairs(active).map(([a, b]) => (
+        {runs.isPending || catalog.isPending || (catalog.data?.criteria.length && !Object.keys(criteria).length) ? (
+          <Skeleton height={420} />
+        ) : (
+          <>
+            {(runs.data?.length ?? 0) > 0 && (
+              <section className={s.block}>
+                <h2>Сохранённые оценки</h2>
                 <Select
-                  key={pairKey(a.metric, b.metric)}
-                  label={`${a.title} — ${b.title}`}
-                  options={saatyScale.map((x) => ({ id: scaleId(x.value), label: x.label }))}
-                  value={scaleId(judgments[pairKey(a.metric, b.metric)] ?? 1)}
+                  label="Открыть оценку"
+                  options={(runs.data ?? []).map((r) => ({ id: r.id, label: `${r.name} · ${dateTime(r.createdAt)}` }))}
+                  value={runId}
                   onChange={(id) => {
-                    if (id) {
-                      setJudgments((js) => ({ ...js, [pairKey(a.metric, b.metric)]: scaleValue(id) }));
-                    }
+                    const r = runs.data?.find((x) => x.id === id);
+                    if (r) load(r);
                   }}
                 />
-              ))}
-              {active.length < 2 && <p className={s.muted}>Выберите хотя бы два критерия.</p>}
-            </div>
-          )}
-        </section>
+              </section>
+            )}
 
-        <section className={s.block}>
-          <h2>Исключающие зоны</h2>
-          <div className={site.exclusions}>
-            {(catalog.data?.exclusions ?? []).map((e) => (
-              <Checkbox
-                key={e.code}
-                isSelected={exclusions.has(e.code)}
-                onChange={(on) =>
-                  setExclusions((all) => {
-                    const next = new Set(all);
-                    if (on) {
-                      next.add(e.code);
-                    } else {
-                      next.delete(e.code);
-                    }
-                    return next;
-                  })
-                }
-              >
-                {e.title}
-              </Checkbox>
-            ))}
-          </div>
-          <div className={site.numbers}>
-            <NumberField
-              label="Порог исключения ячейки"
-              unit="%"
-              value={share}
-              onChange={(v) => setShare(v ?? 50)}
-              minValue={5}
-              maxValue={100}
-              step={5}
-            />
-            <NumberField
-              label="Минимум между точками"
-              unit="км"
-              value={spacing}
-              onChange={(v) => setSpacing(v ?? 0)}
-              minValue={0}
-              maxValue={20}
-              step={0.5}
-            />
-            <NumberField
-              label="Число кандидатов"
-              value={top}
-              onChange={(v) => setTop(v ?? 15)}
-              minValue={1}
-              maxValue={50}
-              step={1}
-            />
-          </div>
-        </section>
+            <section className={s.block}>
+              <h2>Площадь ячейки</h2>
+              <SegmentedControl
+                label="Разрешение ячеек H3"
+                value={String(resolution)}
+                onChange={(v) => setResolution(Number(v) as 8 | 9)}
+                options={[
+                  { id: "8", label: "≈ 0,74 км² · H3-8" },
+                  { id: "9", label: "≈ 0,11 км² · H3-9" },
+                ]}
+              />
+            </section>
 
-        {evaluate.error && (
-          <div className="notice notice-error" role="alert">
-            {problemMessage(evaluate.error)}
-          </div>
-        )}
-        {reason && (
-          <p role="status" className={s.muted}>
-            {reason}
-          </p>
-        )}
-        {calculated && !result && !evaluate.isPending && (
-          <p role="status">Настройки изменились. Нажмите «Оценить» для пересчёта.</p>
-        )}
-        <Button variant="primary" onPress={run} isDisabled={!canRun}>
-          <Play size={15} aria-hidden /> {evaluate.isPending ? "Оцениваем…" : "Оценить"}
-        </Button>
-
-        {result && (
-          <ResultBlock
-            key={calculated?.at}
-            benefits={used.map((m) => criteria[m]?.benefit ?? false)}
-            result={result}
-            at={calculated?.at}
-            defs={usedDefs}
-            selected={selected}
-            onSelect={(next) => {
-              setPicked("");
-              setSelected(next);
-            }}
-            onFocus={(c) => {
-              setMobileOpen(false);
-              setPicked(`№ ${c.rank} · ${num(c.score, 3)} · ${c.district || "Ячейка"}`);
-              map?.flyTo({
-                animate: motionAllowed(),
-                duration: 450,
-                center: [c.lon, c.lat],
-                zoom: Math.max(map.getZoom(), resolution === 8 ? 12 : 13.5),
-              });
-            }}
-          />
-        )}
-
-        {result && (
-          <section className={s.block}>
-            <h2>Сохранить</h2>
-            <TextField label="Название оценки" value={name} onChange={setName} />
-            <div className={s.actions}>
-              <Button
-                size="sm"
-                isDisabled={!name.trim() || save.isPending}
-                onPress={() =>
-                  save.mutate(
-                    { body: { name: name.trim(), params: params() } },
-                    {
-                      onSuccess: (r) => {
-                        setRunId(r.id);
-                        toast.success("Оценка сохранена");
-                        void qc.invalidateQueries({ queryKey: ["get", "/site-selection/runs"] });
-                      },
-                      onError: (e) => toast.error(problemMessage(e)),
-                    },
-                  )
-                }
-              >
-                <Save size={14} aria-hidden /> Сохранить
-              </Button>
-              {saved && keyOf(saved.params) === keyOf(params()) && can(me.data, "reports.create") && (
-                <>
-                  <Link className="btn btn-sm" to="/reports" search={{ template: "site", siteRunId: saved.id }}>
-                    Отчёт по оценке
-                  </Link>
-                  {selected.size >= 2 &&
-                    selected.size <= 3 &&
-                    [...selected].every((id) => saved.top.some((c) => c.h3 === id)) && (
-                      <Link
-                        className="btn btn-sm"
-                        to="/reports"
-                        search={{ template: "site", siteRunId: saved.id, siteCells: [...selected].join(",") }}
-                      >
-                        Отчёт по выбранным ({selected.size})
-                      </Link>
-                    )}
-                </>
-              )}
-              {runId && (
-                <ConfirmDelete
-                  withText
-                  label="Удалить сохранённую"
-                  pending={del.isPending}
-                  description={`Оценка «${runs.data?.find((r) => r.id === runId)?.name ?? name}» исчезнет из списка. Текущие параметры останутся в форме.`}
-                  onConfirm={() =>
-                    del.mutate(
-                      { params: { path: { runId } } },
-                      {
-                        onError: (e) => toast.error(problemMessage(e)),
-                        onSuccess: () => {
-                          setRunId(null);
-                          toast.success("Оценка удалена");
-                          void qc.invalidateQueries({ queryKey: ["get", "/site-selection/runs"] });
-                        },
-                      },
-                    )
+            <section className={s.block}>
+              <h2>Критерии · выбрано {active.length}</h2>
+              <p className={s.muted}>
+                Стрелка меняет направление оценки. ↑ лучше большее значение, ↓ лучше меньшее.
+                {weighting === "direct" && " Чем выше вес от 0 до 10, тем важнее критерий."}
+              </p>
+              <ul className={s.list}>
+                {(catalog.data?.criteria ?? []).map((c) => {
+                  const st = criteria[c.metric];
+                  if (!st) {
+                    return null;
                   }
-                />
+                  const set = (patch: Partial<CriterionState>) =>
+                    setCriteria((all) => ({ ...all, [c.metric]: { ...st, ...patch } }));
+                  return (
+                    <li key={c.metric} className={site.criterion}>
+                      <Checkbox isSelected={st.on} onChange={(on) => set({ on })}>
+                        <span className={site.criterionText}>
+                          <span>{c.title}</span>
+                          <span className={s.itemNote}>{c.note}</span>
+                        </span>
+                      </Checkbox>
+                      {st.on && (
+                        <div className={site.criterionControls}>
+                          <IconButton
+                            label={st.benefit ? `${c.title}: больше — лучше` : `${c.title}: меньше — лучше`}
+                            onPress={() => set({ benefit: !st.benefit })}
+                          >
+                            {st.benefit ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
+                          </IconButton>
+                          {weighting === "direct" && (
+                            <NumberField
+                              label={`Вес: ${c.title}`}
+                              hideLabel
+                              value={st.weight}
+                              onChange={(v) => set({ weight: v ?? 0 })}
+                              minValue={0}
+                              maxValue={10}
+                              step={1}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+            <section className={s.block}>
+              <h2>Веса</h2>
+              <SegmentedControl
+                label="Способ задания весов"
+                value={weighting}
+                onChange={(v) => setWeighting(v as "direct" | "ahp")}
+                options={[
+                  { id: "direct", label: "Прямые" },
+                  { id: "ahp", label: "Попарное сравнение (МАИ)" },
+                ]}
+              />
+              {weighting === "ahp" && (
+                <div className={s.block}>
+                  {pairs(active).map(([a, b]) => (
+                    <Select
+                      key={pairKey(a.metric, b.metric)}
+                      label={`${a.title} — ${b.title}`}
+                      options={saatyScale.map((x) => ({ id: scaleId(x.value), label: x.label }))}
+                      value={scaleId(judgments[pairKey(a.metric, b.metric)] ?? 1)}
+                      onChange={(id) => {
+                        if (id) {
+                          setJudgments((js) => ({ ...js, [pairKey(a.metric, b.metric)]: scaleValue(id) }));
+                        }
+                      }}
+                    />
+                  ))}
+                  {active.length < 2 && <p className={s.muted}>Выберите хотя бы два критерия.</p>}
+                </div>
               )}
-            </div>
-          </section>
+            </section>
+
+            <section className={s.block}>
+              <h2>Исключающие зоны</h2>
+              <div className={site.exclusions}>
+                {(catalog.data?.exclusions ?? []).map((e) => (
+                  <Checkbox
+                    key={e.code}
+                    isSelected={exclusions.has(e.code)}
+                    onChange={(on) =>
+                      setExclusions((all) => {
+                        const next = new Set(all);
+                        if (on) {
+                          next.add(e.code);
+                        } else {
+                          next.delete(e.code);
+                        }
+                        return next;
+                      })
+                    }
+                  >
+                    {e.title}
+                  </Checkbox>
+                ))}
+              </div>
+              <div className={site.numbers}>
+                <NumberField
+                  label="Порог исключения ячейки"
+                  unit="%"
+                  value={share}
+                  onChange={(v) => setShare(v ?? 50)}
+                  minValue={5}
+                  maxValue={100}
+                  step={5}
+                />
+                <NumberField
+                  label="Минимум между точками"
+                  unit="км"
+                  value={spacing}
+                  onChange={(v) => setSpacing(v ?? 0)}
+                  minValue={0}
+                  maxValue={20}
+                  step={0.5}
+                />
+                <NumberField
+                  label="Число кандидатов"
+                  value={top}
+                  onChange={(v) => setTop(v ?? 15)}
+                  minValue={1}
+                  maxValue={50}
+                  step={1}
+                />
+              </div>
+            </section>
+
+            {evaluate.error && (
+              <div className="notice notice-error" role="alert">
+                {problemMessage(evaluate.error)}
+              </div>
+            )}
+            {reason && (
+              <p role="status" className={s.muted}>
+                {reason}
+              </p>
+            )}
+            {calculated && !result && !evaluate.isPending && (
+              <p role="status">Настройки изменились. Нажмите «Оценить» для пересчёта.</p>
+            )}
+            <Button variant="primary" onPress={run} isDisabled={!canRun}>
+              <Play size={15} aria-hidden /> {evaluate.isPending ? "Оцениваем…" : "Оценить"}
+            </Button>
+
+            {result && (
+              <ResultBlock
+                key={calculated?.at}
+                benefits={used.map((m) => criteria[m]?.benefit ?? false)}
+                result={result}
+                at={calculated?.at}
+                defs={usedDefs}
+                selected={selected}
+                onSelect={(next) => {
+                  setPicked("");
+                  setSelected(next);
+                }}
+                onFocus={(c) => {
+                  setMobileOpen(false);
+                  setPicked(`№ ${c.rank} · ${num(c.score, 3)} · ${c.district || "Ячейка"}`);
+                  map?.flyTo({
+                    animate: motionAllowed(),
+                    duration: 450,
+                    center: [c.lon, c.lat],
+                    zoom: Math.max(map.getZoom(), resolution === 8 ? 12 : 13.5),
+                  });
+                }}
+              />
+            )}
+
+            {result && (
+              <section className={s.block}>
+                <h2>Сохранить</h2>
+                <TextField label="Название оценки" value={name} onChange={setName} />
+                <div className={s.actions}>
+                  <Button
+                    size="sm"
+                    isDisabled={!name.trim() || save.isPending}
+                    onPress={() =>
+                      save.mutate(
+                        { body: { name: name.trim(), params: params() } },
+                        {
+                          onSuccess: (r) => {
+                            setRunId(r.id);
+                            toast.success("Оценка сохранена");
+                            void qc.invalidateQueries({ queryKey: ["get", "/site-selection/runs"] });
+                          },
+                          onError: (e) => toast.error(problemMessage(e)),
+                        },
+                      )
+                    }
+                  >
+                    <Save size={14} aria-hidden /> Сохранить
+                  </Button>
+                  {saved && keyOf(saved.params) === keyOf(params()) && can(me.data, "reports.create") && (
+                    <>
+                      <Link className="btn btn-sm" to="/reports" search={{ template: "site", siteRunId: saved.id }}>
+                        Отчёт по оценке
+                      </Link>
+                      {selected.size >= 2 &&
+                        selected.size <= 3 &&
+                        [...selected].every((id) => saved.top.some((c) => c.h3 === id)) && (
+                          <Link
+                            className="btn btn-sm"
+                            to="/reports"
+                            search={{ template: "site", siteRunId: saved.id, siteCells: [...selected].join(",") }}
+                          >
+                            Отчёт по выбранным ({selected.size})
+                          </Link>
+                        )}
+                    </>
+                  )}
+                  {runId && (
+                    <ConfirmDelete
+                      withText
+                      label="Удалить сохранённую"
+                      pending={del.isPending}
+                      description={`Оценка «${runs.data?.find((r) => r.id === runId)?.name ?? name}» исчезнет из списка. Текущие параметры останутся в форме.`}
+                      onConfirm={() =>
+                        del.mutate(
+                          { params: { path: { runId } } },
+                          {
+                            onError: (e) => toast.error(problemMessage(e)),
+                            onSuccess: () => {
+                              setRunId(null);
+                              toast.success("Оценка удалена");
+                              void qc.invalidateQueries({ queryKey: ["get", "/site-selection/runs"] });
+                            },
+                          },
+                        )
+                      }
+                    />
+                  )}
+                </div>
+              </section>
+            )}
+          </>
         )}
       </MapPanel>
       <div className={s.maps}>

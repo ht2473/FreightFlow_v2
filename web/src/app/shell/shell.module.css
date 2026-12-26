@@ -35,7 +35,7 @@
 .brandMark {
   width: 28px;
   height: 28px;
-  background: url("/favicon.svg") center / contain no-repeat;
+  background: var(--brand-mark) center / contain no-repeat;
   flex: none;
 }
 

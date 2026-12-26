@@ -262,6 +262,8 @@ function Registry() {
           >
             <FacetPanel search={search} set={set} facets={facets.data} />
           </Drawer>
+        ) : facets.isPending ? (
+          <Skeleton height={480} />
         ) : (
           <FacetPanel search={search} set={set} facets={facets.data} />
         )}

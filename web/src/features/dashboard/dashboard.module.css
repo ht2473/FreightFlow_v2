@@ -10,6 +10,18 @@
   align-items: stretch;
 }
 
+.grid[hidden] {
+  display: none;
+}
+
+.cell[data-kpi-grid] {
+  min-height: 132px;
+}
+
+.kpiPlaceholder {
+  grid-row: span 3;
+}
+
 .grid + .grid {
   margin-top: 14px;
 }

@@ -1,5 +1,9 @@
 /* Справка — серверные страницы. */
 
+html:has(> .help-body) {
+  scrollbar-gutter: stable;
+}
+
 .help-body [hidden] {
   display: none;
 }
@@ -226,6 +230,13 @@
   align-items: center;
   gap: 8px 14px;
   margin-bottom: 16px;
+}
+/* Резервируем место до индексации текста раздела. */
+@media (scripting: enabled) {
+  .help-body .help-find[hidden] {
+    display: flex;
+    visibility: hidden;
+  }
 }
 .help-find input {
   width: min(360px, 100%);

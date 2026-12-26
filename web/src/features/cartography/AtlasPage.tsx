@@ -6,7 +6,7 @@ import { Guard } from "@/app/Guard";
 import type { MapLibreMap } from "@/shared/map/instance";
 import { motionAllowed } from "@/shared/motion";
 import { dayLabel, type Observation, useDates, useSnapshot } from "@/shared/registry";
-import { Button, Checkbox, PageHeader, Section, Select } from "@/shared/ui";
+import { Button, Checkbox, PageHeader, Section, Select, Skeleton } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
 import { ShareView } from "../workspaces/ShareView";
 import { AtlasMap } from "./AtlasMap";
@@ -211,137 +211,147 @@ function Studio({ initial }: { initial: AtlasSearch }) {
             </>
           }
         >
-          <div className={s.settingsPanel} data-open={settings}>
-            <div className={s.controls}>
-              <Select
-                portal={presenting ? root.current : null}
-                label="Показатель"
-                value={mode}
-                options={options}
-                onChange={(v) => setMode(v as AtlasMode)}
-              />
-              {a && (
-                <Select
-                  portal={presenting ? root.current : null}
-                  label="Снимок"
-                  value={a}
-                  options={dayOptions}
-                  onChange={(v) => {
-                    play(false);
-                    setLeft(v);
-                  }}
-                />
-              )}
-              {days.length > 1 && (
-                <Button
-                  onPress={() => {
-                    if (!playing) setLeft(days[0] ?? "");
-                    play(!playing);
-                  }}
-                >
-                  {playing ? "Пауза" : "Динамика"}
-                </Button>
-              )}
-              <Checkbox isSelected={compare} onChange={setCompare}>
-                Сравнить
-              </Checkbox>
-              {compare && (
-                <>
+          {dates.isPending ? (
+            <Skeleton height={640} />
+          ) : (
+            <>
+              <div className={s.settingsPanel} data-open={settings}>
+                <div className={s.controls}>
                   <Select
                     portal={presenting ? root.current : null}
-                    label="Второй показатель"
-                    value={second}
+                    label="Показатель"
+                    value={mode}
                     options={options}
-                    onChange={(v) => setSecond(v as AtlasMode)}
+                    onChange={(v) => setMode(v as AtlasMode)}
                   />
-                  {b && (
+                  {a && (
                     <Select
                       portal={presenting ? root.current : null}
-                      label="Второй снимок"
+                      label="Снимок"
+                      value={a}
                       options={dayOptions}
-                      value={b}
-                      onChange={setRight}
+                      onChange={(v) => {
+                        play(false);
+                        setLeft(v);
+                      }}
                     />
                   )}
-                </>
-              )}
-            </div>
-            <div className={s.controls}>
-              <Button
-                size="sm"
-                onPress={() => {
-                  setCorner(undefined);
-                  draw(!drawing);
-                  setSettings(false);
-                }}
-              >
-                {drawing ? "Отмена" : "Выделить зону"}
-              </Button>
-              {drawing && (
-                <span role="status">{corner ? "Укажите противоположный угол" : "Укажите первый угол на карте"}</span>
-              )}
-              {zone && (
-                <>
-                  <Button size="sm" onPress={() => setZone(undefined)}>
-                    Вся Москва
-                  </Button>
-                  <a
-                    className="btn btn-sm"
-                    download="zone.geojson"
-                    href={
-                      "data:application/geo+json;charset=utf-8," +
-                      encodeURIComponent(
-                        JSON.stringify({
-                          type: "FeatureCollection",
-                          features: [{ type: "Feature", properties: {}, geometry: zoneGeometry(zone) }],
-                        }),
-                      )
-                    }
+                  {days.length > 1 && (
+                    <Button
+                      onPress={() => {
+                        if (!playing) setLeft(days[0] ?? "");
+                        play(!playing);
+                      }}
+                    >
+                      {playing ? "Пауза" : "Динамика"}
+                    </Button>
+                  )}
+                  <Checkbox isSelected={compare} onChange={setCompare}>
+                    Сравнить
+                  </Checkbox>
+                  {compare && (
+                    <>
+                      <Select
+                        portal={presenting ? root.current : null}
+                        label="Второй показатель"
+                        value={second}
+                        options={options}
+                        onChange={(v) => setSecond(v as AtlasMode)}
+                      />
+                      {b && (
+                        <Select
+                          portal={presenting ? root.current : null}
+                          label="Второй снимок"
+                          options={dayOptions}
+                          value={b}
+                          onChange={setRight}
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+                <div className={s.controls}>
+                  <Button
+                    size="sm"
+                    onPress={() => {
+                      setCorner(undefined);
+                      draw(!drawing);
+                      setSettings(false);
+                    }}
                   >
-                    Зона GeoJSON
-                  </a>
-                </>
+                    {drawing ? "Отмена" : "Выделить зону"}
+                  </Button>
+                  {drawing && (
+                    <span role="status">
+                      {corner ? "Укажите противоположный угол" : "Укажите первый угол на карте"}
+                    </span>
+                  )}
+                  {zone && (
+                    <>
+                      <Button size="sm" onPress={() => setZone(undefined)}>
+                        Вся Москва
+                      </Button>
+                      <a
+                        className="btn btn-sm"
+                        download="zone.geojson"
+                        href={
+                          "data:application/geo+json;charset=utf-8," +
+                          encodeURIComponent(
+                            JSON.stringify({
+                              type: "FeatureCollection",
+                              features: [{ type: "Feature", properties: {}, geometry: zoneGeometry(zone) }],
+                            }),
+                          )
+                        }
+                      >
+                        Зона GeoJSON
+                      </a>
+                    </>
+                  )}
+                  {days.length === 1 && <span className="muted">Динамика доступна со второго дня наблюдений</span>}
+                </div>
+              </div>
+              {missing.length > 0 && (
+                <p role="alert" className="notice notice-error">
+                  Снимок по ссылке недоступен. Выберите другую дату.
+                </p>
               )}
-              {days.length === 1 && <span className="muted">Динамика доступна со второго дня наблюдений</span>}
-            </div>
-          </div>
-          {missing.length > 0 && (
-            <p role="alert" className="notice notice-error">
-              Снимок по ссылке недоступен. Выберите другую дату.
-            </p>
+              {err && !missing.length && (
+                <Button onPress={() => void err.refetch()}>Снимок недоступен. Повторить</Button>
+              )}
+              {presenting && drawing && (
+                <Button size="sm" onPress={() => draw(false)}>
+                  {corner ? "Укажите противоположный угол" : "Укажите первый угол"} · Отмена
+                </Button>
+              )}
+              <div className={s.pair}>
+                <AtlasMap
+                  initial={camera}
+                  tilted={tilted}
+                  title={title(a, one.isPending, first)}
+                  mode={mode}
+                  features={first}
+                  custom={custom}
+                  zone={zone}
+                  onMap={setMap}
+                  onPoint={drawing ? select : undefined}
+                />
+                {compare && (
+                  <AtlasMap
+                    initial={camera}
+                    tilted={tilted}
+                    title={title(b, two.isPending, last)}
+                    mode={second}
+                    features={last}
+                    custom={custom}
+                    zone={zone}
+                    peer={map}
+                    onPoint={drawing ? select : undefined}
+                  />
+                )}
+              </div>
+            </>
           )}
-          {err && !missing.length && <Button onPress={() => void err.refetch()}>Снимок недоступен. Повторить</Button>}
-          {presenting && drawing && (
-            <Button size="sm" onPress={() => draw(false)}>
-              {corner ? "Укажите противоположный угол" : "Укажите первый угол"} · Отмена
-            </Button>
-          )}
-          <div className={s.pair}>
-            <AtlasMap
-              initial={camera}
-              tilted={tilted}
-              title={title(a, one.isPending, first)}
-              mode={mode}
-              features={first}
-              custom={custom}
-              zone={zone}
-              onMap={setMap}
-              onPoint={drawing ? select : undefined}
-            />
-            {compare && (
-              <AtlasMap
-                initial={camera}
-                tilted={tilted}
-                title={title(b, two.isPending, last)}
-                mode={second}
-                features={last}
-                custom={custom}
-                zone={zone}
-                peer={map}
-                onPoint={drawing ? select : undefined}
-              />
-            )}
-          </div>
         </Section>
       </div>
       <Section
