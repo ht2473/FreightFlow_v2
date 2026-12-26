@@ -279,9 +279,39 @@ function hex(x: number, y: number, r: number, c: string, h = 0) {
 }
 
 const diagrams = {
-  cartography: () => (<>
-  {line("M-450 65H-140L-92 41M92 41L140 65H450",rim,3)}{[94,73,52].map((y,i)=><g key={y}>{at(0,y,<><path d="M-78-11L-12-36L78-12L12 14Z" fill={i===2?ice:paper} stroke={i===1?sea:ink} strokeWidth="2"/>{i===2&&line("M-50-14L-15-3 15-17 52-10",blue,3)}</>)}</g>)}{pin(15,35,sea,.68)}
-  </>),
+  fleet: () => (
+    <>
+      {line("M-500 98H500", rim, 3)}
+      {line("M-475 58H-129M130 58H475", rim, 2, "8 6")}
+      {shed(37, 76, blue, 0.83)}
+      {van(-122, 61, 0.96, ink)}
+      {van(72, 73, 0.76, sea)}
+      {line("M-56 104L-14 83M-12 104L30 83M32 104L74 83", rim, 2)}
+    </>
+  ),
+  cartography: () => (
+    <>
+      {line("M-450 65H-140L-92 41M92 41L140 65H450", rim, 3)}
+      {[94, 73, 52].map((y, i) => (
+        <g key={y}>
+          {at(
+            0,
+            y,
+            <>
+              <path
+                d="M-78-11L-12-36L78-12L12 14Z"
+                fill={i === 2 ? ice : paper}
+                stroke={i === 1 ? sea : ink}
+                strokeWidth="2"
+              />
+              {i === 2 && line("M-50-14L-15-3 15-17 52-10", blue, 3)}
+            </>,
+          )}
+        </g>
+      ))}
+      {pin(15, 35, sea, 0.68)}
+    </>
+  ),
   quality: () => (
     <>
       {line("M-450 60H450", rim, 3, "7 7")}

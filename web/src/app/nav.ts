@@ -1,6 +1,5 @@
 import {
   Activity,
-  Layers,
   Bell,
   Braces,
   Building2,
@@ -12,6 +11,7 @@ import {
   GitBranch,
   KeyRound,
   Landmark,
+  Layers,
   LayoutDashboard,
   ListChecks,
   type LucideIcon,
@@ -21,6 +21,7 @@ import {
   Route,
   Scale,
   ScrollText,
+  Truck,
   Users,
 } from "lucide-react";
 import type { Permission } from "@/shared/auth";
@@ -66,6 +67,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: "/research", title: "Подборки", icon: FolderHeart, permission: "map.view" },
       { to: "/workspaces", title: "Рабочие пространства", icon: PanelsTopLeft, permission: "map.view" },
+      { to: "/fleet", title: "Автопарк", icon: Truck, permission: "fleet.manage" },
     ],
   },
   {

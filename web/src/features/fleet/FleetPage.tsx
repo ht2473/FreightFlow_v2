@@ -38,7 +38,7 @@ function Fleet() {
       <PageHeader
         title="Автопарк"
         subtitle="Заказы и диспетчеризация"
-        illustration="trip"
+        illustration="fleet"
         actions={
           <Link className="btn btn-sm" to="/workspaces">
             <Users size={15} />

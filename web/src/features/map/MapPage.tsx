@@ -1,6 +1,17 @@
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection, Point } from "geojson";
-import { Crosshair, Hourglass, ImageDown, Link2, LocateFixed, MapPinOff, MoreHorizontal, Scan, X } from "lucide-react";
+import {
+  Crosshair,
+  FolderPlus,
+  Hourglass,
+  ImageDown,
+  Link2,
+  LocateFixed,
+  MapPinOff,
+  MoreHorizontal,
+  Scan,
+  X,
+} from "lucide-react";
 import type { ExpressionSpecification, GeoJSONSource, MapGeoJSONFeature, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -830,6 +841,10 @@ function MapWorkspace() {
                     }
                     url.searchParams.set("c", formatCenter(c.lng, c.lat));
                     url.searchParams.set("z", map.getZoom().toFixed(2));
+                    if (key === "project") {
+                      void router.navigate({ to: "/workspaces", search: { resource: url.pathname + url.search } });
+                      return;
+                    }
                     const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : url.href;
                     const fallback = () =>
                       setManual({ label: key === "coords" ? "Координаты центра" : "Ссылка на карту", value: text });
@@ -869,6 +884,10 @@ function MapWorkspace() {
                   <MenuItem id="reset" textValue="Вернуть общий вид Москвы" className={menuItemClass}>
                     <LocateFixed size={16} aria-hidden />
                     <span>Вернуть общий вид Москвы</span>
+                  </MenuItem>
+                  <MenuItem id="project" textValue="Добавить карту в проект" className={menuItemClass}>
+                    <FolderPlus size={16} aria-hidden />
+                    <span>Добавить карту в проект</span>
                   </MenuItem>
                   <MenuItem id="link" textValue="Скопировать ссылку на карту" className={menuItemClass}>
                     <Link2 size={16} aria-hidden />

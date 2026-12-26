@@ -1,4 +1,5 @@
-import { Download } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Download, FolderPlus } from "lucide-react";
 import { useState } from "react";
 import type { Schemas } from "@/shared/api/client";
 import { num } from "@/shared/format";
@@ -299,6 +300,10 @@ export function JourneyReport({
       <p className={s.muted}>{caveat}</p>
       {href && (
         <>
+          <Link className="btn btn-sm" to="/workspaces" search={{ resource: href }}>
+            <FolderPlus size={15} aria-hidden />
+            Добавить маршрут в проект
+          </Link>
           <SaveMaterial
             kind="route"
             title={title}
