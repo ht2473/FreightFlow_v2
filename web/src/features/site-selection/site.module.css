@@ -38,6 +38,14 @@
   font-size: 13px;
 }
 
+.candidateName {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.candidateName strong {
+  white-space: nowrap;
+}
 .bar {
   display: flex;
   height: 10px;

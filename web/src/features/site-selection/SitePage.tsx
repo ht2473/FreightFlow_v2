@@ -694,8 +694,8 @@ function ResultBlock({
                   onSelect(next);
                 }}
               >
-                <span className={s.itemTitle}>
-                  {c.rank}. {c.district || "Ячейка"} — {num(c.score, 3)}
+                <span className={site.candidateName}>
+                  {c.rank}. {c.district || "Ячейка"} <strong>— {num(c.score, 3)}</strong>
                 </span>
               </Checkbox>
               <span className={site.bar} role="img" aria-label={contributionText(c, defs)}>

@@ -29,6 +29,23 @@ test("оценка локации: критерии, TOPSIS, МАИ, сравн�
   }
   await page.emulateMedia({ colorScheme: "light" });
 
+  const desktop = page.viewportSize();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 776 });
+    const panel = page.getByRole("button", { name: "Оценка локации", exact: true });
+    if ((await panel.getAttribute("aria-expanded")) === "false") await panel.click();
+    const names = candidates.locator("li label");
+    await expect(names.first()).toBeVisible();
+    expect(
+      await names.evaluateAll((items) =>
+        items.every((item) =>
+          Array.from(item.querySelectorAll("span")).every((s) => s.scrollWidth <= s.clientWidth + 1),
+        ),
+      ),
+    ).toBe(true);
+  }
+  if (desktop) await page.setViewportSize(desktop);
+
   // Попарное сравнение: время до МКАД значительно важнее населения — суждения согласованы.
   await page.getByRole("radio", { name: "Попарное сравнение (МАИ)" }).click();
   const pair = page.getByRole("button", { name: /Время до МКАД — Население в 5 км/ });
