@@ -1,0 +1,307 @@
+import { Boxes, Route, Truck } from "lucide-react";
+import { useState } from "react";
+import { num } from "@/shared/format";
+import { Badge, Button, EmptyState, Select, TextField } from "@/shared/ui";
+import {
+  type Board,
+  type Capacity,
+  cargo,
+  clock,
+  deviation,
+  type Edit,
+  itinerary,
+  type Order,
+  type Profile,
+  today,
+} from "./dispatch";
+import s from "./fleet.module.css";
+
+type Props = {
+  board: Board;
+  day: string;
+  pending: boolean;
+  profiles: Profile[];
+  save: (edit: Edit) => void;
+  ask: (title: string, edit: Edit) => void;
+};
+const size = (x: Capacity) => `${num(x.kg)} кг · ${num(x.litres / 1000, 3)} м³`;
+
+function Fact({ day, plan, actual }: { day: string; plan: string; actual?: string }) {
+  if (!actual) return <span className={s.hint}>План {plan}</span>;
+  const late = deviation(actual, day, plan);
+  return (
+    <span className={s.row}>
+      План {plan} · факт {clock(actual, day)}
+      <Badge tone={late > 0 ? "warn" : "ok"}>
+        {late > 0 ? `+${late} мин` : late === 0 ? "В срок" : `На ${-late} мин раньше`}
+      </Badge>
+    </span>
+  );
+}
+
+function Load({ orders, vehicle }: { orders: Order[]; vehicle: Capacity }) {
+  const used = cargo(orders);
+  return (
+    <div className={s.grid}>
+      {(["kg", "litres"] as const).map((key) => {
+        const ratio = used[key] / vehicle[key];
+        const scale = key === "kg" ? 1 : 1000;
+        return (
+          <div key={key} className={s.meter}>
+            <span>
+              {num(used[key] / scale, 3)} из {num(vehicle[key] / scale, 3)} {key === "kg" ? "кг" : "м³"} ·{" "}
+              {num(ratio * 100, 1)}%
+            </span>
+            <div className={s.track}>
+              <div style={{ width: `${ratio * 100}%` }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Orders({ board, day, pending, save, ask }: Props) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const assigned = new Map(board.trips.flatMap((t) => t.stops.map((id) => [id, t] as const)));
+  const active = day >= today();
+  const rows = board.orders.filter(
+    (o) =>
+      (filter === "all" ||
+        (filter === "free"
+          ? !assigned.has(o.id) && !o.cancelled
+          : filter === "done"
+            ? o.delivered
+            : !o.cancelled && !o.delivered)) &&
+      `${o.number} ${o.point.label}`.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const vehicles = board.vehicles
+    .filter((v) => !v.offline && !board.trips.some((t) => t.vehicleId === v.id && t.started))
+    .map((v) => ({ id: v.id, label: v.name }));
+  if (!board.orders.length)
+    return (
+      <EmptyState title="Заказов на эту дату нет" icon={<Boxes size={22} />}>
+        {board.editable && active
+          ? "Для приёма заказов выберите склад и нажмите «Заказ»."
+          : "Выберите смену из истории."}
+      </EmptyState>
+    );
+  return (
+    <div className={s.stack}>
+      <div className={s.grid}>
+        <TextField type="search" label="Номер или адрес" value={query} onChange={setQuery} />
+        <Select
+          label="Показать"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: "all", label: "Все заказы" },
+            { id: "free", label: "Без машины" },
+            { id: "active", label: "Ожидают доставки" },
+            { id: "done", label: "Доставлены" },
+          ]}
+        />
+      </div>
+      {!rows.length && <p role="status">По этим условиям заказов нет.</p>}
+      {rows.map((o) => {
+        const trip = assigned.get(o.id);
+        const vehicle = board.vehicles.find((v) => v.id === trip?.vehicleId);
+        return (
+          <article className={s.item} key={o.id}>
+            <div className={s.grow}>
+              <div className={s.row}>
+                <strong>{o.number}</strong>
+                {o.cancelled ? (
+                  <Badge>Отменён</Badge>
+                ) : o.delivered ? (
+                  <Badge tone="ok">Доставлен</Badge>
+                ) : vehicle ? (
+                  <Badge tone="info">{vehicle.name}</Badge>
+                ) : (
+                  <Badge tone="warn">Без машины</Badge>
+                )}
+              </div>
+              <div>{o.point.label}</div>
+              <div className={s.hint}>
+                {size(o)} · до {o.due}
+              </div>
+            </div>
+            {board.editable && !o.cancelled && !trip?.started && (
+              <>
+                {active && vehicles.length > 0 && (
+                  <div className={s.choice}>
+                    <Select
+                      label="Назначить машину"
+                      value={vehicle?.id ?? null}
+                      options={vehicles}
+                      isDisabled={pending}
+                      onChange={(vehicleId) => save({ action: "assign", id: o.id, vehicleId })}
+                    />
+                  </div>
+                )}
+                <div className={s.row}>
+                  {vehicle && (
+                    <Button size="sm" isDisabled={pending} onPress={() => save({ action: "unassign", id: o.id })}>
+                      Снять с рейса
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={pending}
+                    onPress={() => ask(`Отменить заказ «${o.number}»?`, { action: "cancel", id: o.id })}
+                  >
+                    Отменить заказ
+                  </Button>
+                </div>
+              </>
+            )}
+            {o.delivered && <Fact day={day} plan={o.due} actual={o.delivered} />}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Runs({ board, day, pending, profiles, save, ask }: Props) {
+  if (!board.trips.length)
+    return (
+      <EmptyState title="Рейсов на эту дату нет" icon={<Route size={22} />}>
+        Назначьте машину в заказе или распределите свободные заказы автоматически.
+      </EmptyState>
+    );
+  const byId = new Map(board.orders.map((o) => [o.id, o]));
+  return (
+    <div className={s.stack}>
+      {board.trips.map((t) => {
+        const v = board.vehicles.find((x) => x.id === t.vehicleId);
+        if (!v) return null;
+        const profile = profiles.find((p) => p.code === v.profile);
+        const orders = t.stops.flatMap((id) => byId.get(id) ?? []);
+        const url = profile && itinerary(day, board, v, profile, orders);
+        const dispatcher = board.members.find((m) => m.id === t.dispatcher);
+        return (
+          <article className={s.trip} key={v.id}>
+            <div className={s.item}>
+              <div className={s.grow}>
+                <div className={s.row}>
+                  <h3>{v.name}</h3>
+                  {t.finished ? (
+                    <Badge tone="ok">Завершён · {clock(t.finished, day)}</Badge>
+                  ) : t.started ? (
+                    <Badge tone="info">В пути</Badge>
+                  ) : (
+                    <Badge>Запланирован</Badge>
+                  )}
+                </div>
+                <Fact day={day} plan={board.departure} actual={t.started} />
+              </div>
+              {board.editable && !t.finished ? (
+                <div className={s.choice}>
+                  <Select
+                    label="Диспетчер"
+                    options={board.members.map((m) => ({ id: m.id, label: m.name }))}
+                    value={dispatcher?.id ?? null}
+                    isDisabled={pending}
+                    onChange={(id) => save({ action: "transfer", dispatcher: id, vehicleId: v.id })}
+                  />
+                </div>
+              ) : (
+                <span>{dispatcher?.name ?? "Диспетчер недоступен"}</span>
+              )}
+              <div className={s.row}>
+                {url && (
+                  <a href={url} target="_blank" rel="noreferrer" className="btn btn-sm">
+                    <Route size={15} />
+                    Проверить маршрут
+                  </a>
+                )}
+                {board.editable && !t.started && day === today() && (
+                  <Button
+                    size="sm"
+                    isDisabled={pending}
+                    onPress={() =>
+                      ask(`Подтвердить выезд «${v.name}»? Изменить состав рейса после выезда нельзя.`, {
+                        action: "start",
+                        vehicleId: v.id,
+                      })
+                    }
+                  >
+                    Отметить выезд
+                  </Button>
+                )}
+              </div>
+            </div>
+            <Load vehicle={v} orders={orders} />
+            <ol className={s.stops}>
+              {orders.map((o) => (
+                <li key={o.id}>
+                  <div className={s.item}>
+                    <div className={s.grow}>
+                      <b>{o.number}</b> · {o.point.label}
+                      <Fact day={day} plan={o.due} actual={o.delivered} />
+                    </div>
+                    {board.editable && t.started && !o.delivered && (
+                      <Button
+                        size="sm"
+                        isDisabled={pending}
+                        onPress={() =>
+                          ask(`Подтвердить доставку «${o.number}»?`, { action: "deliver", id: o.id, vehicleId: v.id })
+                        }
+                      >
+                        Заказ доставлен
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Vehicles({ board, profiles, pending, save }: Props) {
+  if (!board.vehicles.length)
+    return (
+      <EmptyState title="В этом пространстве нет машин" icon={<Truck size={22} />}>
+        Для планирования укажите грузоподъёмность, вместимость и тип машины.
+      </EmptyState>
+    );
+  return (
+    <div className={s.stack}>
+      {board.vehicles.map((v) => {
+        const trip = board.trips.find((t) => t.vehicleId === v.id);
+        return (
+          <article className={s.item} key={v.id}>
+            <div className={s.grow}>
+              <div className={s.row}>
+                <strong>{v.name}</strong>
+                <Badge tone={v.offline ? "warn" : "ok"}>
+                  {v.offline ? "Не используется" : trip ? "Назначена на смену" : "В парке"}
+                </Badge>
+              </div>
+              <div>
+                {profiles.find((p) => p.code === v.profile)?.name ?? v.profile} · {size(v)}
+              </div>
+            </div>
+            {board.editable && (
+              <Button
+                size="sm"
+                isDisabled={pending || Boolean(trip && !trip.finished)}
+                onPress={() => save({ action: "availability", vehicleId: v.id })}
+              >
+                {v.offline ? "Вернуть в работу" : "Вывести из работы"}
+              </Button>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}

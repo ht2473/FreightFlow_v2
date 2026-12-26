@@ -86,6 +86,7 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	mux.Handle("POST /api/research", personalAPI)
 	mux.Handle("POST /api/me/test-email", personalAPI)
 	mountWorkspaces(mux, pool, ids, sessions, !cfg.IsDev(), mods.reports)
+	mountFleet(mux, pool, ids, sessions, !cfg.IsDev())
 	panel := &systemPanel{pool: pool, ids: ids, sessions: sessions, jobs: mods.inserter, routing: routingClient, dev: cfg.IsDev(), start: time.Now()}
 	panel.journal = panel.history(cfg.DataDir)
 	panel.initControls(mailer, cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"))

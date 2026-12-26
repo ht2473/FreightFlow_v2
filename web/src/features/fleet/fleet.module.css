@@ -1,0 +1,161 @@
+.stack,
+.trip,
+.meter {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.controls,
+.row,
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.controls {
+  align-items: flex-end;
+  gap: 14px;
+}
+.grow {
+  flex: 1 1 270px;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.controls > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.choice {
+  flex: 1 1 210px;
+  min-width: 0;
+  max-width: 340px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.grid > * {
+  min-width: 0;
+}
+.hint,
+.note,
+.meter,
+.stat {
+  font-size: 13px;
+  color: var(--tx2);
+}
+.note {
+  margin-top: 10px;
+}
+.item + .item {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.stat,
+.trip {
+  border-radius: var(--r2);
+  border: 1px solid var(--line);
+  padding: 14px;
+}
+.stat {
+  background: var(--canvas);
+  cursor: pointer;
+  text-align: left;
+}
+.stat:hover,
+.stat:focus-visible {
+  background: var(--acc-soft);
+  border-color: var(--acc-ring);
+}
+.stat strong {
+  display: block;
+  color: var(--tx);
+  font-size: 21px;
+  margin-top: 3px;
+}
+.stops {
+  margin: 0;
+  padding-left: 22px;
+}
+.stops li {
+  padding: 9px 0;
+}
+.stops li + li {
+  border-top: 1px solid var(--line);
+}
+.meter {
+  gap: 4px;
+}
+.track {
+  background: var(--active);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.track div {
+  height: 6px;
+  background: var(--acc);
+}
+.map {
+  position: relative;
+  height: clamp(310px, 50vh, 550px);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  overflow: hidden;
+}
+.host {
+  position: absolute;
+  inset: 0;
+}
+.pin {
+  font: 600 12px var(--font);
+  cursor: pointer;
+  max-width: 92px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: var(--r1);
+  color: var(--tx);
+  background: var(--panel);
+  box-shadow: var(--sh2);
+  padding: 6px;
+  border: 1px solid var(--line2);
+}
+.pin[data-status="assigned"] {
+  background: var(--acc);
+  color: var(--acc-on);
+}
+.pin[data-status="depot"] {
+  background: var(--tx);
+  color: var(--panel);
+}
+.pin[data-status="done"] {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.pin:hover,
+.pin:focus-visible {
+  z-index: 2;
+}
+@media (max-width: 620px) {
+  .choice {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .stat {
+    padding: 10px;
+  }
+  .stat strong {
+    font-size: 19px;
+  }
+  .trip {
+    padding: 12px;
+  }
+}
