@@ -3,6 +3,7 @@ import type { GeoJSONSource, MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { BASEMAP_SOURCE, basemapStyle } from "@/shared/map/basemap";
 import { readPalette } from "@/shared/map/dataLayers";
+import { featureHover } from "@/shared/map/featureHover";
 import { DEFAULT_VIEW, lockToBounds, MapLibreMap } from "@/shared/map/instance";
 import { emptyStyle, useBasemapAvailable } from "@/shared/map/style";
 import { Button } from "@/shared/ui";
@@ -18,7 +19,7 @@ import { type AtlasMode, type Camera, styles } from "./view";
 export const legends = {
   points: "Одна точка — один объект",
   heat: "От синего к красному — выше локальная плотность при текущем масштабе",
-  buildings: "Высота зданий по данным подложки · приближайте карту для детализации",
+  buildings: "В 3D показаны здания с указанной высотой. Остальные видны контурами.",
   area: "Площадь застройки, м² · до 1 000, до 10 000, от 10 000",
   confidence: "Достоверность записи · до 50%, до 80%, от 80%",
 };
@@ -59,6 +60,7 @@ export function AtlasMap({
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [error, setError] = useState(false);
+  const [preview, setPreview] = useState("");
   const [info, setInfo] = useState("");
   const theme = useResolvedTheme();
   const available = useBasemapAvailable().data;
@@ -203,31 +205,45 @@ export function AtlasMap({
   }, [map, peer]);
   useEffect(() => {
     if (!map) return;
-    const click = (e: MapMouseEvent) => {
-      if (onPoint) {
-        onPoint([e.lngLat.lng, e.lngLat.lat]);
-        return;
+    const layers = custom.features.length ? ["pins", "userOutline", "userFill"] : [];
+    if (features.features.length && mode !== "heat") layers.push("points");
+    const describe = (e: MapMouseEvent) => {
+      if (!layers.length) return "";
+      const { x, y } = e.point;
+      let hit = map.queryRenderedFeatures(e.point, { layers })[0];
+      if (!hit && e.type === "click" && window.matchMedia("(pointer: coarse)").matches) {
+        hit = map.queryRenderedFeatures(
+          [
+            [x - 8, y - 8],
+            [x + 8, y + 8],
+          ],
+          { layers },
+        )[0];
       }
-      const f = map.queryRenderedFeatures(e.point, { layers: ["pins", "points", "userOutline", "userFill"] })[0]
-        ?.properties;
-      setInfo(
-        f
-          ? [
-              f.name || f.address || "Без названия",
-              f.area != null ? Math.round(f.area) + " м²" : "",
-              f.confidence != null ? Math.round(f.confidence * 100) + "%" : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : "",
-      );
+      const f = hit?.properties;
+      if (!f) return "";
+      return [
+        f.name || f.address || "Без названия",
+        f.area != null ? Math.round(f.area) + " м²" : "",
+        f.confidence != null ? Math.round(f.confidence * 100) + "%" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
     };
+    const click = (e: MapMouseEvent) => {
+      if (onPoint) onPoint([e.lngLat.lng, e.lngLat.lat]);
+      else setInfo(describe(e));
+    };
+    const canvas = map.getCanvas();
+    canvas.style.cursor = onPoint ? "crosshair" : "";
+    const stop = onPoint ? undefined : featureHover(map, describe, setPreview);
     map.on("click", click);
-    map.getCanvas().style.cursor = onPoint ? "crosshair" : "";
     return () => {
+      stop?.();
+      canvas.style.cursor = "";
       map.off("click", click);
     };
-  }, [map, onPoint]);
+  }, [map, onPoint, features, custom, mode]);
   useEffect(() => {
     if (!map) return;
     map.getSource<GeoJSONSource>("registry")?.setData(features);
@@ -238,6 +254,7 @@ export function AtlasMap({
   }, [map, features, zone]);
   useEffect(() => {
     if (!map) return;
+    setInfo("");
     map.getSource<GeoJSONSource>("user")?.setData(custom);
     if (custom.features.length && custom !== lastLayer.current) {
       map.fitBounds(bounds(custom), { padding: 42, maxZoom: 15, duration: 0 });
@@ -246,6 +263,7 @@ export function AtlasMap({
   }, [custom, map]);
   useEffect(() => {
     if (!map) return;
+    setInfo("");
     if (map.getLayer("city")) map.setLayoutProperty("city", "visibility", mode === "buildings" ? "visible" : "none");
     map.setLayoutProperty("points", "visibility", mode === "heat" ? "none" : "visible");
     map.setLayoutProperty("heat", "visibility", mode === "heat" ? "visible" : "none");
@@ -318,7 +336,12 @@ export function AtlasMap({
       <div className={s.frame}>
         <div ref={host} className={s.map} />
         {error ? <p role="alert">Для просмотра нужен WebGL 2</p> : <MapZoom map={map} rotation={tilted} />}
-        {info && (
+        {preview && !info && (
+          <span className={s.info} role="tooltip">
+            {preview}
+          </span>
+        )}
+        {info && !onPoint && (
           <button type="button" className={s.info} onClick={() => setInfo("")}>
             {info} ×
           </button>

@@ -3,6 +3,7 @@ import type { Map as MapLibreMap, MapMouseEvent, StyleSpecification } from "mapl
 import { useEffect, useMemo, useRef, useState } from "react";
 import { basemapStyle } from "@/shared/map/basemap";
 import { color, readPalette } from "@/shared/map/dataLayers";
+import { featureHover } from "@/shared/map/featureHover";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, useBasemapAvailable } from "@/shared/map/style";
 import { MapZoom } from "@/shared/ui/MapZoom";
@@ -147,7 +148,7 @@ export function LoadMap({
   }, [style, map]);
   useEffect(() => {
     if (!map) return;
-    const click = (e: MapMouseEvent) => {
+    const corridor = (e: MapMouseEvent) => {
       if (!map.getLayer("corridors")) return;
       const { x, y } = e.point;
       const feature = map.queryRenderedFeatures(
@@ -157,10 +158,16 @@ export function LoadMap({
         ],
         { layers: ["corridors"] },
       )[0];
+      return feature;
+    };
+    const stop = featureHover(map, (e) => !!corridor(e));
+    const click = (e: MapMouseEvent) => {
+      const feature = corridor(e);
       if (feature) pick(Number(feature.properties.i));
     };
     map.on("click", click);
     return () => {
+      stop();
       map.off("click", click);
     };
   }, [map, pick]);

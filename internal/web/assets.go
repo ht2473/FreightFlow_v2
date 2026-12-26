@@ -82,13 +82,14 @@ func (a *assets) serveStatic(w http.ResponseWriter, r *http.Request) bool {
 	if err != nil || st.IsDir() {
 		return false
 	}
-	if !a.dev && strings.HasPrefix(name, "assets/") {
+	switch {
+	case !a.dev && strings.HasPrefix(name, "assets/"):
 		// Имена файлов сборки содержат хеш содержимого.
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	} else if !a.dev && (name == "favicon.svg" || (strings.HasPrefix(name, "fonts/") && strings.HasSuffix(name, ".woff2"))) {
+	case !a.dev && (name == "favicon.svg" || (strings.HasPrefix(name, "fonts/") && strings.HasSuffix(name, ".woff2"))):
 		// Имена без хеша. Повторно проверяем их раз в сутки, а не при каждой навигации.
 		w.Header().Set("Cache-Control", "public, max-age=86400")
-	} else {
+	default:
 		w.Header().Set("Cache-Control", "no-cache")
 	}
 	http.ServeFileFS(w, r, a.files, name) //nolint:gosec // fs.FS не выходит за пределы корня, путь проверен fs.ValidPath

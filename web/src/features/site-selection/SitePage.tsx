@@ -9,6 +9,7 @@ import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
 import { dateTime, num } from "@/shared/format";
 import { color } from "@/shared/map/dataLayers";
+import { featureHover } from "@/shared/map/featureHover";
 import { motionAllowed } from "@/shared/motion";
 import { Badge, Button, Checkbox, cellClass, IconButton, Select, Skeleton, TextField, tableClass } from "@/shared/ui";
 import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
@@ -185,6 +186,15 @@ function SiteSelection() {
     () => siteOverlay(features, result, selected, palette),
     [features, result, selected, palette],
   );
+  useEffect(() => {
+    if (!map || !result) return;
+    return featureHover(
+      map,
+      (e) =>
+        !!map.getLayer("site:top") &&
+        map.queryRenderedFeatures(e.point, { layers: ["site:top", "site:cells"] }).length > 0,
+    );
+  }, [map, result]);
   const inspect = (point: [number, number]) => {
     if (!map || !result || !map.getLayer("site:top")) return;
     const hits = map.queryRenderedFeatures(map.project(point), { layers: ["site:top", "site:cells"] });

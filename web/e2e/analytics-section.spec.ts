@@ -127,7 +127,10 @@ test("аналитика: показатели с картограммой, ин
 
   // Пространственный анализ: горячие точки и кластеры.
   await page.getByRole("tab", { name: "Пространственный анализ" }).click();
-  await expect(page.getByText(/Getis–Ord Gi\* по \d/)).toBeVisible({ timeout: 30_000 });
+  const significance = page.getByText(/Значимые ячейки · горячих \d/);
+  await expect(significance).toBeVisible({ timeout: 30_000 });
+  await significance.click();
+  await expect(page.getByText(/Getis–Ord Gi\* · \d/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("analytics-hotspots.png") });
   await page.getByRole("radio", { name: "Кластеры объектов (DBSCAN)" }).click();
   await expect(page.getByRole("table", { name: "Кластеры объектов" }).getByRole("row").nth(1)).toBeVisible({

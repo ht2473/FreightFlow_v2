@@ -80,7 +80,7 @@ export function FacilityDrawer({
               to="/facilities/$facilityId"
               state={{ cardTab: tab }}
               params={{ facilityId: f.id }}
-              aria-label="Открыть карточку полностью"
+              aria-label="Развернуть карточку полностью"
               className={s.backLink}
             >
               <Maximize2 size={14} aria-hidden />
