@@ -41,6 +41,15 @@ for (const width of [1440, 390]) {
           expect(await axeViolations(page)).toEqual([]);
           await page.screenshot({ path: info.outputPath(`project-${width}-${scheme}.png`) });
         }
+        const query = page.getByLabel("Поиск задач", { exact: true });
+        await query.fill("Согласование");
+        await expect(page.getByText(task, { exact: true })).toHaveCount(0);
+        await query.fill(stamp);
+        await expect(page.getByText(task, { exact: true })).toBeVisible();
+        await page.getByText("Назначены мне", { exact: true }).click();
+        await expect(page.getByText(task, { exact: true })).toHaveCount(0);
+        await page.getByRole("button", { name: "Сбросить фильтры" }).click();
+        await expect(query).toHaveValue("");
         await page.getByRole("button", { name: "Обсудить", exact: true }).click();
         await page.getByRole("textbox", { name: "Сообщение команде" }).fill("Проверить срок");
         await page.getByRole("button", { name: "Отправить", exact: true }).click();

@@ -171,7 +171,7 @@ export function ProjectContent(props: Props) {
     filter(false);
   };
   const controls = (
-    <div className={s.controls}>
+    <div className={`${s.controls} ${s.filters}`}>
       <div className={s.selector}>
         <TextField label="Поиск задач" type="search" value={query} onChange={search} />
       </div>
@@ -206,7 +206,7 @@ export function ProjectContent(props: Props) {
         </Button>
       )}
       {edit && (
-        <Button onPress={() => setDraft({ kind: "task" })}>
+        <Button variant="primary" onPress={() => setDraft({ kind: "task" })}>
           <Plus size={16} aria-hidden />
           Добавить задачу
         </Button>
