@@ -242,7 +242,7 @@ export function ManageSpace({
               <ConfirmDelete
                 withText
                 label="Удалить пространство"
-                description={`Пространство «${space.name}» и его обсуждения будут удалены. Если это последнее пространство организации, она тоже будет удалена. Исходные отчёты и сценарии сохранятся.`}
+                description={`Пространство «${space.name}» со всеми проектами и обсуждениями будет удалено. Если это последнее пространство организации, она тоже будет удалена. Исходные отчёты и сценарии сохранятся.`}
                 pending={change.isPending}
                 onConfirm={() => change.mutate({ action: "delete", space: space.id }, { onSuccess: removed })}
               />

@@ -73,6 +73,20 @@ func TestWorkspaceRoutes(t *testing.T) {
 	check("POST", id+"/rename", `{"name":"Новая группа"}`, true, 200)
 	check("POST", id+"/comment", `{"body":"Проверка"}`, true, 400)
 	check("POST", id+"/create", input, true, 400)
+	check("POST", id+"/create_project", `{"name":"Точки выгрузки"}`, true, 200)
+	var details workspaces.Details
+	if err = json.Unmarshal([]byte(check("GET", id, "", false, 200)), &details); err != nil || len(details.Projects) != 1 {
+		t.Fatal(err)
+	}
+	project := details.Projects[0].ID.String()
+	createTask := `{"project":{"op":"create","card":{"kind":"task","title":"Проверка","priority":"high","status":"todo"}}}`
+	check("POST", id+"/project/"+project, createTask, false, 403)
+	check("POST", id+"/project/"+project, createTask, true, 200)
+	check("GET", id+"/projects/"+project+"?card=bad", "", false, 400)
+	var board workspaces.Board
+	if err = json.Unmarshal([]byte(check("GET", id+"/projects/"+project, "", false, 200)), &board); err != nil || len(board.Cards) != 1 {
+		t.Fatal(err)
+	}
 	check("POST", id+"/delete", "null", true, 400)
 	check("POST", id+"/delete", "{}", true, 200)
 	check("GET", id, "", false, 404)

@@ -33,6 +33,7 @@ func mountWorkspaces(mux *http.ServeMux, pool *pgxpool.Pool, ids *identity.Servi
 	mux.Handle("GET /api/workspaces/{$}", h)
 	mux.Handle("GET /api/workspaces/{space}", h)
 	mux.Handle("GET /api/workspaces/{space}/facilities/{id}", h)
+	mux.Handle("GET /api/workspaces/{space}/projects/{id}", h)
 	mux.Handle("GET /api/workspaces/{space}/reports/{id}", h)
 	mux.Handle("POST /api/workspaces/{$}", h)
 	mux.Handle("POST /api/workspaces/{space}/{action}", h)
@@ -98,11 +99,11 @@ func (h *workspaceHandler) handle(w http.ResponseWriter, r *http.Request, p iden
 		switch c.Action {
 		case "":
 			c.Action = "create"
-		case "rename", "rename_org", "delete", "add_member":
+		case "create_project", "rename", "rename_org", "delete", "add_member":
 			if target != uuid.Nil {
 				return nil, problem.BadRequest
 			}
-		case "change_role", "remove_member", "share_report", "share_scenario", "unpublish", "comment", "edit_comment", "delete_comment":
+		case "project", "change_role", "remove_member", "share_report", "share_scenario", "unpublish", "comment", "edit_comment", "delete_comment":
 			if target == uuid.Nil {
 				return nil, problem.BadRequest
 			}
@@ -132,6 +133,14 @@ func (h *workspaceHandler) handle(w http.ResponseWriter, r *http.Request, p iden
 			before = &v
 		}
 		return h.service.Discussion(ctx, p, space, target, before)
+	case "GET /api/workspaces/{space}/projects/{id}":
+		var card uuid.UUID
+		if id := r.URL.Query().Get("card"); id != "" {
+			if card, err = uuid.Parse(id); err != nil || card == uuid.Nil {
+				return nil, problem.BadRequest
+			}
+		}
+		return h.service.Board(ctx, p, space, target, card)
 	case "GET /api/workspaces/{space}/reports/{id}":
 		author, id, err := h.service.ReportAccess(ctx, p, space, target)
 		if err != nil {

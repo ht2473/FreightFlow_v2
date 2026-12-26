@@ -6368,6 +6368,8 @@ func (s NotificationKind) Validate() error {
 		return nil
 	case "report_failed":
 		return nil
+	case "workspace":
+		return nil
 	case "test":
 		return nil
 	default:

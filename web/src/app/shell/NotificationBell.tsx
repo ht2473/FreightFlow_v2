@@ -13,6 +13,7 @@ import {
   MailOpen,
   Trash2,
   TriangleAlert,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from "react-aria-components";
@@ -246,7 +247,7 @@ export function NotificationBell() {
                           if (!n.readAt) {
                             update("read", n.id);
                           }
-                          if (!n.alertId && !n.link?.startsWith("/reports?")) {
+                          if (!n.alertId && !n.link?.startsWith("/reports?") && !n.link?.startsWith("/workspaces?")) {
                             setExpanded((prev) => (prev === n.id ? "" : n.id));
                             return;
                           }
@@ -254,6 +255,15 @@ export function NotificationBell() {
                           setMode("all");
                           if (n.alertId) {
                             void navigate({ to: "/alerts", search: { alert: n.alertId } });
+                          } else if (n.link?.startsWith("/workspaces?")) {
+                            const params = new URLSearchParams(n.link.slice("/workspaces?".length));
+                            void navigate({
+                              to: "/workspaces",
+                              search: {
+                                space: params.get("space") ?? undefined,
+                                project: params.get("project") ?? undefined,
+                              },
+                            });
                           } else if (n.link?.startsWith("/reports?")) {
                             const report = new URLSearchParams(n.link.slice("/reports?".length)).get("report");
                             void navigate({ to: "/reports", search: { report: report ?? undefined } });
@@ -261,7 +271,9 @@ export function NotificationBell() {
                         }}
                       >
                         <span className={s.notificationText}>
-                          {n.kind === "report_ready" ? (
+                          {n.kind === "workspace" ? (
+                            <Users size={17} aria-hidden />
+                          ) : n.kind === "report_ready" ? (
                             <FileCheck2 size={17} aria-hidden />
                           ) : n.kind === "report_failed" ? (
                             <FileWarning size={17} aria-hidden />
@@ -278,11 +290,13 @@ export function NotificationBell() {
                           {expanded === n.id ? new Date(n.createdAt).toLocaleString("ru-RU") : ago(n.createdAt)}{" "}
                           {n.alertId
                             ? " · Открыть алерт"
-                            : n.link?.startsWith("/reports?")
-                              ? " · К отчёту"
-                              : expanded === n.id
-                                ? " · Свернуть"
-                                : " · Точное время"}
+                            : n.link?.startsWith("/workspaces?")
+                              ? " · В пространство"
+                              : n.link?.startsWith("/reports?")
+                                ? " · К отчёту"
+                                : expanded === n.id
+                                  ? " · Свернуть"
+                                  : " · Точное время"}
                         </span>
                       </button>
                       <div className={s.inboxButtons}>

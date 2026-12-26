@@ -10284,6 +10284,7 @@ const (
 	NotificationKindAlertAssigned NotificationKind = "alert_assigned"
 	NotificationKindReportReady   NotificationKind = "report_ready"
 	NotificationKindReportFailed  NotificationKind = "report_failed"
+	NotificationKindWorkspace     NotificationKind = "workspace"
 	NotificationKindTest          NotificationKind = "test"
 )
 
@@ -10294,6 +10295,7 @@ func (NotificationKind) AllValues() []NotificationKind {
 		NotificationKindAlertAssigned,
 		NotificationKindReportReady,
 		NotificationKindReportFailed,
+		NotificationKindWorkspace,
 		NotificationKindTest,
 	}
 }
@@ -10308,6 +10310,8 @@ func (s NotificationKind) MarshalText() ([]byte, error) {
 	case NotificationKindReportReady:
 		return []byte(s), nil
 	case NotificationKindReportFailed:
+		return []byte(s), nil
+	case NotificationKindWorkspace:
 		return []byte(s), nil
 	case NotificationKindTest:
 		return []byte(s), nil
@@ -10330,6 +10334,9 @@ func (s *NotificationKind) UnmarshalText(data []byte) error {
 		return nil
 	case NotificationKindReportFailed:
 		*s = NotificationKindReportFailed
+		return nil
+	case NotificationKindWorkspace:
+		*s = NotificationKindWorkspace
 		return nil
 	case NotificationKindTest:
 		*s = NotificationKindTest
