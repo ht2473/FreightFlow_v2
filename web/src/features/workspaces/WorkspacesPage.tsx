@@ -23,6 +23,7 @@ import {
 } from "./api";
 import { Discussion, Threads } from "./Discussion";
 import { CreateSpace, ManageSpace } from "./ManageSpace";
+import { Projects } from "./Projects";
 import s from "./workspaces.module.css";
 
 export function WorkspacesPage() {
@@ -46,7 +47,8 @@ function Spaces() {
   useEffect(() => {
     if (userId && currentId) qc.setQueryData(["lastWorkspace", userId], currentId);
   }, [qc, userId, currentId]);
-  const select = (space?: string) => void navigate({ search: { space, facility: search.facility } });
+  const select = (space?: string) =>
+    void navigate({ search: { space, facility: search.facility, resource: search.resource } });
   return (
     <>
       <PageHeader
@@ -121,6 +123,7 @@ function Spaces() {
 
 function Contents({ space, facility, removed }: { space: Space; facility?: string; removed: () => void }) {
   const me = useMe().data;
+  const search = useSearch({ from: "/workspaces" });
   const details = useQuery({
     queryKey: ["workspaces", space.id],
     queryFn: ({ signal }) => request<Details>(space.id, signal),
@@ -138,19 +141,24 @@ function Contents({ space, facility, removed }: { space: Space; facility?: strin
   if (!role) return null;
   const active = { ...space, role };
   return (
-    <div className={s.columns}>
-      <div className={s.stack}>
-        {facility ? (
-          <Discussion key={facility} space={active} facility={facility} userId={me.id} />
-        ) : (
-          <>
-            <Materials space={active} items={publications} />
-            <Threads space={active} threads={threads} />
-          </>
-        )}
-      </div>
-      <ManageSpace space={active} members={members} userId={me.id} removed={removed} />
-    </div>
+    <>
+      {!facility && <Projects details={details.data} space={active} userId={me.id} />}
+      {(!search.project || facility) && (
+        <div className={s.columns}>
+          <div className={s.stack}>
+            {facility ? (
+              <Discussion key={facility} space={active} facility={facility} userId={me.id} />
+            ) : (
+              <>
+                <Materials space={active} items={publications} />
+                <Threads space={active} threads={threads} />
+              </>
+            )}
+          </div>
+          <ManageSpace space={active} members={members} userId={me.id} removed={removed} />
+        </div>
+      )}
+    </>
   );
 }
 

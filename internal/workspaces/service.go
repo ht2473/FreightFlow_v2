@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"freightflow/internal/identity"
+	"freightflow/internal/notify"
 	"freightflow/internal/platform/db"
 	"freightflow/internal/platform/ids"
 	"freightflow/internal/platform/problem"
@@ -63,15 +64,16 @@ func (s *Service) List(ctx context.Context, user uuid.UUID) ([]Space, error) {
 
 // Command — одно изменение в пространстве. ID целевого ресурса берём из пути.
 type Command struct {
-	Action         string    `json:"-"`
-	Space          uuid.UUID `json:"-"`
-	Target         uuid.UUID `json:"-"`
-	OrganizationID uuid.UUID `json:"organizationId"`
-	Organization   string    `json:"organization"`
-	Name           string    `json:"name"`
-	Email          string    `json:"email"`
-	Role           string    `json:"role"`
-	Body           string    `json:"body"`
+	Project        ProjectCommand `json:"project"`
+	Action         string         `json:"-"`
+	Space          uuid.UUID      `json:"-"`
+	Target         uuid.UUID      `json:"-"`
+	OrganizationID uuid.UUID      `json:"organizationId"`
+	Organization   string         `json:"organization"`
+	Name           string         `json:"name"`
+	Email          string         `json:"email"`
+	Role           string         `json:"role"`
+	Body           string         `json:"body"`
 }
 
 func (s *Service) Apply(ctx context.Context, p identity.Principal, c Command) (uuid.UUID, error) {
@@ -93,7 +95,13 @@ func (s *Service) Apply(ctx context.Context, p identity.Principal, c Command) (u
 		if err != nil {
 			return err
 		}
+		if c.Action == "project" && c.Project.Op == "visit" {
+			return nil
+		}
 		details := map[string]any{"organizationId": c.OrganizationID}
+		if c.Action == "project" {
+			details["op"] = c.Project.Op
+		}
 		if c.Target != uuid.Nil {
 			details["targetId"] = c.Target
 		}
@@ -153,6 +161,18 @@ func changed(tag pgconn.CommandTag, err error) error {
 func (c *Command) apply(ctx context.Context, tx pgx.Tx, p identity.Principal, role string) error {
 	isOwner := role == owner
 	switch c.Action {
+	case "create_project":
+		if role == reader {
+			return problem.Forbidden
+		}
+		name, err := clean(c.Name, 100)
+		if err != nil {
+			return err
+		}
+		c.Target = ids.New()
+		return changed(tx.Exec(ctx, "INSERT INTO team.project(id,space_id,name) VALUES($1,$2,$3)", c.Target, c.Space, name))
+	case "project":
+		return c.project(ctx, tx, p)
 	case "rename", "rename_org":
 		if !isOwner {
 			return problem.Forbidden
@@ -199,7 +219,10 @@ func (c *Command) apply(ctx context.Context, tx pgx.Tx, p identity.Principal, ro
 			if errors.Is(err, pgx.ErrNoRows) {
 				return problem.BadRequest.WithDetail("Активной учётной записи с таким адресом нет. Проверьте адрес у участника.")
 			}
-			return err
+			if err != nil {
+				return err
+			}
+			return notify.Post(ctx, tx, c.Target, "workspace", "info", "Вас добавили в рабочее пространство", "", "/workspaces?space="+c.Space.String())
 		}
 		if c.Role == reader {
 			if _, err := tx.Exec(ctx, `DELETE FROM team.publication WHERE space_id=$1 AND author_id=$2 AND author_id<>$3`, c.Space, c.Target, p.UserID); err != nil {

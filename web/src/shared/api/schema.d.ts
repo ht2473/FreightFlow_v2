@@ -3804,7 +3804,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "alert_created" | "alert_assigned" | "report_ready" | "report_failed" | "test";
+            kind: "alert_created" | "alert_assigned" | "report_ready" | "report_failed" | "workspace" | "test";
             severity: components["schemas"]["AlertSeverity"];
             title: string;
             body: string;

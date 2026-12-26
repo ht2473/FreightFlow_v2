@@ -5252,7 +5252,7 @@ components:
       required: [id, kind, severity, title, body, createdAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [alert_created, alert_assigned, report_ready, report_failed, test] }
+        kind: { type: string, enum: [alert_created, alert_assigned, report_ready, report_failed, workspace, test] }
         severity: { $ref: "#/components/schemas/AlertSeverity" }
         title: { type: string }
         body: { type: string }
