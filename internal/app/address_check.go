@@ -32,16 +32,16 @@ type checkedAddress struct {
 func readAddresses(r io.Reader, column string, header bool) ([]checkedAddress, error) {
 	col, err := excelize.ColumnNameToNumber(column)
 	if err != nil || col < 1 || col > 16384 {
-		return nil, errors.new("укажите букву столбца Excel, например A или B")
+		return nil, errors.New("укажите букву столбца Excel, например A или B")
 	}
 	f, err := excelize.OpenReader(r, excelize.Options{UnzipSizeLimit: 12 << 20, UnzipXMLSizeLimit: 2 << 20, RawCellValue: true})
 	if err != nil {
-		return nil, errors.new("не удалось открыть XLSX. Проверьте формат, размер файла и отсутствие пароля")
+		return nil, errors.New("не удалось открыть XLSX. Проверьте формат, размер файла и отсутствие пароля")
 	}
 	defer f.Close()
 	rows, err := f.Rows(f.GetSheetName(0))
 	if err != nil {
-		return nil, errors.new("не удалось открыть первый лист")
+		return nil, errors.New("не удалось открыть первый лист")
 	}
 	defer rows.Close()
 	var out []checkedAddress
@@ -51,11 +51,11 @@ func readAddresses(r io.Reader, column string, header bool) ([]checkedAddress, e
 			continue
 		}
 		if len(out) == maxAddressRows {
-			return nil, errors.new("на первом листе больше 100 строк данных. Разделите таблицу на части")
+			return nil, errors.New("на первом листе больше 100 строк данных. Разделите таблицу на части")
 		}
 		values, err := rows.Columns()
 		if err != nil {
-			return nil, errors.new("не удалось прочитать строку Excel")
+			return nil, errors.New("не удалось прочитать строку Excel")
 		}
 		var input string
 		if len(values) >= col {
@@ -65,15 +65,15 @@ func readAddresses(r io.Reader, column string, header bool) ([]checkedAddress, e
 			used = true
 		}
 		if utf8.RuneCountInString(input) > 240 {
-			return nil, errors.new("адрес длиннее 240 символов. Проверьте выбранный столбец")
+			return nil, errors.New("адрес длиннее 240 символов. Проверьте выбранный столбец")
 		}
 		out = append(out, checkedAddress{Row: n, Input: input})
 	}
 	if rows.Error() != nil {
-		return nil, errors.new("не удалось прочитать лист полностью")
+		return nil, errors.New("не удалось прочитать лист полностью")
 	}
 	if !used {
-		return nil, errors.new("нет адресов. Проверьте столбец и строку заголовка")
+		return nil, errors.New("нет адресов. Проверьте столбец и строку заголовка")
 	}
 	return out, nil
 }
