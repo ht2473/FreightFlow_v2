@@ -90,6 +90,19 @@ type statusRecorder struct {
 	bytes  int
 }
 
+// 499 отмечает в журнале и метриках закрытие соединения до начала ответа.
+const statusClientClosedRequest = 499
+
+func (s *statusRecorder) result(ctx context.Context) int {
+	if s.status != 0 {
+		return s.status
+	}
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return statusClientClosedRequest
+	}
+	return http.StatusOK
+}
+
 func (s *statusRecorder) WriteHeader(code int) {
 	s.status = code
 	s.ResponseWriter.WriteHeader(code)
@@ -119,14 +132,15 @@ func AccessLog(log *slog.Logger, onFailure ...func(context.Context, int, time.Du
 			start := time.Now()
 			rec := &statusRecorder{ResponseWriter: w}
 			next.ServeHTTP(rec, r)
+			status := rec.result(r.Context())
 			level := slog.LevelInfo
 			switch {
-			case rec.status >= 500:
+			case status >= 500:
 				level = slog.LevelError
 				for _, report := range onFailure {
-					report(r.Context(), rec.status, time.Since(start))
+					report(r.Context(), status, time.Since(start))
 				}
-			case rec.status >= 400:
+			case status >= 400 && status != statusClientClosedRequest:
 				level = slog.LevelWarn
 			}
 			attrs := []slog.Attr{
@@ -134,7 +148,7 @@ func AccessLog(log *slog.Logger, onFailure ...func(context.Context, int, time.Du
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
 				slog.String("route", Route(r.Context())),
-				slog.Int("status", rec.status),
+				slog.Int("status", status),
 				slog.Int("bytes", rec.bytes),
 				slog.Duration("duration", time.Since(start)),
 			}

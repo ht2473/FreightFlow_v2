@@ -80,10 +80,7 @@ func Observe(mp metric.MeterProvider, tp trace.TracerProvider, histories ...*His
 			if route == "" {
 				route = "unmatched"
 			}
-			status := rec.status
-			if status == 0 {
-				status = http.StatusOK
-			}
+			status := rec.result(ctx)
 			if r.URL.Path != "/api/v1/events" && r.URL.Path != "/admin/system/status" && r.URL.Path != "/api/system/notice" && r.URL.Path != "/readyz" && r.URL.Path != "/healthz" {
 				for _, history := range histories {
 					history.record(time.Now(), status, time.Since(start), holder.module)
