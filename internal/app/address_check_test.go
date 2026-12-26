@@ -2,9 +2,11 @@ package app
 
 import (
 	"bytes"
-	"freightflow/internal/search"
-	"github.com/xuri/excelize/v2"
 	"testing"
+
+	"github.com/xuri/excelize/v2"
+
+	"freightflow/internal/search"
 )
 
 func TestReadAddresses(t *testing.T) {

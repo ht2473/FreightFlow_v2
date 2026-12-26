@@ -1,9 +1,11 @@
 package app
 
 import (
-	"freightflow/internal/platform/dbtest"
-	"github.com/google/uuid"
 	"testing"
+
+	"github.com/google/uuid"
+
+	"freightflow/internal/platform/dbtest"
 )
 
 func TestWatchAfterCommit(t *testing.T) {
