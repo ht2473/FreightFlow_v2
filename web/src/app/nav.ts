@@ -12,6 +12,7 @@ import {
   KeyRound,
   Landmark,
   LayoutDashboard,
+  ListChecks,
   type LucideIcon,
   Map as MapIcon,
   MapPinned,
@@ -71,6 +72,7 @@ export const navGroups: NavGroup[] = [
       { to: "/reports", title: "Отчёты", icon: FileText, permission: "reports.view" },
       { to: "/api-docs", title: "API", icon: Braces, permission: "tokens.own" },
       { to: "/data", title: "Источники данных", icon: Database, permission: "data.manage" },
+      { to: "/quality", title: "Качество данных", icon: ListChecks, permission: "data.manage" },
     ],
   },
   {

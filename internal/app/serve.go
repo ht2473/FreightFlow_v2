@@ -82,6 +82,7 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	mux := http.NewServeMux()
 	personalAPI := &personal{pool: pool, sessions: sessions, ids: ids, mailer: mailer, configured: cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"), dev: cfg.IsDev()}
 	mux.Handle("GET /api/research", personalAPI)
+	mux.Handle("GET /api/registry/{section}", personalAPI)
 	mux.Handle("POST /api/research", personalAPI)
 	mux.Handle("POST /api/me/test-email", personalAPI)
 	mountWorkspaces(mux, pool, ids, sessions, !cfg.IsDev(), mods.reports)
