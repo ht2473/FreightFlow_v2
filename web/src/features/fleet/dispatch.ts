@@ -3,14 +3,14 @@ import { tripLink } from "../network/itinerary";
 import { emptyWindow, moscowInput, moscowISO } from "../network/journey";
 
 export type Point = { label: string; lon: number; lat: number };
-export type Capacity = { kg: number; litres: number };
+export type Capacity = { kg: number; liters: number };
 export type Vehicle = Capacity & { id: string; name: string; profile: string; offline: boolean };
 export type Order = Capacity & {
   id: string;
   number: string;
   point: Point;
   due: string;
-  cancelled: boolean;
+  canceled: boolean;
   delivered?: string;
 };
 export type Trip = { vehicleId: string; dispatcher: string; stops: string[]; started?: string; finished?: string };
@@ -36,7 +36,7 @@ export type Edit = {
   name?: string;
   profile?: string;
   kg?: number;
-  litres?: number;
+  liters?: number;
 };
 
 export async function dispatch(
@@ -68,7 +68,7 @@ export function deviation(actual: string, day: string, planned: string) {
 }
 
 export function cargo(orders: Order[]): Capacity {
-  return orders.reduce((a, x) => ({ kg: a.kg + x.kg, litres: a.litres + x.litres }), { kg: 0, litres: 0 });
+  return orders.reduce((a, x) => ({ kg: a.kg + x.kg, liters: a.liters + x.liters }), { kg: 0, liters: 0 });
 }
 
 export function itinerary(day: string, board: Board, vehicle: Vehicle, profile: Profile, orders: Order[]) {

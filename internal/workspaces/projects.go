@@ -74,11 +74,13 @@ type ProjectCommand struct {
 	Card    Card      `json:"card"`
 }
 
-const activityFields = "r.card_id,r.version,coalesce(u.name,'Удалённый участник'),r.created_at,r.action,r.reason"
-const revisions = ` FROM team.revision r
+const (
+	activityFields = "r.card_id,r.version,coalesce(u.name,'Удалённый участник'),r.created_at,r.action,r.reason"
+	revisions      = ` FROM team.revision r
  JOIN team.project_access a ON a.id=r.project_id
  LEFT JOIN core.app_user u ON u.id=r.author_id
  WHERE a.space_id=$1 AND r.project_id=$2 AND a.user_id=$3 `
+)
 
 func (s *Service) Board(ctx context.Context, p identity.Principal, space, project, card uuid.UUID) (*Board, error) {
 	return s.board(ctx, p, space, project, card, -1)

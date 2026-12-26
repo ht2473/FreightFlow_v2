@@ -21,7 +21,7 @@ type Location struct {
 
 type Capacity struct {
 	KG     int `json:"kg"`
-	Litres int `json:"litres"`
+	Liters int `json:"liters"`
 }
 
 type Vehicle struct {
@@ -38,7 +38,7 @@ type Order struct {
 	Point  Location `json:"point"`
 	Capacity
 	Due       string     `json:"due"`
-	Cancelled bool       `json:"cancelled"`
+	Canceled  bool       `json:"canceled"`
 	Delivered *time.Time `json:"delivered,omitempty"`
 }
 
@@ -98,7 +98,7 @@ func validClock(s string) bool {
 }
 
 func (w Capacity) valid() bool {
-	return w.KG > 0 && w.KG <= 80000 && w.Litres > 0 && w.Litres <= 500000
+	return w.KG > 0 && w.KG <= 80000 && w.Liters > 0 && w.Liters <= 500000
 }
 
 func (b *Board) vehicle(id string) *Vehicle {
@@ -162,13 +162,13 @@ type load struct {
 
 func (l *load) add(o *Order) {
 	l.remaining.KG -= o.KG
-	l.remaining.Litres -= o.Litres
+	l.remaining.Liters -= o.Liters
 	l.last = o.Point
 	l.count++
 }
 
 func (l load) fits(o *Order) bool {
-	return l.count < 24 && l.remaining.KG >= o.KG && l.remaining.Litres >= o.Litres
+	return l.count < 24 && l.remaining.KG >= o.KG && l.remaining.Liters >= o.Liters
 }
 
 func (b *Board) available(v Vehicle) load {
@@ -198,12 +198,12 @@ func (d *Day) appendStop(v string, o *Order, user string) {
 func (b *Board) plan(user string) error {
 	pending := make([]*Order, 0, len(b.Orders))
 	for i, o := range b.Orders {
-		if !o.Cancelled && b.assigned(o.ID) == nil {
+		if !o.Canceled && b.assigned(o.ID) == nil {
 			pending = append(pending, &b.Orders[i])
 		}
 	}
 	slices.SortStableFunc(pending, func(a, c *Order) int {
-		return cmp.Or(cmp.Compare(a.Due, c.Due), cmp.Compare(c.KG, a.KG), cmp.Compare(c.Litres, a.Litres))
+		return cmp.Or(cmp.Compare(a.Due, c.Due), cmp.Compare(c.KG, a.KG), cmp.Compare(c.Liters, a.Liters))
 	})
 	loads := make(map[string]load)
 	for _, v := range b.Vehicles {
@@ -221,7 +221,7 @@ func (b *Board) plan(user string) error {
 				continue
 			}
 			distance := math.Hypot((l.last.Lon-o.Point.Lon)*math.Cos(o.Point.Lat*math.Pi/180), l.last.Lat-o.Point.Lat)
-			waste := float64(l.remaining.KG-o.KG)/float64(v.KG) + float64(l.remaining.Litres-o.Litres)/float64(v.Litres)
+			waste := float64(l.remaining.KG-o.KG)/float64(v.KG) + float64(l.remaining.Liters-o.Liters)/float64(v.Liters)
 			if distance < minDistance || (distance == minDistance && waste < minWaste) {
 				best, minDistance, minWaste = v.ID, distance, waste
 			}
@@ -252,7 +252,7 @@ func (b *Board) change(c Command, user, date string, now time.Time) error {
 	}
 	switch c.Action {
 	case "vehicle":
-		if len(b.Vehicles) >= 200 || !nameOK(c.Name, 80) || !c.Capacity.valid() || !nameOK(c.Profile, 64) {
+		if len(b.Vehicles) >= 200 || !nameOK(c.Name, 80) || !c.valid() || !nameOK(c.Profile, 64) {
 			return problem.BadRequest.WithDetail("Проверьте название, параметры и лимит в 200 автомобилей.")
 		}
 		for _, item := range b.Vehicles {
@@ -276,13 +276,13 @@ func (b *Board) change(c Command, user, date string, now time.Time) error {
 			}
 		}
 		for _, order := range b.Orders {
-			if !order.Cancelled && order.Due < c.Clock {
+			if !order.Canceled && order.Due < c.Clock {
 				return problem.Conflict.WithDetail("Есть заказы со сроком раньше выезда.")
 			}
 		}
 		b.Depot, b.Departure = &c.Point, c.Clock
 	case "order":
-		if b.Depot == nil || len(b.Orders) >= 500 || !nameOK(c.Name, 64) || !c.Capacity.valid() || !c.Point.valid() || !validClock(c.Clock) || c.Clock < b.Departure {
+		if b.Depot == nil || len(b.Orders) >= 500 || !nameOK(c.Name, 64) || !c.valid() || !c.Point.valid() || !validClock(c.Clock) || c.Clock < b.Departure {
 			return problem.BadRequest.WithDetail("Проверьте склад, адрес, груз, срок и лимит в 500 заказов за смену.")
 		}
 		for _, item := range b.Orders {
@@ -292,14 +292,14 @@ func (b *Board) change(c Command, user, date string, now time.Time) error {
 		}
 		b.Orders = append(b.Orders, Order{ID: ids.NewString(), Number: c.Name, Capacity: c.Capacity, Point: c.Point, Due: c.Clock})
 	case "cancel", "unassign", "assign":
-		if o == nil || o.Cancelled {
+		if o == nil || o.Canceled {
 			return problem.NotFound
 		}
 		if err := b.unassign(c.ID); err != nil {
 			return err
 		}
 		if c.Action == "cancel" {
-			o.Cancelled = true
+			o.Canceled = true
 		}
 		if c.Action == "assign" {
 			if v == nil || v.Offline || !b.available(*v).fits(o) {

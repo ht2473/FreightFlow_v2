@@ -77,15 +77,15 @@ func TestFleetAPI(t *testing.T) {
 	call(space, "", "", 401)
 	call(space, token(identity.PermRoutingUse), "", 403)
 	call(uuid.New(), key, "", 404)
-	call(space, key, `{"action":"vehicle","revision":0,"profile":"van_35","name":"А","kg":1600,"litres":3000}`, 400)
-	truck := `{"action":"vehicle","revision":0,"profile":"van_35","name":"А","kg":1200,"litres":3000}`
+	call(space, key, `{"action":"vehicle","revision":0,"profile":"van_35","name":"А","kg":1600,"liters":3000}`, 400)
+	truck := `{"action":"vehicle","revision":0,"profile":"van_35","name":"А","kg":1200,"liters":3000}`
 	b := call(space, key, truck, 200)
 	if len(b.Vehicles) != 1 || len(b.Members) != 1 || b.Revision != 1 {
 		t.Fatalf("Машина не добавлена %+v", b)
 	}
 	call(space, key, truck, 409)
 	call(space, key, `{"action":"shift","revision":1,"point":{"label":"Склад","lon":37.65,"lat":55.74},"clock":"08:00"}`, 200)
-	call(space, key, `{"action":"order","revision":2,"name":"A1","point":{"label":"Получатель","lon":37.66,"lat":55.76},"clock":"09:00","kg":25,"litres":700}`, 200)
+	call(space, key, `{"action":"order","revision":2,"name":"A1","point":{"label":"Получатель","lon":37.66,"lat":55.76},"clock":"09:00","kg":25,"liters":700}`, 200)
 	b = call(space, key, `{"action":"plan","revision":3}`, 200)
 	if len(b.Trips) != 1 || len(b.Dates) != 1 || len(b.Orders) != 1 {
 		t.Fatalf("Смена %+v", b)

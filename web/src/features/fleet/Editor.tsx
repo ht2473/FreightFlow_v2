@@ -31,9 +31,9 @@ export function Editor({
   const [kg, setKg] = useState("");
   const [volume, setVolume] = useState("");
   const limit = profiles.find((p) => p.code === profile)?.payloadT;
-  const litres = Math.round(Number(volume) * 1000);
+  const liters = Math.round(Number(volume) * 1000);
   const valid =
-    (kind === "shift" || Boolean(name.trim() && Number(kg) > 0 && litres > 0)) &&
+    (kind === "shift" || Boolean(name.trim() && Number(kg) > 0 && liters > 0)) &&
     (kind === "vehicle" ? Boolean(limit && Number(kg) <= limit * 1000) : Boolean(point && clock));
   return (
     <Modal
@@ -59,7 +59,7 @@ export function Editor({
         onSubmit={(event) => {
           event.preventDefault();
           if (pending || !valid) return;
-          save({ action: kind, name, profile, point, clock, kg: Number(kg), litres });
+          save({ action: kind, name, profile, point, clock, kg: Number(kg), liters });
         }}
       >
         {kind !== "shift" && (

@@ -24,7 +24,7 @@ type Props = {
   save: (edit: Edit) => void;
   ask: (title: string, edit: Edit) => void;
 };
-const size = (x: Capacity) => `${num(x.kg)} кг · ${num(x.litres / 1000, 3)} м³`;
+const size = (x: Capacity) => `${num(x.kg)} кг · ${num(x.liters / 1000, 3)} м³`;
 
 function Fact({ day, plan, actual }: { day: string; plan: string; actual?: string }) {
   if (!actual) return <span className={s.hint}>План {plan}</span>;
@@ -43,7 +43,7 @@ function Load({ orders, vehicle }: { orders: Order[]; vehicle: Capacity }) {
   const used = cargo(orders);
   return (
     <div className={s.grid}>
-      {(["kg", "litres"] as const).map((key) => {
+      {(["kg", "liters"] as const).map((key) => {
         const ratio = used[key] / vehicle[key];
         const scale = key === "kg" ? 1 : 1000;
         return (
@@ -71,10 +71,10 @@ export function Orders({ board, day, pending, save, ask }: Props) {
     (o) =>
       (filter === "all" ||
         (filter === "free"
-          ? !assigned.has(o.id) && !o.cancelled
+          ? !assigned.has(o.id) && !o.canceled
           : filter === "done"
             ? o.delivered
-            : !o.cancelled && !o.delivered)) &&
+            : !o.canceled && !o.delivered)) &&
       `${o.number} ${o.point.label}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const vehicles = board.vehicles
@@ -113,7 +113,7 @@ export function Orders({ board, day, pending, save, ask }: Props) {
             <div className={s.grow}>
               <div className={s.row}>
                 <strong>{o.number}</strong>
-                {o.cancelled ? (
+                {o.canceled ? (
                   <Badge>Отменён</Badge>
                 ) : o.delivered ? (
                   <Badge tone="ok">Доставлен</Badge>
@@ -128,7 +128,7 @@ export function Orders({ board, day, pending, save, ask }: Props) {
                 {size(o)} · до {o.due}
               </div>
             </div>
-            {board.editable && !o.cancelled && !trip?.started && (
+            {board.editable && !o.canceled && !trip?.started && (
               <>
                 {active && vehicles.length > 0 && (
                   <div className={s.choice}>

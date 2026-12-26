@@ -12,7 +12,7 @@ export function DispatchMap({ board }: { board: Board }) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const theme = useResolvedTheme();
   const [chosen, setChosen] = useState("");
-  const stops = board.orders.filter((o) => !o.cancelled);
+  const stops = board.orders.filter((o) => !o.canceled);
   const selected = stops.find((o) => o.id === chosen);
   const trip = board.trips.find((t) => t.stops.includes(chosen));
   const vehicle = board.vehicles.find((v) => v.id === trip?.vehicleId);
@@ -35,7 +35,7 @@ export function DispatchMap({ board }: { board: Board }) {
     const points = [
       { id: "", text: "Склад", label: depot.label, point: depot, status: "depot" },
       ...board.orders
-        .filter((o) => !o.cancelled)
+        .filter((o) => !o.canceled)
         .map((o) => ({
           id: o.id,
           text: o.number,

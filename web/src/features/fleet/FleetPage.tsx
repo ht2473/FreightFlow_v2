@@ -153,7 +153,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
   const editable = board.editable;
   const pending = submit.isPending;
   const active = day >= today();
-  const orders = board.orders.filter((o) => !o.cancelled);
+  const orders = board.orders.filter((o) => !o.canceled);
   const assigned = new Set(board.trips.flatMap((t) => t.stops));
   const free = orders.filter((o) => !assigned.has(o.id)).length;
   const started = board.trips.some((t) => t.started);
@@ -299,7 +299,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
                   action: "order",
                   name: "Номер заказа",
                   kg: 100,
-                  litres: 250,
+                  liters: 250,
                   clock: "18:00",
                   point: { label: "Адрес доставки", lon: 37.62, lat: 55.75 },
                 })}

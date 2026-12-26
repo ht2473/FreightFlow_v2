@@ -93,7 +93,7 @@ func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.
 func (b *Board) checkVehicle(ctx context.Context, tx pgx.Tx, space uuid.UUID, c Command) error {
 	switch c.Action {
 	case "vehicle":
-		if !c.Capacity.valid() || !nameOK(c.Profile, 64) {
+		if !c.valid() || !nameOK(c.Profile, 64) {
 			return problem.BadRequest
 		}
 		var ok bool

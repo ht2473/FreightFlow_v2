@@ -9,7 +9,7 @@ describe("Смена", () => {
   });
   it("передаёт в построение маршрута тип машины, адреса и сроки", () => {
     const point = { lon: 37.5, lat: 55.74, label: "Склад" };
-    const vehicle = { id: "А", name: "Тест", profile: "van_35", kg: 1000, litres: 5000, offline: false };
+    const vehicle = { id: "А", name: "Тест", profile: "van_35", kg: 1000, liters: 5000, offline: false };
     const profile: Profile = {
       name: "Фургон",
       code: "van_35",
@@ -38,9 +38,9 @@ describe("Смена", () => {
       number: "Доставка",
       point: { ...point, lon: 37.65 },
       kg: 520,
-      litres: 650,
+      liters: 650,
       due: "10:30",
-      cancelled: false,
+      canceled: false,
     };
     const url = itinerary("2026-03-01", day, vehicle, profile, [order]);
     const trip = readTrip(url.split("=")[1]);
@@ -50,6 +50,6 @@ describe("Смена", () => {
       [37.65, 55.74],
     ]);
     expect(trip?.windows[1]?.to).toBe("2026-03-01T10:30");
-    expect(cargo([order, { ...order, id: "2" }])).toEqual({ kg: 1040, litres: 1300 });
+    expect(cargo([order, { ...order, id: "2" }])).toEqual({ kg: 1040, liters: 1300 });
   });
 });
