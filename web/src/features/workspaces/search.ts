@@ -5,6 +5,7 @@ export const workspaceSearch = z.object({
   space: id,
   facility: id,
   project: id,
+  focus: z.enum(["mine", "late", "chat", "materials", "review"]).optional().catch(undefined),
   resource: z
     .string()
     .max(9000)

@@ -257,11 +257,13 @@ export function NotificationBell() {
                             void navigate({ to: "/alerts", search: { alert: n.alertId } });
                           } else if (n.link?.startsWith("/workspaces?")) {
                             const params = new URLSearchParams(n.link.slice("/workspaces?".length));
+                            const focus = params.get("focus");
                             void navigate({
                               to: "/workspaces",
                               search: {
                                 space: params.get("space") ?? undefined,
                                 project: params.get("project") ?? undefined,
+                                focus: focus === "chat" || focus === "materials" ? focus : undefined,
                               },
                             });
                           } else if (n.link?.startsWith("/reports?")) {

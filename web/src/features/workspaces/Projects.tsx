@@ -16,9 +16,16 @@ export function Projects(props: Props) {
   const { space, details } = props;
   const [name, setName] = useState("");
   const [creating, create] = useState(false);
-  const { project, resource } = useSearch({ from: "/workspaces" });
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const { project, resource, focus } = useSearch({ from: "/workspaces" });
   const change = useChange();
-  if (project) return <OpenProject key={project} {...props} id={project} resource={resource} />;
+  if (project) return <OpenProject key={project + (focus ?? "")} {...props} id={project} resource={resource} />;
+  const projects = details.projects.filter(
+    (p) =>
+      (filter === "all" || p.role === filter) &&
+      p.name.toLocaleLowerCase("ru").includes(search.trim().toLocaleLowerCase("ru")),
+  );
   return (
     <Section
       title={`Проекты · ${details.projects.length}`}
@@ -36,23 +43,51 @@ export function Projects(props: Props) {
         )
       }
     >
-      <div className={s.projects}>
-        {details.projects.map((p) =>
-          resource && p.role === "reader" ? (
-            <span key={p.id} className={s.tile}>
-              {p.name} · Только чтение
-            </span>
-          ) : (
-            <Link className={s.tile} key={p.id} to="/workspaces" search={{ space: space.id, project: p.id, resource }}>
-              <FolderKanban size={20} aria-hidden />
-              <span className={s.content}>
-                {p.name}
-                <span className={s.role}>{roles[p.role]}</span>
-              </span>
-              <ChevronRight size={16} aria-hidden />
-            </Link>
-          ),
+      <div className={s.stack}>
+        {details.projects.length > 1 && (
+          <div className={s.controls}>
+            <div className={s.selector}>
+              <TextField type="search" value={search} label="Поиск проектов" onChange={setSearch} />
+            </div>
+            <div className={s.selector}>
+              <Select
+                label="Моя роль"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { id: "all", label: "Все роли" },
+                  ...Object.entries(roles).map(([id, label]) => ({ id, label })),
+                ]}
+              />
+            </div>
+          </div>
         )}
+        {details.projects.length > 0 && projects.length === 0 && (
+          <p role="status">Проекты по этому запросу не найдены.</p>
+        )}
+        <div className={s.projects}>
+          {projects.map((p) =>
+            resource && p.role === "reader" ? (
+              <span key={p.id} className={s.tile}>
+                {p.name} · Только чтение
+              </span>
+            ) : (
+              <Link
+                className={s.tile}
+                key={p.id}
+                to="/workspaces"
+                search={{ space: space.id, project: p.id, resource }}
+              >
+                <FolderKanban size={20} aria-hidden />
+                <span className={s.content}>
+                  {p.name}
+                  <span className={s.role}>{roles[p.role]}</span>
+                </span>
+                <ChevronRight size={16} aria-hidden />
+              </Link>
+            ),
+          )}
+        </div>
       </div>
       {creating && (
         <Modal
@@ -72,6 +107,8 @@ export function Projects(props: Props) {
                     {
                       onSuccess: () => {
                         setName("");
+                        setSearch("");
+                        setFilter("all");
                         create(false);
                       },
                     },
@@ -95,9 +132,15 @@ function OpenProject({ userId, details, space, id, resource }: Props & { id: str
   const navigate = useNavigate({ from: "/workspaces" });
   const path = `${space.id}/projects/${id}`;
   const post = `${space.id}/project/${id}`;
+  const [person, setPerson] = useState("");
+  const key = ["workspaces", space.id, "project", id];
   const query = useQuery({
-    queryKey: ["workspaces", space.id, "project", id],
-    queryFn: ({ signal }) => request<Board>(path, signal),
+    queryKey: key,
+    queryFn: async ({ signal }) => {
+      const previous = qc.getQueryData<Board>(key);
+      const data = await request<Board>(previous ? `${path}?since=${previous.sequence}` : path, signal);
+      return data.unchanged && previous ? { ...previous, project: data.project, members: data.members } : data;
+    },
     ...freshness,
     refetchInterval: 15000,
   });
@@ -138,6 +181,9 @@ function OpenProject({ userId, details, space, id, resource }: Props & { id: str
   const board = query.data;
   const participants = details.members.filter((m) => board.members.some((a) => a.id === m.id));
   const online = participants.filter((m) => board.members.some((a) => a.id === m.id && a.online) || m.id === userId);
+  const visible = (board.project.role === "owner" ? details.members : participants).filter((m) =>
+    m.name.toLocaleLowerCase("ru").includes(person.trim().toLocaleLowerCase("ru")),
+  );
   const team = (
     <div className={s.stack}>
       <div className={s.row}>
@@ -161,8 +207,12 @@ function OpenProject({ userId, details, space, id, resource }: Props & { id: str
         Состав команды меняется на странице пространства. Права проекта могут только ограничить роль участника. Доступ к
         публикациям пространства настраивается отдельно.
       </p>
+      <div className={s.selector}>
+        <TextField label="Поиск участников проекта" value={person} onChange={setPerson} type="search" />
+      </div>
+      {!visible.length && <p role="status">Участники не найдены.</p>}
       <ul className={s.list}>
-        {(board.project.role === "owner" ? details.members : participants).map((m) => {
+        {visible.map((m) => {
           const member = board.members.find((a) => a.id === m.id);
           return (
             <li key={m.id} className={s.item}>

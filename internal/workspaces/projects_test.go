@@ -1,8 +1,10 @@
 package workspaces
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -92,9 +94,18 @@ func TestProjectChanges(t *testing.T) {
 	if current.Card.Status != "review" {
 		t.Fatal(current)
 	}
+	if rows, e := s.Agenda(ctx, a); e != nil || len(rows) != 1 || rows[0].Reviews != 1 {
+		t.Fatal(rows, e)
+	}
+	if rows, e := s.Agenda(ctx, b); e != nil || len(rows) != 1 || rows[0].Reviews != 0 || rows[0].Tasks != 1 {
+		t.Fatal(rows, e)
+	}
 	vote := ProjectCommand{Op: "approve", ID: current.ID, Version: 1}
 	deny(b, vote, problem.Forbidden)
 	change(a, vote)
+	if rows, e := s.Agenda(ctx, a); e != nil || len(rows) != 0 {
+		t.Fatal(rows, e)
+	}
 	if board().Cards[0].Card.Status != "approved" {
 		t.Fatal(board())
 	}
@@ -104,7 +115,14 @@ func TestProjectChanges(t *testing.T) {
 	}
 	change(a, ProjectCommand{Op: "access", ID: b.UserID, Value: "reader"})
 	deny(b, ProjectCommand{Op: "create", Card: task}, problem.Forbidden)
+	previous := board().Sequence
 	change(a, ProjectCommand{Op: "access", ID: b.UserID, Value: "none"})
+	if _, e := s.BoardSince(ctx, b, space, project, previous); e == nil {
+		t.Fatal("доступ через повторное чтение")
+	}
+	if rows, e := s.Agenda(ctx, b); e != nil || len(rows) != 0 {
+		t.Fatal(rows, e)
+	}
 	if _, err = s.Board(ctx, b, space, project, id); err == nil {
 		t.Fatal("доступ сохранился после отзыва")
 	}
@@ -134,5 +152,52 @@ func TestProjectCard(t *testing.T) {
 	task := Card{Kind: "task", Title: "Проверка", Due: "2027-02-29", Status: "doing", Priority: "high"}
 	if task.validate("create") == nil {
 		t.Fatal("некорректный срок")
+	}
+}
+
+func TestBoardLoad(t *testing.T) {
+	ctx := t.Context()
+	pool := dbtest.New(t)
+	s := New(pool, identity.NewService(pool, nil))
+	p := identity.Principal{UserID: uuid.New(), Permissions: []identity.Permission{identity.PermMapView}}
+	if _, err := pool.Exec(ctx, "INSERT INTO core.app_user (id,name,email) VALUES ($1,'Аналитик','analyst@example.org')", p.UserID); err != nil {
+		t.Fatal(err)
+	}
+	space, err := s.Apply(ctx, p, Command{Action: "create", Organization: "Отдел", Name: "Анализ"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.New()
+	if _, err = pool.Exec(ctx, "INSERT INTO team.project(id,space_id,name) VALUES($1,$2,'Площадки')", id, space); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `INSERT INTO team.revision(project_id,card_id,author_id,version,action,payload)
+ SELECT $1,gen_random_uuid(),$2,1,'create',jsonb_build_object('kind','task','status','todo','title','Площадка '||n,'priority','normal','assignee',$2::uuid,'due','2000-01-01')
+ FROM generate_series(1,1000) n`, id, p.UserID); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	data, err := s.Board(ctx, p, space, id, uuid.Nil)
+	if err != nil || len(data.Cards) != 1000 || data.Sequence != 1000 {
+		t.Fatal("первая загрузка", err)
+	}
+	full := time.Since(start)
+	start = time.Now()
+	small, err := s.BoardSince(ctx, p, space, id, data.Sequence)
+	if err != nil || !small.Unchanged || len(small.Cards) > 0 {
+		t.Fatal("повторная загрузка", err)
+	}
+	reduced := time.Since(start)
+	first, _ := json.Marshal(data)
+	again, _ := json.Marshal(small)
+	t.Logf("1000 задач, выдача %s, %d байт, без изменений %s, %d байт", full, len(first), reduced, len(again))
+	task := data.Cards[0]
+	task.Card.Status = "done"
+	if _, err = s.Apply(ctx, p, Command{Action: "project", Space: space, Target: id, Project: ProjectCommand{Op: "edit", ID: task.ID, Version: 1, Card: task.Card}}); err != nil {
+		t.Fatal(err)
+	}
+	agenda, err := s.Agenda(ctx, p)
+	if err != nil || len(agenda) != 1 || agenda[0].Tasks != 999 || agenda[0].Late != 999 {
+		t.Fatal(agenda, err)
 	}
 }

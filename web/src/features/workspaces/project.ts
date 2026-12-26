@@ -41,6 +41,8 @@ export type Activity = {
 };
 export type Revision = Activity & { card: Card };
 export type Board = {
+  sequence: number;
+  unchanged?: boolean;
   project: { id: string; name: string; role: Role; subscription: string };
   members: { id: string; access: string; online: boolean }[];
   cards: Revision[];
@@ -72,6 +74,7 @@ export function localLink(raw: string, origin: string) {
 export function visibleTasks(items: Revision[], mine: string, query: string) {
   const q = query.toLocaleLowerCase("ru").trim();
   const weight = { high: 0, normal: 1, low: 2, "": 3 };
+  const byDue = (a: string, b: string) => (a === b ? 0 : !b || (a && a < b) ? -1 : 1);
   return items
     .filter(
       ({ card: c }) =>
@@ -80,11 +83,7 @@ export function visibleTasks(items: Revision[], mine: string, query: string) {
         (!mine || c.assignee === mine) &&
         (!q || [c.title, c.body].some((t) => t.toLocaleLowerCase("ru").includes(q))),
     )
-    .sort(
-      ({ card: a }, { card: b }) =>
-        weight[a.priority] - weight[b.priority] ||
-        (a.due || "9999-12-31").localeCompare(b.due || "9999-12-31", "ru", { ignorePunctuation: false }),
-    );
+    .sort(({ card: a }, { card: b }) => weight[a.priority] - weight[b.priority] || byDue(a.due, b.due));
 }
 export function monthGrid(month: string) {
   const [year, m] = month.split("-").map(Number);

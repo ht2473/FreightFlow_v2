@@ -30,10 +30,12 @@ type Participant struct {
 }
 
 type Board struct {
-	Project  Project       `json:"project"`
-	Members  []Participant `json:"members"`
-	Cards    []Revision    `json:"cards"`
-	Activity []Activity    `json:"activity"`
+	Sequence  int           `json:"sequence"`
+	Unchanged bool          `json:"unchanged,omitempty"`
+	Project   Project       `json:"project"`
+	Members   []Participant `json:"members"`
+	Cards     []Revision    `json:"cards"`
+	Activity  []Activity    `json:"activity"`
 }
 
 type Card struct {
@@ -79,11 +81,19 @@ const revisions = ` FROM team.revision r
  WHERE a.space_id=$1 AND r.project_id=$2 AND a.user_id=$3 `
 
 func (s *Service) Board(ctx context.Context, p identity.Principal, space, project, card uuid.UUID) (*Board, error) {
+	return s.board(ctx, p, space, project, card, -1)
+}
+
+func (s *Service) BoardSince(ctx context.Context, p identity.Principal, space, project uuid.UUID, since int) (*Board, error) {
+	return s.board(ctx, p, space, project, uuid.Nil, since)
+}
+
+func (s *Service) board(ctx context.Context, p identity.Principal, space, project, card uuid.UUID, since int) (*Board, error) {
 	if !p.Has(identity.PermMapView) || p.TokenID != nil || p.ReadOnly {
 		return nil, problem.Forbidden
 	}
 	var b Board
-	err := s.pool.QueryRow(ctx, `SELECT id,name,role,subscription FROM team.project_access WHERE space_id=$1 AND id=$2 AND user_id=$3`, space, project, p.UserID).Scan(&b.Project.ID, &b.Project.Name, &b.Project.Role, &b.Project.Subscription)
+	err := s.pool.QueryRow(ctx, `SELECT id,name,role,subscription,(SELECT count(*) FROM team.revision r WHERE r.project_id=$2) FROM team.project_access WHERE space_id=$1 AND id=$2 AND user_id=$3`, space, project, p.UserID).Scan(&b.Project.ID, &b.Project.Name, &b.Project.Role, &b.Project.Subscription, &b.Sequence)
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +103,12 @@ func (s *Service) Board(ctx context.Context, p identity.Principal, space, projec
 	}
 	if b.Members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Participant]); err != nil {
 		return nil, err
+	}
+	// Изменение карточки всегда добавляет ревизию. Роли и присутствие обновляются
+	// независимо от доски, поэтому проверяем их при каждом опросе.
+	if since == b.Sequence {
+		b.Unchanged = true
+		return &b, nil
 	}
 	if card == uuid.Nil {
 		rows, err = s.pool.Query(ctx, `SELECT DISTINCT ON(r.card_id) `+activityFields+",r.payload"+revisions+" ORDER BY r.card_id DESC,r.version DESC", space, project, p.UserID)
@@ -356,6 +372,12 @@ func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author uuid.UUID
 	}
 	valid := card.Status == "archived" || (card.Assignee == nil && card.Mention == nil)
 	link := "/workspaces?space=" + c.Space.String() + "&project=" + c.Target.String()
+	switch card.Kind {
+	case "message":
+		link += "&focus=chat"
+	case "material":
+		link += "&focus=materials"
+	}
 	for _, u := range users {
 		direct := false
 		title := "Обновление в проекте"
@@ -396,4 +418,39 @@ func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author uuid.UUID
 		return problem.BadRequest.WithDetail("Проверьте доступ участника к проекту.")
 	}
 	return nil
+}
+
+type Assignment struct {
+	Space   uuid.UUID `json:"space"`
+	Project uuid.UUID `json:"project"`
+	Name    string    `json:"name"`
+	Tasks   int       `json:"tasks"`
+	Late    int       `json:"late"`
+	Reviews int       `json:"reviews"`
+}
+
+func (s *Service) Agenda(ctx context.Context, p identity.Principal) ([]Assignment, error) {
+	if !p.Has(identity.PermMapView) || p.TokenID != nil || p.ReadOnly {
+		return nil, problem.Forbidden
+	}
+	// Сначала выбираем текущие версии. Фильтр по исполнителю до этого шага
+	// вернул бы и задачи, уже переданные другому участнику.
+	rows, err := s.pool.Query(ctx, `WITH latest AS (
+  SELECT DISTINCT ON (r.project_id,r.card_id) r.project_id, r.payload, a.role, a.name, a.space_id
+  FROM team.project_access a JOIN team.revision r ON r.project_id=a.id
+  WHERE a.user_id=$1
+  ORDER BY r.project_id DESC,r.card_id DESC,r.version DESC
+ ), active AS (
+  SELECT project_id,name,space_id,
+   payload->>'kind'='task' AND payload->>'assignee'=($1::uuid)::text AND payload->>'status' IN ('todo','doing') AS assigned,
+   nullif(payload->>'due','') < to_char(now() AT TIME ZONE 'Europe/Moscow','YYYY-MM-DD') AS late,
+   payload->>'kind'='material' AND payload->>'status'='review' AND role='owner' AS review
+  FROM latest
+ )
+ SELECT space_id,project_id,name,count(*) FILTER (WHERE assigned),count(*) FILTER (WHERE assigned AND late),count(*) FILTER (WHERE review)
+ FROM active WHERE assigned OR review GROUP BY space_id,project_id,name ORDER BY 5 DESC,6 DESC,4 DESC,name,project_id`, p.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Assignment])
 }
