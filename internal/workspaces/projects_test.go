@@ -13,6 +13,21 @@ import (
 	"freightflow/internal/platform/problem"
 )
 
+const atlasView = "/cartography?c=37.6%2C55.75&z=14.75&pitch=41&bearing=-15&mode=buildings&day=2026-12-25"
+
+func TestAtlasView(t *testing.T) {
+	for _, query := range []string{"", "&compare=heat&other=2026-12-24", "&zone=37.1%2C55.4%3A38%2C55.9"} {
+		if !validResource(atlasView + query) {
+			t.Error(query)
+		}
+	}
+	for _, query := range []string{"&mode=heat", "&compare=heat", "&other=2026-11-25", "&compare=area&other=2026-02-29", "&compare=files&other=2026-11-25", "&zone=38,55.8:37,55.3", "&zone=0,0:39,56", "&file=local", "&unknown=1"} {
+		if validResource(atlasView + query) {
+			t.Error(query)
+		}
+	}
+}
+
 func TestProjectChanges(t *testing.T) {
 	ctx := t.Context()
 	pool := dbtest.New(t)
@@ -109,12 +124,17 @@ func TestProjectChanges(t *testing.T) {
 	if board().Cards[0].Card.Status != "approved" {
 		t.Fatal(board())
 	}
+	material.Link = atlasView
 	change(b, ProjectCommand{Op: "edit", ID: current.ID, Version: 2, Card: material})
-	if board().Cards[0].Card.Status != "review" {
+	if view := board().Cards[0].Card; view.Status != "review" || view.Link != atlasView {
 		t.Fatal(board())
 	}
 	change(a, ProjectCommand{Op: "access", ID: b.UserID, Value: "reader"})
 	deny(b, ProjectCommand{Op: "create", Card: task}, problem.Forbidden)
+	deny(b, ProjectCommand{Op: "create", Card: material}, problem.Forbidden)
+	if v, err := s.Board(ctx, b, space, project, current.ID); err != nil || len(v.Cards) != 3 || v.Cards[0].Card.Link != atlasView || v.Cards[1].Card.Link != "/map?c=37,56" {
+		t.Fatal(v, err)
+	}
 	previous := board().Sequence
 	change(a, ProjectCommand{Op: "access", ID: b.UserID, Value: "none"})
 	if _, e := s.BoardSince(ctx, b, space, project, previous); e == nil {

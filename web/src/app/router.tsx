@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from "@tanstack/react-router";
 import { alertsSearchSchema } from "@/features/alerts/search";
 import { analyticsSearchSchema } from "@/features/analytics/search";
+import { atlasSearchSchema } from "@/features/cartography/view";
 import { compareSearchSchema, facilitySearchSchema } from "@/features/facilities/search";
 import { mapSearchSchema } from "@/features/map/state";
 import { networkSearchSchema } from "@/features/network/search";
@@ -103,6 +104,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/cartography",
+    validateSearch: atlasSearchSchema,
     component: lazyRouteComponent(() => import("@/features/cartography/AtlasPage"), "AtlasPage"),
   }),
   createRoute({
@@ -129,6 +131,7 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: "/search",
     validateSearch: (search: Record<string, unknown>) => ({
+      ...(search.batch === "xlsx" ? { batch: "xlsx" } : {}),
       q: typeof search.q === "string" ? search.q.slice(0, 300) : undefined,
     }),
     component: lazyRouteComponent(() => import("@/features/search/SearchPage"), "SearchPage"),

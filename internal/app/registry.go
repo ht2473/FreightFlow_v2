@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"time"
 
@@ -48,6 +49,10 @@ func (s *personal) registry(w http.ResponseWriter, r *http.Request, p identity.P
 			return problem.Forbidden
 		}
 		query = sourceChecks
+	case "watch":
+		query = `SELECT coalesce(json_agg(json_build_object('id', f.id, 'title', coalesce(nullif(f.name,''),f.official_address,f.address,f.type_code),'address',coalesce(nullif(f.official_address,''),f.address)) ORDER BY w.created_at DESC),'[]')
+ FROM notify.facility_watch w JOIN infra.facility f ON f.id=w.facility_id WHERE user_id=$1`
+		args = []any{p.UserID}
 	case "history":
 		id, err := uuid.Parse(r.URL.Query().Get("id"))
 		if err != nil {
@@ -71,5 +76,26 @@ func (s *personal) registry(w http.ResponseWriter, r *http.Request, p identity.P
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, err := w.Write(data)
+	return err
+}
+
+func (s *personal) watch(w http.ResponseWriter, r *http.Request, uid uuid.UUID) error {
+	id, err := uuid.Parse(r.PathValue("id"))
+	var enabled *bool
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64))
+	if err != nil || d.Decode(&enabled) != nil || enabled == nil || d.Decode(new(any)) != io.EOF {
+		return problem.BadRequest
+	}
+	if !*enabled {
+		_, err = s.pool.Exec(r.Context(), "DELETE FROM notify.facility_watch WHERE user_id=$1 AND facility_id=$2", uid, id)
+		return err
+	}
+	var found bool
+	err = s.pool.QueryRow(r.Context(), `WITH target AS (SELECT id FROM infra.facility WHERE id=$2 FOR KEY SHARE),
+ added AS (INSERT INTO notify.facility_watch(user_id,facility_id) SELECT $1,id FROM target ON CONFLICT DO NOTHING)
+ SELECT EXISTS (SELECT FROM target)`, uid, id).Scan(&found)
+	if err == nil && !found {
+		return problem.NotFound
+	}
 	return err
 }

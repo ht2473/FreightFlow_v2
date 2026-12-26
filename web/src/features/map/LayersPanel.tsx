@@ -12,11 +12,13 @@ export function LayersPanel({
   visible,
   zoom,
   onToggle,
+  onOpacityEnd,
 }: {
   catalog: Schemas["LayerCatalog"] | undefined;
   isError: boolean;
   visible: Set<string>;
   zoom: number;
+  onOpacityEnd: () => void;
   onToggle: (code: string, on: boolean) => void;
 }) {
   const opacity = useOpacity((st) => st.opacity);
@@ -60,6 +62,7 @@ export function LayersPanel({
                       step={0.05}
                       value={opacity[l.code] ?? 1}
                       onChange={(v) => setOpacity(l.code, Array.isArray(v) ? (v[0] ?? 1) : v)}
+                      onChangeEnd={onOpacityEnd}
                       formatOptions={{ style: "percent" }}
                     >
                       <SliderTrack className={s.opacityTrack}>

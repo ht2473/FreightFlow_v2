@@ -1,4 +1,4 @@
-import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { defaultStringifySearch, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection, Point } from "geojson";
 import {
   Crosshair,
@@ -48,6 +48,7 @@ import { toast } from "@/shared/ui/toast";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { ViewsMenu } from "@/shared/ViewsMenu";
 import { FacilityDrawer } from "../facilities/FacilityDrawer";
+import { ShareView } from "../workspaces/ShareView";
 import { useAreas } from "./AreaHistory";
 import { AreaSummary } from "./AreaSummary";
 import { AreaTool, type DrawMode, type Drawn, distanceText, drawTools, isPolygon, lineLength } from "./AreaTool";
@@ -59,14 +60,18 @@ import s from "./map.module.css";
 import { m } from "./messages";
 import { type ObjectItem, ObjectsPanel } from "./ObjectsPanel";
 import {
+  encodeOpacity,
   facilityFilters,
   formatCenter,
   hasFacilityFilter,
   layerStates,
   type MapSearch,
+  mapSearchSchema,
   matchesFacilityFilter,
   parseCenter,
+  readOpacity,
   useOpacity,
+  viewParams,
   visibleLayers,
 } from "./state";
 import { WhatsHere } from "./WhatsHere";
@@ -82,6 +87,7 @@ export function MapPage() {
 
 function MapWorkspace() {
   const areas = useAreas();
+  const [share, setShare] = useState<string>();
   const [manual, setManual] = useState<{ label: string; value: string } | null>(null);
   const [centerLabel, setCenterLabel] = useState("");
   const [compactTools, setCompactTools] = useState(false);
@@ -100,6 +106,9 @@ function MapWorkspace() {
   const basemap = useBasemapAvailable();
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const opacity = useOpacity((st) => st.opacity);
+  useEffect(() => {
+    if (search.alpha !== undefined) useOpacity.setState({ opacity: readOpacity(search.alpha) });
+  }, [search.alpha]);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -494,6 +503,7 @@ function MapWorkspace() {
   };
 
   // Изображение карты с легендой и источниками.
+  const sharedParams = viewParams(search, catalogQuery.data ? visible : undefined, opacity, workDay, here);
   const [saving, setSaving] = useState(false);
   const saveImage = async () => {
     if (!map) {
@@ -654,6 +664,13 @@ function MapWorkspace() {
 
   return (
     <div className={s.workspace} data-map-card={cardOpen}>
+      {share && (
+        <ShareView
+          link={share}
+          notice={drawn ? "Измерения и контуры, нарисованные на карте, останутся у вас." : undefined}
+          close={() => setShare(undefined)}
+        />
+      )}
       <Modal
         isOpen={!!manual}
         onOpenChange={(v) => {
@@ -697,34 +714,11 @@ function MapWorkspace() {
           )}
           <ViewsMenu
             page="map"
-            params={{
-              c: search.c,
-              z: search.z,
-              l: search.l,
-              day: search.day,
-              ft: search.ft,
-              fc: search.fc,
-              fm: search.fm,
-            }}
+            params={sharedParams}
             onApply={(p) => {
               clearTools();
-              const c = parseCenter(typeof p.c === "string" ? p.c : undefined);
-              const z = typeof p.z === "number" ? p.z : undefined;
-              if (map && c) {
-                map.jumpTo({ center: c, zoom: z ?? map.getZoom() });
-              }
-              void navigate({
-                search: {
-                  c: typeof p.c === "string" ? p.c : undefined,
-                  z,
-                  day: typeof p.day === "number" ? p.day : undefined,
-                  l: typeof p.l === "string" ? p.l : undefined,
-                  ft: typeof p.ft === "string" ? p.ft : undefined,
-                  fc: typeof p.fc === "number" ? p.fc : undefined,
-                  fm: typeof p.fm === "number" ? p.fm : undefined,
-                },
-                replace: true,
-              });
+              const view = mapSearchSchema.parse(p);
+              void navigate({ search: view, replace: true });
             }}
           />
         </div>
@@ -763,6 +757,14 @@ function MapWorkspace() {
                     visible={visible}
                     zoom={zoom}
                     onToggle={toggleLayer}
+                    onOpacityEnd={() => {
+                      const alpha = encodeOpacity(useOpacity.getState().opacity);
+                      void navigate({
+                        search: (prev: MapSearch) => ({ ...prev, alpha }),
+                        replace: true,
+                        resetScroll: false,
+                      });
+                    }}
                   />
                 </>
               ),
@@ -866,21 +868,19 @@ function MapWorkspace() {
                       return;
                     }
                     const c = map.getCenter();
-                    const url = new URL(location.href);
-                    url.searchParams.delete("open");
-                    url.searchParams.delete("background");
-                    url.searchParams.delete("archive");
-                    if (here) {
-                      url.searchParams.set("pin", formatCenter(...here));
-                      url.searchParams.delete("pt");
-                    }
-                    url.searchParams.set("c", formatCenter(c.lng, c.lat));
-                    url.searchParams.set("z", map.getZoom().toFixed(2));
+                    const link =
+                      "/map" +
+                      defaultStringifySearch({
+                        ...sharedParams,
+                        c: formatCenter(c.lng, c.lat),
+                        z: Number(map.getZoom().toFixed(2)),
+                      });
                     if (key === "project") {
-                      void router.navigate({ to: "/workspaces", search: { resource: url.pathname + url.search } });
+                      if (!catalogQuery.data) toast.error("Список слоёв недоступен. Повторите после загрузки карты.");
+                      else setShare(link);
                       return;
                     }
-                    const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : url.href;
+                    const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : location.origin + link;
                     const fallback = () =>
                       setManual({ label: key === "coords" ? "Координаты центра" : "Ссылка на карту", value: text });
                     if (!navigator.clipboard) {

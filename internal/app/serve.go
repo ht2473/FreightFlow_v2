@@ -84,6 +84,8 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	mux.Handle("GET /api/modeling/network", personalAPI.flowNetwork())
 	mux.Handle("GET /api/research", personalAPI)
 	mux.Handle("GET /api/registry/{section}", personalAPI)
+	mux.Handle("POST /api/registry/watch/{id}", personalAPI)
+	mux.Handle("POST /api/address-check", personalAPI)
 	mux.Handle("POST /api/research", personalAPI)
 	mux.Handle("POST /api/me/test-email", personalAPI)
 	mountWorkspaces(mux, pool, ids, sessions, !cfg.IsDev(), mods.reports)

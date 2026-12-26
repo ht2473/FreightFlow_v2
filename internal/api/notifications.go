@@ -11,7 +11,7 @@ import (
 )
 
 func (s *Server) ListNotifications(ctx context.Context, params gen.ListNotificationsParams) (*gen.NotificationPage, error) {
-	page, err := s.notify.Inbox(ctx, principal(ctx).UserID, params.Unread.Or(false), params.Archived.Or(false), params.Limit.Or(20), params.Cursor.Or(""))
+	page, err := s.notify.SearchInbox(ctx, principal(ctx).UserID, params.Unread.Or(false), params.Archived.Or(false), params.Limit.Or(20), params.Cursor.Or(""), params.Q.Or(""))
 	if err != nil {
 		return nil, err
 	}

@@ -349,6 +349,8 @@ func validResource(link string) bool {
 		return false
 	}
 	switch u.Path {
+	case "/cartography":
+		return validAtlas(u.RawQuery)
 	case "/map":
 		return u.Query().Has("c") || u.Query().Has("l") || u.Query().Has("open") || u.Query().Has("pin")
 	case "/network":

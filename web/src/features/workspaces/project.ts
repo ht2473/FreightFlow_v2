@@ -1,3 +1,7 @@
+import { defaultParseSearch } from "@tanstack/react-router";
+import { dayLabel } from "@/shared/registry";
+import { sharedAtlas, styles } from "../cartography/view";
+import { hasFacilityFilter, mapSearchSchema, readOpacity } from "../map/state";
 import type { Role } from "./api";
 
 export const statuses = {
@@ -62,6 +66,8 @@ export function localLink(raw: string, origin: string) {
   try {
     const u = new URL(raw.trim(), origin);
     if (u.origin !== origin || u.username || u.password || u.hash) return "";
+    if (u.pathname.length + u.search.length > 9000) return "";
+    if (sharedAtlas(u)) return u.pathname + u.search;
     if (u.pathname === "/network" && u.searchParams.get("trip")) return u.pathname + u.search;
     if (u.pathname === "/map" && ["c", "open", "l", "pin"].some((k) => u.searchParams.has(k)))
       return u.pathname + u.search;
@@ -69,6 +75,43 @@ export function localLink(raw: string, origin: string) {
     return "";
   }
   return "";
+}
+
+export function isMapLink(value: string) {
+  return value.startsWith("/map?") || value.startsWith("/cartography?");
+}
+
+export function viewSummary(link: string) {
+  if (!isMapLink(link)) return "";
+  const url = new URL(link, "https://freightflow.invalid");
+  const atlas = sharedAtlas(url);
+  if (atlas) {
+    return [
+      styles[atlas.mode] + " · " + dayLabel(atlas.day),
+      atlas.compare && atlas.other && styles[atlas.compare] + " · " + dayLabel(atlas.other),
+      atlas.zone && "Выделенная зона",
+      "Масштаб " + Number(atlas.z.toFixed(2)),
+      atlas.pitch ? "Наклон " + Math.round(atlas.pitch) + "°" : "",
+      atlas.bearing ? "Поворот " + Math.round(atlas.bearing) + "°" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (url.pathname !== "/map") return "";
+  const view = mapSearchSchema.parse(defaultParseSearch(url.search));
+  const layers = view.l?.split(",").filter(Boolean);
+  return [
+    "Карта",
+    layers && "Слоёв " + layers.length,
+    view.z !== undefined && "Масштаб " + view.z,
+    view.day !== undefined &&
+      "Работы на " + new Date(view.day * 86400000).toLocaleDateString("ru-RU", { timeZone: "UTC" }),
+    hasFacilityFilter(view) && "Фильтр объектов",
+    view.alpha && Object.keys(readOpacity(view.alpha)).length > 0 && "Настроена прозрачность",
+    view.pin && "Метка",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function visibleTasks(items: Revision[], mine: string, query: string) {

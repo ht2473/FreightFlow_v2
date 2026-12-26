@@ -2237,6 +2237,10 @@ paths:
       description: Новые уведомления приходят событием `notification.created` потока `GET /events`.
       x-permission: authenticated
       parameters:
+        - name: q
+          in: query
+          description: Подстрока в заголовке или тексте уведомления
+          schema: { type: string, maxLength: 120 }
         - name: archived
           in: query
           description: Архив вместо входящих
@@ -5252,7 +5256,7 @@ components:
       required: [id, kind, severity, title, body, createdAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [alert_created, alert_assigned, report_ready, report_failed, workspace, test] }
+        kind: { type: string, enum: [alert_created, alert_assigned, report_ready, report_failed, workspace, facility_changed, test] }
         severity: { $ref: "#/components/schemas/AlertSeverity" }
         title: { type: string }
         body: { type: string }

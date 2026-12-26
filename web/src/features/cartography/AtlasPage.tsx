@@ -1,4 +1,6 @@
+import { useSearch } from "@tanstack/react-router";
 import type { FeatureCollection } from "geojson";
+import { FolderPlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import type { MapLibreMap } from "@/shared/map/instance";
@@ -6,14 +8,17 @@ import { motionAllowed } from "@/shared/motion";
 import { dayLabel, type Observation, useDates, useSnapshot } from "@/shared/registry";
 import { Button, Checkbox, PageHeader, Section, Select } from "@/shared/ui";
 import { toast } from "@/shared/ui/toast";
-import { AtlasMap, type AtlasMode, styles } from "./AtlasMap";
+import { ShareView } from "../workspaces/ShareView";
+import { AtlasMap } from "./AtlasMap";
 import s from "./atlas.module.css";
 import { bounds, readLayer, type Zone, zoneGeometry } from "./layers";
+import { type AtlasMode, type AtlasSearch, atlasLink, cameraOf, readZone, styles } from "./view";
 
 export function AtlasPage() {
+  const initial = useSearch({ from: "/cartography" });
   return (
     <Guard permission="map.view">
-      <Studio />
+      <Studio key={JSON.stringify(initial)} initial={initial} />
     </Guard>
   );
 }
@@ -35,18 +40,20 @@ function points(rows?: Observation[], zone?: Zone): FeatureCollection {
     })),
   };
 }
-function Studio() {
+function Studio({ initial }: { initial: AtlasSearch }) {
+  const [share, setShare] = useState<string>();
+  const camera = cameraOf(initial);
   const dates = useDates();
   const days = dates.data ?? [];
-  const [left, setLeft] = useState("");
-  const [right, setRight] = useState("");
+  const [left, setLeft] = useState(initial.day ?? "");
+  const [right, setRight] = useState(initial.other ?? "");
   const [playing, play] = useState(false);
-  const [compare, setCompare] = useState(false);
-  const [mode, setMode] = useState<AtlasMode>("points");
-  const [second, setSecond] = useState<AtlasMode>("heat");
+  const [compare, setCompare] = useState(Boolean(initial.compare));
+  const [mode, setMode] = useState<AtlasMode>(initial.mode ?? "points");
+  const [second, setSecond] = useState<AtlasMode>(initial.compare ?? "heat");
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [layers, setLayers] = useState<Custom[]>([]);
-  const [zone, setZone] = useState<Zone>();
+  const [zone, setZone] = useState<Zone | undefined>(() => readZone(initial.zone));
   const [drawing, draw] = useState(false);
   const [corner, setCorner] = useState<[number, number]>();
   const root = useRef<HTMLDivElement>(null);
@@ -122,10 +129,29 @@ function Studio() {
     draw(false);
     setCorner(undefined);
   }
-  const dayOptions = days.map((d) => ({ id: d, label: dayLabel(d) }));
+  const missing = dates.isSuccess
+    ? [a, compare ? b : undefined].filter((d): d is string => !!d && !days.includes(d))
+    : [];
+  const dayOptions = [...days, ...new Set(missing)].map((d) => ({
+    id: d,
+    label: dayLabel(d) + (missing.includes(d) ? " · нет снимка" : ""),
+  }));
+  function shareMap() {
+    if (!map || !a || (compare && !b)) return;
+    play(false);
+    const link = atlasLink(
+      { center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() },
+      mode,
+      a,
+      compare && b ? { mode: second, day: b } : undefined,
+      zone,
+    );
+    setShare(link);
+  }
   const tilted = mode === "buildings" || (compare && second === "buildings");
   const err = [dates, one, compare ? two : undefined].find((q) => q?.isError);
   function title(day: string | undefined, loading: boolean, data: FeatureCollection) {
+    if (day && missing.includes(day)) return dayLabel(day) + " · нет снимка";
     return day
       ? loading
         ? "Загрузка…"
@@ -137,11 +163,33 @@ function Studio() {
   return (
     <>
       <PageHeader illustration="cartography" title="Картография" subtitle="Снимки реестра Москвы и свои слои" />
+      {share && (
+        <ShareView
+          link={share}
+          notice={
+            layers.length
+              ? "Загруженные файлы останутся только в этой вкладке. Участники увидят карту без ваших файлов."
+              : undefined
+          }
+          close={() => setShare(undefined)}
+        />
+      )}
       <div ref={root} className={s.studio}>
         <Section
           title="Тематическая карта"
           actions={
             <>
+              {!presenting && (
+                <Button
+                  size="sm"
+                  isDisabled={
+                    !map || !a || !one.isSuccess || (compare && !two.isSuccess) || !!missing.length || drawing
+                  }
+                  onPress={shareMap}
+                >
+                  <FolderPlus size={16} aria-hidden /> В проект
+                </Button>
+              )}
               <Button size="sm" className={s.settings} aria-expanded={settings} onPress={() => setSettings(!settings)}>
                 Параметры
               </Button>
@@ -257,7 +305,12 @@ function Studio() {
               {days.length === 1 && <span className="muted">Динамика доступна со второго дня наблюдений</span>}
             </div>
           </div>
-          {err && <Button onPress={() => void err.refetch()}>Снимок недоступен. Повторить</Button>}
+          {missing.length > 0 && (
+            <p role="alert" className="notice notice-error">
+              Снимок по ссылке недоступен. Выберите другую дату.
+            </p>
+          )}
+          {err && !missing.length && <Button onPress={() => void err.refetch()}>Снимок недоступен. Повторить</Button>}
           {presenting && drawing && (
             <Button size="sm" onPress={() => draw(false)}>
               {corner ? "Укажите противоположный угол" : "Укажите первый угол"} · Отмена
@@ -265,6 +318,7 @@ function Studio() {
           )}
           <div className={s.pair}>
             <AtlasMap
+              initial={camera}
               tilted={tilted}
               title={title(a, one.isPending, first)}
               mode={mode}
@@ -276,6 +330,7 @@ function Studio() {
             />
             {compare && (
               <AtlasMap
+                initial={camera}
                 tilted={tilted}
                 title={title(b, two.isPending, last)}
                 mode={second}

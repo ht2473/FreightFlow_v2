@@ -1,6 +1,6 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { FeatureCollection, Point } from "geojson";
-import { ArrowRight, Building2 } from "lucide-react";
+import { ArrowRight, Building2, FileSpreadsheet } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
@@ -17,6 +17,7 @@ import { Button, EmptyState, PageHeader, Section, Skeleton, TextField } from "@/
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import f from "../facilities/facilities.module.css";
 import { area } from "../facilities/labels";
+import { AddressCheck } from "./AddressCheck";
 import s from "./search.module.css";
 
 type Result = Schemas["SearchResult"];
@@ -32,100 +33,119 @@ export function SearchPage() {
 
 function SearchResults() {
   const me = useMe();
-  const { q = "" } = useSearch({ from: "/search" });
+  const { q = "", batch: mode } = useSearch({ from: "/search" });
   const navigate = useNavigate({ from: "/search" });
   const [text, setText] = useState(q);
   useEffect(() => setText(q), [q]);
-  const result = $api.useQuery("get", "/search", { params: { query: { q } } }, { enabled: q.length > 0 });
+  const result = $api.useQuery("get", "/search", { params: { query: { q } } }, { enabled: !mode && q.length > 0 });
   const openHit = useOpenHit();
   const [focus, setFocus] = useState<string | undefined>();
+  const batch = mode === "xlsx";
   const r = result.data;
 
   return (
     <>
-      <PageHeader illustration="locator" title="Поиск" />
-      <form
-        className={s.form}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim()) {
-            pushRecent(me.data?.id ?? "", { q: text.trim() });
-            void navigate({ search: { q: text.trim() } });
-          }
-        }}
-      >
-        <TextField
-          searchIcon
-          label="Запрос"
-          value={text}
-          onChange={setText}
-          placeholder="Например, «склады ЮВАО больше 10 000 м² у МКАД»"
-        />
-        <Button type="submit" variant="primary">
-          Найти
-        </Button>
-      </form>
-      {!q ? (
-        <EmptyState illustration="search" title="Введите запрос">
-          Запрос с типом объекта, округом или районом, площадью и расстоянием до МКАД превращается в фильтры реестра.
-        </EmptyState>
-      ) : result.isPending ? (
-        <Section>
-          <Skeleton height={200} />
-        </Section>
-      ) : result.error || !r ? (
-        <div className="notice notice-error" role="alert">
-          {problemMessage(result.error)}
-        </div>
-      ) : (
-        <div className={s.layout}>
-          <div className={s.list}>
-            {r.parsed.chips.length > 0 && <Filters r={r} />}
-            {r.facilities && <Facilities r={r} onFocus={setFocus} />}
-            {r.hits.length === 0 && !r.facilities ? (
-              <EmptyState illustration="missing" title="Ничего не найдено">
-                Проверьте написание или упростите запрос.
-              </EmptyState>
-            ) : (
-              groupHits(r.hits).map((g) => {
-                const Icon = kindIcons[g.kind];
-                return (
-                  <Section key={g.kind} title={kindTitles[g.kind]}>
-                    <ul className={s.hits} aria-label={kindTitles[g.kind]}>
-                      {g.hits.map((h) => (
-                        <li key={h.ref}>
-                          <button
-                            type="button"
-                            className={s.hit}
-                            onClick={() => {
-                              pushRecent(me.data?.id ?? "", { hit: h });
-                              void openHit(h);
-                            }}
-                            onMouseEnter={() => setFocus(`${h.kind}:${h.ref}`)}
-                            onMouseLeave={() => setFocus(undefined)}
-                            onFocus={() => setFocus(`${h.kind}:${h.ref}`)}
-                            onBlur={() => setFocus(undefined)}
-                          >
-                            <Icon size={16} strokeWidth={1.7} aria-hidden />
-                            <span>
-                              <span className={s.hitTitle}>{h.title}</span>
-                              {h.subtitle && <span className={s.hitNote}>{h.subtitle}</span>}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </Section>
-                );
-              })
-            )}
-            <p className={s.took}>
-              {r.fuzzy && "Совпадений по словам нет — показаны похожие по написанию. "}Поиск занял {num(r.tookMs)} мс.
-            </p>
+      <PageHeader
+        illustration="locator"
+        title="Поиск"
+        actions={
+          <Button
+            size="sm"
+            aria-pressed={batch}
+            onPress={() => void navigate({ search: { q: q || undefined, batch: batch ? undefined : "xlsx" } })}
+          >
+            <FileSpreadsheet size={16} aria-hidden />
+            {batch ? "К обычному поиску" : "Адреса из Excel"}
+          </Button>
+        }
+      />
+      <div hidden={!batch}>
+        <AddressCheck />
+      </div>
+      <div hidden={batch}>
+        <form
+          className={s.form}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (text.trim()) {
+              pushRecent(me.data?.id ?? "", { q: text.trim() });
+              void navigate({ search: { q: text.trim() } });
+            }
+          }}
+        >
+          <TextField
+            searchIcon
+            label="Запрос"
+            value={text}
+            onChange={setText}
+            placeholder="Например, «склады ЮВАО больше 10 000 м² у МКАД»"
+          />
+          <Button type="submit" variant="primary">
+            Найти
+          </Button>
+        </form>
+        {!q ? (
+          <EmptyState illustration="search" title="Введите запрос">
+            Запрос с типом объекта, округом или районом, площадью и расстоянием до МКАД превращается в фильтры реестра.
+          </EmptyState>
+        ) : result.isPending ? (
+          <Section>
+            <Skeleton height={200} />
+          </Section>
+        ) : result.error || !r ? (
+          <div className="notice notice-error" role="alert">
+            {problemMessage(result.error)}
           </div>
-          <ResultMap r={r} focus={focus} />
-        </div>
-      )}
+        ) : (
+          <div className={s.layout}>
+            <div className={s.list}>
+              {r.parsed.chips.length > 0 && <Filters r={r} />}
+              {r.facilities && <Facilities r={r} onFocus={setFocus} />}
+              {r.hits.length === 0 && !r.facilities ? (
+                <EmptyState illustration="missing" title="Ничего не найдено">
+                  Проверьте написание или упростите запрос.
+                </EmptyState>
+              ) : (
+                groupHits(r.hits).map((g) => {
+                  const Icon = kindIcons[g.kind];
+                  return (
+                    <Section key={g.kind} title={kindTitles[g.kind]}>
+                      <ul className={s.hits} aria-label={kindTitles[g.kind]}>
+                        {g.hits.map((h) => (
+                          <li key={h.ref}>
+                            <button
+                              type="button"
+                              className={s.hit}
+                              onClick={() => {
+                                pushRecent(me.data?.id ?? "", { hit: h });
+                                void openHit(h);
+                              }}
+                              onMouseEnter={() => setFocus(`${h.kind}:${h.ref}`)}
+                              onMouseLeave={() => setFocus(undefined)}
+                              onFocus={() => setFocus(`${h.kind}:${h.ref}`)}
+                              onBlur={() => setFocus(undefined)}
+                            >
+                              <Icon size={16} strokeWidth={1.7} aria-hidden />
+                              <span>
+                                <span className={s.hitTitle}>{h.title}</span>
+                                {h.subtitle && <span className={s.hitNote}>{h.subtitle}</span>}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </Section>
+                  );
+                })
+              )}
+              <p className={s.took}>
+                {r.fuzzy && "Совпадений по словам нет — показаны похожие по написанию. "}Поиск занял {num(r.tookMs)} мс.
+              </p>
+            </div>
+            <ResultMap r={r} focus={focus} />
+          </div>
+        )}
+      </div>
     </>
   );
 }

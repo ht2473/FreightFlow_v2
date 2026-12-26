@@ -14,14 +14,7 @@ import s from "./atlas.module.css";
 import { bounds, type Zone, zoneGeometry } from "./layers";
 import { bindPerspective, detailZoom, overviewZoom } from "./perspective";
 
-export type AtlasMode = "points" | "heat" | "buildings" | "area" | "confidence";
-export const styles = {
-  points: "Реестр",
-  heat: "Плотность объектов",
-  buildings: "Здания в 3D",
-  area: "Застройка",
-  confidence: "Достоверность",
-};
+import { type AtlasMode, type Camera, styles } from "./view";
 export const legends = {
   points: "Одна точка — один объект",
   heat: "От синего к красному — выше локальная плотность при текущем масштабе",
@@ -45,6 +38,7 @@ export function AtlasMap({
   zone,
   peer,
   tilted,
+  initial,
   onMap,
   onPoint,
 }: {
@@ -54,13 +48,14 @@ export function AtlasMap({
   custom: FeatureCollection;
   zone?: Zone;
   tilted: boolean;
+  initial?: Camera;
   peer?: MapLibreMap | null;
   onMap?: (map: MapLibreMap | null) => void;
   onPoint?: (p: [number, number]) => void;
 }) {
-  const view = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number } | null>(null);
+  const view = useRef<Camera | undefined>(initial);
   const lastLayer = useRef<FeatureCollection | null>(null);
-  const in3D = useRef(false);
+  const in3D = useRef(!!initial && tilted);
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [error, setError] = useState(false);

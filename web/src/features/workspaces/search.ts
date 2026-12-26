@@ -9,7 +9,7 @@ export const workspaceSearch = z.object({
   resource: z
     .string()
     .max(9000)
-    .regex(/^\/(map|network)\?/u)
+    .regex(/^\/(map|cartography|network)\?/u)
     .optional()
     .catch(undefined),
 });

@@ -356,6 +356,16 @@
   text-align: center;
 }
 
+.inboxFilter {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0 6px;
+}
+.inboxFilter > :first-child {
+  flex: 1;
+  min-width: 0;
+}
 .notificationPanel {
   width: min(412px, 100vw - 40px);
   max-height: min(556px, 100dvh - 96px);

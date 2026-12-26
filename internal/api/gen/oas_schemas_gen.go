@@ -10280,12 +10280,13 @@ func (s *Notification) SetCreatedAt(val time.Time) {
 type NotificationKind string
 
 const (
-	NotificationKindAlertCreated  NotificationKind = "alert_created"
-	NotificationKindAlertAssigned NotificationKind = "alert_assigned"
-	NotificationKindReportReady   NotificationKind = "report_ready"
-	NotificationKindReportFailed  NotificationKind = "report_failed"
-	NotificationKindWorkspace     NotificationKind = "workspace"
-	NotificationKindTest          NotificationKind = "test"
+	NotificationKindAlertCreated    NotificationKind = "alert_created"
+	NotificationKindAlertAssigned   NotificationKind = "alert_assigned"
+	NotificationKindReportReady     NotificationKind = "report_ready"
+	NotificationKindReportFailed    NotificationKind = "report_failed"
+	NotificationKindWorkspace       NotificationKind = "workspace"
+	NotificationKindFacilityChanged NotificationKind = "facility_changed"
+	NotificationKindTest            NotificationKind = "test"
 )
 
 // AllValues returns all NotificationKind values.
@@ -10296,6 +10297,7 @@ func (NotificationKind) AllValues() []NotificationKind {
 		NotificationKindReportReady,
 		NotificationKindReportFailed,
 		NotificationKindWorkspace,
+		NotificationKindFacilityChanged,
 		NotificationKindTest,
 	}
 }
@@ -10312,6 +10314,8 @@ func (s NotificationKind) MarshalText() ([]byte, error) {
 	case NotificationKindReportFailed:
 		return []byte(s), nil
 	case NotificationKindWorkspace:
+		return []byte(s), nil
+	case NotificationKindFacilityChanged:
 		return []byte(s), nil
 	case NotificationKindTest:
 		return []byte(s), nil
@@ -10337,6 +10341,9 @@ func (s *NotificationKind) UnmarshalText(data []byte) error {
 		return nil
 	case NotificationKindWorkspace:
 		*s = NotificationKindWorkspace
+		return nil
+	case NotificationKindFacilityChanged:
+		*s = NotificationKindFacilityChanged
 		return nil
 	case NotificationKindTest:
 		*s = NotificationKindTest

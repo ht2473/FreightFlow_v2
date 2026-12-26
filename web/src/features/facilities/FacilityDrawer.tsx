@@ -24,6 +24,7 @@ import { formatCenter } from "../map/state";
 import { restrictionText } from "../network/labels";
 import { CurateFacility, fieldLabel, History, ReportIssue } from "./Curation";
 import { maxCompare, useCompare } from "./compare";
+import { WatchButton } from "./FacilityWatch";
 import s from "./facilities.module.css";
 import {
   area,
@@ -216,6 +217,7 @@ export function Actions({ f }: { f: Schemas["FacilityItem"] }) {
       >
         <GitCompare size={14} aria-hidden /> {inCompare ? "Убрать из сравнения" : "Сравнить"}
       </Button>
+      <WatchButton id={f.id} />
       <SaveMaterial kind="facility" href={`/facilities/${f.id}`} title={name} />
       <Link
         to="/map"

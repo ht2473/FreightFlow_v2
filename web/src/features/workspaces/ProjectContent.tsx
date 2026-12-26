@@ -13,12 +13,14 @@ import {
   type Card,
   changeLabels,
   emptyCard,
+  isMapLink,
   localLink,
   monthGrid,
   priorities,
   type Revision,
   type Submit,
   statuses,
+  viewSummary,
   visibleTasks,
 } from "./project";
 import s from "./workspaces.module.css";
@@ -89,6 +91,7 @@ export function ProjectContent(props: Props) {
   );
   const counts = new Map<string, number>();
   for (const { card } of tasks) counts.set(card.due, (counts.get(card.due) ?? 0) + 1);
+  const [mapsOnly, setMapsOnly] = useState(false);
   const [materialSearch, findMaterial] = useState("");
   const [messageSearch, findMessage] = useState("");
   const materials = entries.filter((e) => e.card.kind === "material" && e.card.status !== "archived");
@@ -97,7 +100,8 @@ export function ProjectContent(props: Props) {
       text.toLocaleLowerCase("ru").includes(q.trim().toLocaleLowerCase("ru")),
     );
   const filteredMaterials = materials.filter(
-    (e) => (!pendingOnly || e.card.status === "review") && match(e, materialSearch),
+    (e) =>
+      (!pendingOnly || e.card.status === "review") && (!mapsOnly || isMapLink(e.card.link)) && match(e, materialSearch),
   );
   const lookup = new Map(entries.map((e) => [e.id, e]));
   const author = (id?: string) =>
@@ -316,6 +320,9 @@ export function ProjectContent(props: Props) {
         <div className={s.selector}>
           <TextField type="search" label="Поиск материалов" value={materialSearch} onChange={findMaterial} />
         </div>
+        <Checkbox isSelected={mapsOnly} onChange={setMapsOnly}>
+          Только карты
+        </Checkbox>
         <Checkbox isSelected={pendingOnly} onChange={filterDecisions}>
           Ждут решения
         </Checkbox>
@@ -323,6 +330,7 @@ export function ProjectContent(props: Props) {
       <ul className={s.list}>
         {page(filteredMaterials, "material").map((e) => {
           const c = e.card;
+          const summary = viewSummary(c.link);
           const pub = publications.find((p) => p.id === c.publication);
           return (
             <li className={s.comment} key={e.id}>
@@ -332,6 +340,7 @@ export function ProjectContent(props: Props) {
                   {c.status && statuses[c.status]}
                 </Badge>
               </div>
+              {summary && <p className={s.muted}>{summary}</p>}
               {c.body && <p className={s.body}>{c.body}</p>}
               <p className={s.muted}>
                 {e.author} · {dateTime(e.time)} · Версия {e.version}
@@ -345,7 +354,7 @@ export function ProjectContent(props: Props) {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {c.link.startsWith("/map?") ? "Открыть карту" : "Открыть маршрут"}
+                    {isMapLink(c.link) ? "Открыть карту" : "Открыть маршрут"}
                   </a>
                 ) : pub ? (
                   pub.kind === "report" ? (
@@ -659,10 +668,11 @@ function Edit({
                 maxLength={9000}
                 value={card.link}
                 onChange={(link) => setField({ link })}
-                description="Скопируйте адрес карты или ссылку на рейс. Все участники проекта увидят её параметры."
+                description="Скопируйте ссылку с карты, из картографии или маршрута. Участники проекта увидят её параметры."
                 errorMessage={card.link && !link ? "Укажите ссылку на карту или рейс на этом сайте." : undefined}
               />
             )}
+            {isMapLink(link) && <p className={s.muted}>{viewSummary(link)}</p>}
           </>
         )}
         <TextField

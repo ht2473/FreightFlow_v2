@@ -88,6 +88,16 @@ export function CommandPalette({
         .filter((it) => can(me, it.permission))
         .map((it) => ({ id: `nav:${it.to}`, title: it.title, keywords: synonyms[it.to] ?? "", icon: it.icon })),
     ),
+    ...(can(me, "map.view")
+      ? [
+          {
+            id: "deep:/search?batch=xlsx",
+            title: "Адреса из Excel",
+            keywords: "проверка адресов xlsx список загрузить файл",
+            icon: Search,
+          },
+        ]
+      : []),
     { id: "nav:/profile", title: "Профиль", keywords: "аккаунт личные данные имя", icon: User },
     {
       id: "deep:/profile#appearance",

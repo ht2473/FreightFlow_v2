@@ -6370,6 +6370,8 @@ func (s NotificationKind) Validate() error {
 		return nil
 	case "workspace":
 		return nil
+	case "facility_changed":
+		return nil
 	case "test":
 		return nil
 	default:

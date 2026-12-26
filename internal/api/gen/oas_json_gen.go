@@ -22062,6 +22062,8 @@ func (s *NotificationKind) Decode(d *jx.Decoder) error {
 		*s = NotificationKindReportFailed
 	case NotificationKindWorkspace:
 		*s = NotificationKindWorkspace
+	case NotificationKindFacilityChanged:
+		*s = NotificationKindFacilityChanged
 	case NotificationKindTest:
 		*s = NotificationKindTest
 	default:

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,6 +40,10 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, unreadOnly bool, l
 }
 
 func (s *Service) Inbox(ctx context.Context, userID uuid.UUID, unreadOnly, archived bool, limit int, after string) (*Page, error) {
+	return s.SearchInbox(ctx, userID, unreadOnly, archived, limit, after, "")
+}
+
+func (s *Service) SearchInbox(ctx context.Context, userID uuid.UUID, unreadOnly, archived bool, limit int, after, query string) (*Page, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
@@ -60,15 +65,16 @@ func (s *Service) Inbox(ctx context.Context, userID uuid.UUID, unreadOnly, archi
 			return nil, fmt.Errorf("archive version: %w", err)
 		}
 	}
-	args := []any{userID, unreadOnly, limit + 1, archived}
+	args := []any{userID, unreadOnly, limit + 1, archived, strings.TrimSpace(query)}
 	where := ""
 	if cur != nil {
 		args = append(args, cur.At, cur.ID)
-		where = ` AND (created_at, id) < ($5, $6)`
+		where = ` AND (created_at, id) < ($6, $7)`
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, kind, severity, title, body, link, alert_id, read_at, created_at FROM notify.notification
-		WHERE user_id = $1 AND (archived_at IS NOT NULL) = $4 AND (NOT $2 OR read_at IS NULL)`+where+`
+		WHERE user_id = $1 AND (archived_at IS NOT NULL) = $4 AND (NOT $2 OR read_at IS NULL)
+ AND ($5::text='' OR strpos(lower(title),lower($5))>0 OR strpos(lower(body),lower($5))>0)`+where+`
 		ORDER BY created_at DESC, id DESC LIMIT $3`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list notifications: %w", err)
