@@ -99,9 +99,16 @@ function Studio() {
     setCorner(undefined);
   }
   const dayOptions = days.map((d) => ({ id: d, label: dayLabel(d) }));
+  const tilted = mode === "buildings" || (compare && second === "buildings");
   const err = [dates, one, compare ? two : undefined].find((q) => q?.isError);
   function title(day: string | undefined, loading: boolean, data: FeatureCollection) {
-    return loading ? "Загрузка…" : day ? dayLabel(day) + " · Объектов " + data.features.length : "Нет снимков";
+    return day
+      ? loading
+        ? "Загрузка…"
+        : dayLabel(day) + " · Объектов " + data.features.length
+      : dates.isPending
+        ? "Загрузка…"
+        : "Нет снимков";
   }
   return (
     <>
@@ -203,6 +210,7 @@ function Studio() {
           {err && <Button onPress={() => void err.refetch()}>Снимок недоступен. Повторить</Button>}
           <div className={s.pair}>
             <AtlasMap
+              tilted={tilted}
               title={title(a, one.isPending, first)}
               mode={mode}
               features={first}
@@ -213,6 +221,7 @@ function Studio() {
             />
             {compare && (
               <AtlasMap
+                tilted={tilted}
                 title={title(b, two.isPending, last)}
                 mode={second}
                 features={last}
@@ -230,6 +239,7 @@ function Studio() {
         description="GeoJSON, KML или CSV с полями lon, lat и name. Координаты WGS 84. Файлы остаются в этой вкладке до ухода со страницы."
       >
         <input
+          className={s.file}
           aria-label="Добавить слой"
           type="file"
           accept=".geojson,.json,.kml,.csv"

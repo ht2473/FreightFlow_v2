@@ -28,6 +28,12 @@ export const legends = {
   area: "Площадь застройки, м² · до 1 000, до 10 000, от 10 000",
   confidence: "Достоверность записи · до 50%, до 80%, от 80%",
 };
+const classes = [
+  ["#199b91", "Менее 1 000 м²", "Ниже 50%"],
+  ["#7064ed", "От 1 000 до 10 000 м²", "От 50 до 80%"],
+  ["#3d369e", "От 10 000 м²", "От 80%"],
+  ["#818797", "Нет данных", "Нет данных"],
+] as const;
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 export function AtlasMap({
@@ -37,6 +43,7 @@ export function AtlasMap({
   custom,
   zone,
   peer,
+  tilted,
   onMap,
   onPoint,
 }: {
@@ -45,6 +52,7 @@ export function AtlasMap({
   features: FeatureCollection;
   custom: FeatureCollection;
   zone?: Zone;
+  tilted: boolean;
   peer?: MapLibreMap | null;
   onMap?: (map: MapLibreMap | null) => void;
   onPoint?: (p: [number, number]) => void;
@@ -235,9 +243,13 @@ export function AtlasMap({
           ]
         : "#574ce7",
     );
-    if (mode === "buildings") map.jumpTo({ pitch: 53, zoom: Math.max(map.getZoom(), 14.5) });
+    if (tilted) map.jumpTo({ pitch: 53, zoom: Math.max(map.getZoom(), 14.5) });
     else if (map.getPitch()) map.jumpTo({ pitch: 0, bearing: 0 });
-  }, [map, mode]);
+  }, [map, mode, tilted]);
+  const scale =
+    mode === "area" || mode === "confidence"
+      ? classes.map(([color, area, confidence]) => ({ color, text: mode === "area" ? area : confidence }))
+      : [];
   async function save() {
     if (!map) return;
     try {
@@ -247,9 +259,10 @@ export function AtlasMap({
           " · " +
           styles[mode] +
           " · " +
-          legends[mode] +
+          (scale.length ? "Цветовые диапазоны" : legends[mode]) +
           (custom.features.length ? " · с пользовательским слоем" : ""),
         layers: [],
+        scale,
         palette: readPalette(),
         basemap: !!available,
       });
@@ -279,10 +292,28 @@ export function AtlasMap({
           </button>
         )}
       </div>
-      <span className="muted">
-        {legends[mode]}
-        {!available && " · Подложка недоступна"} · © OpenStreetMap · Protomaps
-      </span>
+      <div className={s.key}>
+        {scale.length ? (
+          scale.map(({ color, text }) => (
+            <span key={color}>
+              <i style={{ background: color }} />
+              {text}
+            </span>
+          ))
+        ) : (
+          <span>
+            {mode === "heat" && <i className={s.range} />}
+            {legends[mode]}
+          </span>
+        )}
+        {custom.features.length > 0 && (
+          <span>
+            <i style={{ background: "#dc7712" }} />
+            Свой слой
+          </span>
+        )}
+      </div>
+      <span className="muted">{available ? "© OpenStreetMap · Protomaps" : "Подложка недоступна"}</span>
     </div>
   );
 }

@@ -72,3 +72,39 @@
     min-height: 290px;
   }
 }
+.file {
+  width: 100%;
+  min-width: 0;
+  color: var(--tx2);
+}
+.file::file-selector-button {
+  padding: 8px 12px;
+  min-height: var(--control-height);
+  border-radius: var(--r2);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  color: var(--acc);
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.key span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.key i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.key .range {
+  width: 50px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #4168b4, #84b8e3, #f9f9b9, #eb7236, #b20025);
+}

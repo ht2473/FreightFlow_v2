@@ -108,7 +108,14 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
 /** Карта целиком, затем подпись, легенда по слоям и источники. Все размеры до отрисовки — в CSS-пикселях. */
 export async function mapImage(
   map: MapLibreMap,
-  opts: { title: string; layers: MapLayer[]; palette: Palette; basemap: boolean; workDate?: string },
+  opts: {
+    title: string;
+    layers: MapLayer[];
+    palette: Palette;
+    basemap: boolean;
+    workDate?: string;
+    scale?: { color: string; text: string }[];
+  },
 ): Promise<Blob> {
   const frame = await captureCanvas(map);
   const width = map.getCanvas().clientWidth;
@@ -137,6 +144,11 @@ export async function mapImage(
   };
   let y = block(opts.title, pad, height + pad, inner, width < 350 ? 13 : 15, true);
   if (opts.workDate) y = block(`Дорожные работы на ${opts.workDate}`, pad, y + 3, inner, 12, false, true);
+  for (const item of opts.scale ?? []) {
+    const cy = y + 9.5;
+    draw.push(() => swatch(ctx, "point", item.color, pad, cy, 1));
+    y = block(item.text, pad + 23, y, inner - 23, 13) + 3;
+  }
   if (opts.layers.length) {
     y = block("Легенда", pad, y + 14, inner, 13, true) + 8;
     const count = Math.max(1, Math.min(3, opts.layers.length, Math.floor((inner + 24) / 320)));
