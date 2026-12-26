@@ -249,3 +249,26 @@
     margin-left: 0;
   }
 }
+.board {
+  align-items: stretch;
+}
+.filters .selector {
+  flex-basis: 185px;
+}
+.filters > label {
+  min-height: var(--control-height);
+  display: flex;
+  align-items: center;
+}
+.card .actions > button {
+  flex: 1 1 74px;
+}
+@media (max-width: 620px) {
+  .card .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .card .actions > button:last-child {
+    grid-column: 1 / -1;
+  }
+}
