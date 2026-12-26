@@ -28,7 +28,8 @@
 
 .candidate {
   display: grid;
-  grid-template-columns: 1fr 90px auto;
+  grid-template-columns: minmax(0, 1fr) 76px auto;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
@@ -81,8 +82,17 @@
     overflow-wrap: anywhere;
   }
   .candidate {
-    grid-template-columns: minmax(0, 1fr) 76px auto;
-    overflow-wrap: anywhere;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+  .candidate > button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .candidate > .bar {
+    grid-column: 1;
+    grid-row: 2;
   }
 }
 

@@ -47,6 +47,12 @@
 .content p {
   white-space: pre-wrap;
 }
+.content details p {
+  margin: 10px 0 0;
+  max-width: 78ch;
+  line-height: 1.6;
+  color: var(--tx2);
+}
 @media (max-width: 600px) {
   .filters > div,
   .filters > button {
