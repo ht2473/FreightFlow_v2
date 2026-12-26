@@ -157,9 +157,9 @@ func newEnv(t *testing.T, pool *pgxpool.Pool, client *jobs.Client, secrets map[s
 	return &env{pool: pool, svc: svc, src: src, data: data}
 }
 
-func (e *env) version(t *testing.T, domain string) int64 {
+func (e *env) version(ctx context.Context, t *testing.T, domain string) int64 {
 	t.Helper()
-	v, err := e.svc.DataVersions(t.Context())
+	v, err := e.svc.DataVersions(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestRunLifecycle(t *testing.T) {
 	if run.Status != ingest.StatusSucceeded || run.Stats["records"] != 2 || run.SnapshotID == nil {
 		t.Fatalf("first run: %+v", run)
 	}
-	if e.version(t, "test") != 1 || e.version(t, "test_extra") != 1 {
+	if e.version(ctx, t, "test") != 1 || e.version(ctx, t, "test_extra") != 1 {
 		t.Fatal("data versions must be published")
 	}
 
@@ -190,7 +190,7 @@ func TestRunLifecycle(t *testing.T) {
 
 	// Принудительный запуск загружает тот же снимок заново.
 	run, err = e.svc.RunNow(ctx, "test_feed", true)
-	if err != nil || run.Status != ingest.StatusSucceeded || e.version(t, "test") != 2 {
+	if err != nil || run.Status != ingest.StatusSucceeded || e.version(ctx, t, "test") != 2 {
 		t.Fatalf("forced run: %+v err=%v", run, err)
 	}
 
@@ -242,7 +242,7 @@ func TestCriticalCheckFailsRun(t *testing.T) {
 	if run.Status != ingest.StatusFailed || !strings.Contains(run.Error, "critical quality check") {
 		t.Fatalf("run: %+v", run)
 	}
-	if e.version(t, "test") != 0 {
+	if e.version(ctx, t, "test") != 0 {
 		t.Fatal("failed run must not publish")
 	}
 	checks, err := e.svc.Checks(ctx, run.ID)
@@ -371,7 +371,7 @@ func TestRestorePublication(t *testing.T) {
 		if err != nil || run.Status != status {
 			t.Fatalf("run=%+v err=%v", run, err)
 		}
-		if got := e.version(t, "test"); got != version {
+		if got := e.version(ctx, t, "test"); got != version {
 			t.Fatalf("version=%d, want %d", got, version)
 		}
 		var actual string
