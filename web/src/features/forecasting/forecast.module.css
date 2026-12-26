@@ -1,0 +1,89 @@
+.stack,
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.panel {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--canvas);
+}
+.controls,
+.layout,
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 16px;
+  align-items: end;
+}
+.layout {
+  grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 1fr));
+  align-items: start;
+}
+.cards {
+  align-items: stretch;
+}
+.cards > div {
+  background: var(--acc-soft);
+  color: var(--acc-tx);
+  padding: 16px;
+  border-radius: var(--r2);
+}
+.cards strong {
+  display: block;
+  color: var(--tx);
+  font-size: clamp(17px, 2vw, 24px);
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.cards small,
+.note {
+  font-size: 13px;
+  color: var(--tx2);
+}
+.controls > *,
+.layout > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.actions,
+.point {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.points {
+  margin: 0;
+  padding: 0 0 0 24px;
+}
+.point {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.point span {
+  flex: 1;
+  min-width: 0;
+}
+.points li + li {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-top: 5px;
+}
+.stack details[open] > * + * {
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  .panel {
+    padding: 12px;
+  }
+  .controls,
+  .layout,
+  .cards {
+    gap: 10px;
+  }
+}
