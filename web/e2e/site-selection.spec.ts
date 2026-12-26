@@ -34,15 +34,10 @@ test("оценка локации: критерии, TOPSIS, МАИ, сравн�
     await page.setViewportSize({ width, height: 776 });
     const panel = page.getByRole("button", { name: /^(Оценка локации|К карте)$/ });
     if ((await panel.getAttribute("aria-expanded")) === "false") await panel.click();
-    const names = candidates.locator("li label");
+    const names = candidates.locator("li label span:has(> strong)");
+    await expect(names).toHaveCount(await candidates.getByRole("listitem").count());
     await expect(names.first()).toBeVisible();
-    expect(
-      await names.evaluateAll((items) =>
-        items.every((item) =>
-          Array.from(item.querySelectorAll("span")).every((s) => s.scrollWidth <= s.clientWidth + 1),
-        ),
-      ),
-    ).toBe(true);
+    expect(await names.evaluateAll((items) => items.every((s) => s.scrollWidth <= s.clientWidth + 1))).toBe(true);
   }
   if (desktop) await page.setViewportSize(desktop);
 
