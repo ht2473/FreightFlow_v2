@@ -42,6 +42,8 @@ const actionTitles: Record<string, string> = {
   "export.running": "Начата выгрузка",
   "export.done": "Выгрузка готова",
   "export.failed": "Ошибка выгрузки",
+  "workspace.create_project": "Создан проект",
+  "workspace.project": "Изменения в проекте",
   "workspace.create": "Создано рабочее пространство",
   "workspace.rename": "Изменено название рабочего пространства",
   "workspace.rename_org": "Изменено название организации",

@@ -13,7 +13,6 @@ import (
 
 	"freightflow/etl"
 	"freightflow/internal/ingest"
-	"freightflow/internal/platform/db"
 	"freightflow/internal/platform/outbound"
 )
 
@@ -113,7 +112,7 @@ func (p *Population) Load(ctx context.Context, env ingest.LoadEnv) (ingest.LoadS
 		return nil, err
 	}
 	var stats ingest.LoadStats
-	err = db.InTx(ctx, env.Pool, func(tx pgx.Tx) error {
+	err = env.Update(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `CREATE TEMP TABLE pmo_stage (oktmo text, name text, year int, value bigint) ON COMMIT DROP`); err != nil {
 			return err
 		}

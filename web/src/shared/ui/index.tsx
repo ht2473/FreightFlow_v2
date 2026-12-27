@@ -119,6 +119,7 @@ export interface Option {
 
 /** Выпадающий список. */
 export function Select({
+  portal,
   label,
   options,
   value,
@@ -126,6 +127,7 @@ export function Select({
   isDisabled,
 }: {
   label: string;
+  portal?: Element | null;
   options: Option[];
   value: string | null;
   onChange: (id: string) => void;
@@ -143,7 +145,7 @@ export function Select({
         <SelectValue />
         <ChevronDown size={16} aria-hidden />
       </AriaButton>
-      <Popover className={s.popover}>
+      <Popover className={s.popover} UNSTABLE_portalContainer={portal ?? undefined}>
         <ListBox className={s.listBox} items={options}>
           {(o) => (
             <ListBoxItem id={o.id} className={s.option}>

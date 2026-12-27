@@ -18,7 +18,7 @@
 }
 
 .drawer[data-entering] {
-  animation: drawerIn 0.16s ease-out;
+  animation: drawerIn var(--motion-panel);
 }
 
 .drawer[data-exiting] {
@@ -91,7 +91,7 @@
 }
 
 .tooltip[data-entering] {
-  animation: tooltipIn 0.12s ease-out;
+  animation: tooltipIn var(--motion-control);
 }
 
 @keyframes tooltipIn {

@@ -1,0 +1,216 @@
+.results {
+  margin-block-start: var(--section-space, 16px);
+}
+.stack,
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  scroll-margin-block-start: 12px;
+  overflow-wrap: anywhere;
+}
+.stack :is(p, strong) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fields,
+.kpis,
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 186px), 1fr));
+  gap: 12px;
+  align-items: end;
+  min-width: 0;
+}
+.fields > *,
+.split > *,
+.row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.kpis {
+  align-items: stretch;
+}
+.split {
+  grid-template-columns: minmax(0, 1.8fr) minmax(270px, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.split > .stack:last-child {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+.split > .stack:last-child .fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+}
+.row,
+.legend,
+.changes > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.row > *:first-child:not(button) {
+  flex: 1;
+}
+.row > [class*="field"] {
+  flex: 1 1 200px;
+  align-self: end;
+}
+.changes > div {
+  padding-block: 8px;
+  border-block-start: 1px solid var(--line);
+  font-size: 13px;
+}
+.changes > :where(div) > span {
+  flex: 1;
+  min-width: 0;
+}
+.legend {
+  gap: 8px 14px;
+  color: var(--tx2);
+  font-size: 12px;
+}
+.legend span:where(:not(:last-child)) {
+  border-inline-start: 5px solid var(--acc);
+  padding-inline-start: 6px;
+}
+.map {
+  position: relative;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  overflow: hidden;
+  height: clamp(340px, 47vh, 560px);
+}
+.host,
+.host > :global(.ff-map) {
+  position: absolute;
+  inset: 0;
+}
+.picked {
+  display: grid;
+  gap: 8px;
+  border-radius: var(--r2);
+  padding: 12px;
+  background: var(--acc-soft);
+}
+.scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+.matrix {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.matrix th {
+  padding: 10px 8px;
+  background: var(--canvas);
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: 138px;
+}
+.matrix tr > :first-child {
+  position: sticky;
+  left: 0;
+  white-space: normal;
+  min-width: 66px;
+}
+.matrix td {
+  padding: 1px;
+}
+.matrix button {
+  width: 100%;
+  padding: 5px 8px;
+  min-width: 56px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--tx);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.matrix button:where(:hover, [aria-pressed="true"], :focus-visible) {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+.ranking button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 8px;
+  width: 100%;
+  background: var(--panel);
+  text-align: left;
+  color: var(--tx);
+  font: inherit;
+  cursor: pointer;
+}
+.ranking button:hover {
+  background: var(--hover);
+}
+.ranking button strong {
+  text-align: right;
+  min-width: 68px;
+}
+.bar {
+  border-radius: var(--r1);
+  background: var(--active);
+  overflow: hidden;
+  height: 8px;
+}
+.bar span {
+  display: block;
+  height: 100%;
+}
+@media (max-width: 1100px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ranking button {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 700px) {
+  .matrix button {
+    min-height: 44px;
+  }
+  .stack {
+    gap: 12px;
+  }
+  .ranking button {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .ranking button > span:first-child {
+    grid-column: span 2;
+  }
+  .ranking button > strong {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .ranking button > .bar {
+    grid-column: span 2;
+  }
+  .map {
+    height: 320px;
+  }
+  .row > *:first-child:not(button) {
+    flex-basis: 160px;
+  }
+  .kpis {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  }
+}

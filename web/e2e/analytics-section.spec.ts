@@ -29,16 +29,16 @@ test("дашборд: плитки, ряды с прогнозом, рейтин
   }
   await page.emulateMedia({ colorScheme: "light" });
 
-  // Свой виджет: рейтинг районов по плотности складских площадей; затем сброс.
+  // Свой виджет: рейтинг районов по плотности застройки; затем сброс.
   await page.getByRole("button", { name: "Настроить" }).click();
   await page.getByRole("button", { name: "Добавить виджет" }).click();
   const dlg = page.getByRole("dialog", { name: "Добавить виджет" });
   await dlg.getByRole("button", { name: /Вид/ }).click();
   await page.getByRole("option", { name: "Рейтинг показателя" }).click();
   await dlg.getByRole("button", { name: /Показатель/ }).click();
-  await page.getByRole("option", { name: "Плотность складских площадей" }).click();
+  await page.getByRole("option", { name: "Плотность застройки объектов реестра" }).click();
   await dlg.getByRole("button", { name: "Добавить" }).click();
-  await expect(page.getByRole("list", { name: "Рейтинг: Плотность складских площадей" })).toBeVisible({
+  await expect(page.getByRole("list", { name: "Рейтинг: Плотность застройки объектов реестра" })).toBeVisible({
     timeout: 15_000,
   });
   // Тот же виджет второй раз не предлагается.
@@ -46,7 +46,7 @@ test("дашборд: плитки, ряды с прогнозом, рейтин
   await dlg.getByRole("button", { name: /Вид/ }).click();
   await page.getByRole("option", { name: "Рейтинг показателя" }).click();
   await dlg.getByRole("button", { name: /Показатель/ }).click();
-  await expect(page.getByRole("option", { name: "Плотность складских площадей" })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: "Плотность застройки объектов реестра" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await dlg.getByRole("button", { name: "Отмена" }).click();
 
@@ -60,7 +60,7 @@ test("дашборд: плитки, ряды с прогнозом, рейтин
   await toolbars.nth(1).getByRole("button", { name: "Переместить раньше" }).click();
   await expect.poll(firstName).toBe(was);
   await page.getByRole("button", { name: "По умолчанию" }).click();
-  await expect(page.getByRole("list", { name: "Рейтинг: Плотность складских площадей" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Рейтинг: Плотность застройки объектов реестра" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -127,7 +127,10 @@ test("аналитика: показатели с картограммой, ин
 
   // Пространственный анализ: горячие точки и кластеры.
   await page.getByRole("tab", { name: "Пространственный анализ" }).click();
-  await expect(page.getByText(/Getis–Ord Gi\* по \d/)).toBeVisible({ timeout: 30_000 });
+  const significance = page.getByText(/Значимые ячейки · горячих \d/);
+  await expect(significance).toBeVisible({ timeout: 30_000 });
+  await significance.click();
+  await expect(page.getByText(/Getis–Ord Gi\* · \d/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("analytics-hotspots.png") });
   await page.getByRole("radio", { name: "Кластеры объектов (DBSCAN)" }).click();
   await expect(page.getByRole("table", { name: "Кластеры объектов" }).getByRole("row").nth(1)).toBeVisible({

@@ -3804,7 +3804,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "alert_created" | "alert_assigned" | "report_ready" | "report_failed" | "test";
+            kind: "alert_created" | "alert_assigned" | "report_ready" | "report_failed" | "workspace" | "facility_changed" | "test";
             severity: components["schemas"]["AlertSeverity"];
             title: string;
             body: string;
@@ -6749,6 +6749,8 @@ export interface operations {
     listNotifications: {
         parameters: {
             query?: {
+                /** @description Подстрока в заголовке или тексте уведомления */
+                q?: string;
                 /** @description Архив вместо входящих */
                 archived?: boolean;
                 /** @description Только непрочитанные */

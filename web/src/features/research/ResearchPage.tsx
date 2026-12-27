@@ -36,7 +36,7 @@ export function ResearchPage() {
         subtitle="Избранное, заметки и параметры расчётов видны только вам"
         illustration="research"
         actions={
-          all.length > 0 ? (
+          list.isPending || all.length > 0 ? (
             <Button size="sm" isDisabled={!filtered.length} onPress={() => download(filtered)}>
               <Download size={15} aria-hidden />
               Скачать выборку JSON

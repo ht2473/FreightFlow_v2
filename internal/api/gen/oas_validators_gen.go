@@ -2852,7 +2852,7 @@ func (s FacilityCardCuratedItem) Validate() error {
 
 func (s FacilityCardOsmType) Validate() error {
 	switch s {
-	case "false":
+	case "N":
 		return nil
 	case "W":
 		return nil
@@ -6368,6 +6368,10 @@ func (s NotificationKind) Validate() error {
 		return nil
 	case "report_failed":
 		return nil
+	case "workspace":
+		return nil
+	case "facility_changed":
+		return nil
 	case "test":
 		return nil
 	default:
@@ -6543,7 +6547,7 @@ func (s NotificationSettingsEmailMode) Validate() error {
 		return nil
 	case "digest":
 		return nil
-	case "false":
+	case "off":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

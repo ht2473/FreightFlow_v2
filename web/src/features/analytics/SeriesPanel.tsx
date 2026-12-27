@@ -12,7 +12,7 @@ export function SeriesView({ code, height = 300, compact }: { code: string; heig
   const q = $api.useQuery("get", "/metrics/{code}/series", { params: { path: { code }, query: { horizon: 12 } } });
   const d = q.data;
   if (q.isPending) {
-    return <Skeleton height={height} />;
+    return <Skeleton height={compact ? height + 136 : height} />;
   }
   if (q.error || !d) {
     return (

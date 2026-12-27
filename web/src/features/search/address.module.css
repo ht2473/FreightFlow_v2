@@ -1,0 +1,97 @@
+.inputs,
+.results {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.inputs > :first-child {
+  flex: 1 1 270px;
+  min-width: 0;
+}
+.inputs > :global(.field) {
+  margin-top: 0;
+  min-width: 0;
+}
+.inputs > :nth-child(2) {
+  width: 92px;
+}
+.inputs > :nth-child(3),
+.results > span {
+  min-height: var(--control-height);
+  display: flex;
+  align-items: center;
+}
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-height);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  padding: 4px;
+  cursor: pointer;
+  background: var(--panel);
+}
+.inputs label:focus-within .picker {
+  outline: 2px solid var(--acc-tx);
+  outline-offset: 2px;
+}
+.picker > :first-child {
+  color: var(--acc-tx);
+  background: var(--acc-soft);
+  padding: 3px 8px;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+.picker > :last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.results {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.results > :first-child {
+  min-width: 205px;
+}
+.results > :last-child {
+  margin-left: auto;
+}
+.note {
+  color: var(--tx2);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.point {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.point svg {
+  flex: none;
+}
+.note ~ table td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 900px) {
+  .inputs,
+  .results {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .inputs > :nth-child(2) {
+    width: 100%;
+  }
+  .results > :last-child {
+    margin: 0;
+  }
+  .note ~ table td > :global(.field) {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

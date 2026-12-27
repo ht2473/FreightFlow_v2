@@ -4,6 +4,7 @@ import {
   Braces,
   Building2,
   ChartLine,
+  ChartSpline,
   Construction,
   Database,
   FileText,
@@ -11,14 +12,18 @@ import {
   GitBranch,
   KeyRound,
   Landmark,
+  Layers,
   LayoutDashboard,
+  ListChecks,
   type LucideIcon,
   Map as MapIcon,
   MapPinned,
+  Network,
   PanelsTopLeft,
   Route,
   Scale,
   ScrollText,
+  Truck,
   Users,
 } from "lucide-react";
 import type { Permission } from "@/shared/auth";
@@ -42,6 +47,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: "/dashboard", title: "Дашборд", icon: LayoutDashboard, permission: "analytics.view" },
       { to: "/map", title: "Карта", icon: MapIcon, permission: "map.view" },
+      { to: "/cartography", title: "Картография", icon: Layers, permission: "map.view" },
       { to: "/operations", title: "Обстановка", icon: Construction, permission: "map.view" },
       { to: "/alerts", title: "Алерты", icon: Bell, permission: "alerts.own" },
     ],
@@ -54,6 +60,8 @@ export const navGroups: NavGroup[] = [
       { to: "/network", title: "Транспортная сеть", icon: Route, permission: "routing.use" },
       { to: "/regulation", title: "Регулирование", icon: Scale, permission: "map.view" },
       { to: "/analytics", title: "Аналитика", icon: ChartLine, permission: "analytics.view" },
+      { to: "/forecasting", title: "Прогнозирование", icon: ChartSpline, permission: "analytics.view" },
+      { to: "/modeling", title: "Грузопотоки", icon: Network, permission: "analytics.view" },
       { to: "/scenarios", title: "Сценарии", icon: GitBranch, permission: "scenarios.manage" },
       { to: "/site-selection", title: "Оценка локации", icon: MapPinned, permission: "scenarios.manage" },
     ],
@@ -63,6 +71,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: "/research", title: "Подборки", icon: FolderHeart, permission: "map.view" },
       { to: "/workspaces", title: "Рабочие пространства", icon: PanelsTopLeft, permission: "map.view" },
+      { to: "/fleet", title: "Автопарк", icon: Truck, permission: "fleet.manage" },
     ],
   },
   {
@@ -71,6 +80,7 @@ export const navGroups: NavGroup[] = [
       { to: "/reports", title: "Отчёты", icon: FileText, permission: "reports.view" },
       { to: "/api-docs", title: "API", icon: Braces, permission: "tokens.own" },
       { to: "/data", title: "Источники данных", icon: Database, permission: "data.manage" },
+      { to: "/quality", title: "Качество данных", icon: ListChecks, permission: "data.manage" },
     ],
   },
   {

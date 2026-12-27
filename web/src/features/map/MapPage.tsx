@@ -1,6 +1,17 @@
-import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { defaultStringifySearch, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { Feature, FeatureCollection, Point } from "geojson";
-import { Crosshair, Hourglass, ImageDown, Link2, LocateFixed, MapPinOff, MoreHorizontal, Scan, X } from "lucide-react";
+import {
+  Crosshair,
+  FolderPlus,
+  Hourglass,
+  ImageDown,
+  Link2,
+  LocateFixed,
+  MapPinOff,
+  MoreHorizontal,
+  Scan,
+  X,
+} from "lucide-react";
 import type { ExpressionSpecification, GeoJSONSource, MapGeoJSONFeature, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -26,6 +37,7 @@ import {
 } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
+import { motionAllowed } from "@/shared/motion";
 import { useCloseCard, usePageState } from "@/shared/pageTrail";
 import { Button, IconButton, Modal, menuItemClass, popoverClass } from "@/shared/ui";
 import { MapPanel } from "@/shared/ui/MapPanel";
@@ -36,6 +48,7 @@ import { toast } from "@/shared/ui/toast";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { ViewsMenu } from "@/shared/ViewsMenu";
 import { FacilityDrawer } from "../facilities/FacilityDrawer";
+import { ShareView } from "../workspaces/ShareView";
 import { useAreas } from "./AreaHistory";
 import { AreaSummary } from "./AreaSummary";
 import { AreaTool, type DrawMode, type Drawn, distanceText, drawTools, isPolygon, lineLength } from "./AreaTool";
@@ -47,14 +60,18 @@ import s from "./map.module.css";
 import { m } from "./messages";
 import { type ObjectItem, ObjectsPanel } from "./ObjectsPanel";
 import {
+  encodeOpacity,
   facilityFilters,
   formatCenter,
   hasFacilityFilter,
   layerStates,
   type MapSearch,
+  mapSearchSchema,
   matchesFacilityFilter,
   parseCenter,
+  readOpacity,
   useOpacity,
+  viewParams,
   visibleLayers,
 } from "./state";
 import { WhatsHere } from "./WhatsHere";
@@ -70,6 +87,7 @@ export function MapPage() {
 
 function MapWorkspace() {
   const areas = useAreas();
+  const [share, setShare] = useState<string>();
   const [manual, setManual] = useState<{ label: string; value: string } | null>(null);
   const [centerLabel, setCenterLabel] = useState("");
   const [compactTools, setCompactTools] = useState(false);
@@ -88,6 +106,9 @@ function MapWorkspace() {
   const basemap = useBasemapAvailable();
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const opacity = useOpacity((st) => st.opacity);
+  useEffect(() => {
+    if (search.alpha !== undefined) useOpacity.setState({ opacity: readOpacity(search.alpha) });
+  }, [search.alpha]);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -293,7 +314,14 @@ function MapWorkspace() {
     if (!map) {
       return;
     }
+    // Изменение подсветки тоже вызывает idle, но не меняет состав списка.
+    let dirty = true;
+    const markDirty = () => {
+      dirty = true;
+    };
     const collect = () => {
+      if (!dirty) return;
+      dirty = false;
       const id = layerId("facilities", "circle");
       if (!map.getLayer(id)) {
         setObjects([]);
@@ -319,8 +347,15 @@ function MapWorkspace() {
       }
       setObjects([...seen.values()].sort((a, b) => (b.area ?? 0) - (a.area ?? 0)));
     };
+    map.on("moveend", markDirty);
+    map.on("sourcedata", markDirty);
+    map.on("styledata", markDirty);
     map.on("idle", collect);
+    if (map.loaded()) collect();
     return () => {
+      map.off("moveend", markDirty);
+      map.off("sourcedata", markDirty);
+      map.off("styledata", markDirty);
       map.off("idle", collect);
     };
   }, [map]);
@@ -344,29 +379,46 @@ function MapWorkspace() {
       const found = map.queryRenderedFeatures([point.x, point.y], { layers });
       return found.find((f) => includeBoundaries || codeOf(f.layer.id) !== "boundaries") ?? null;
     };
-    const onMove = (e: { point: { x: number; y: number } }) => {
-      if (drawing.current) return;
-      const f = pick(e.point, false);
-      if (hovered && (!f || f.id !== hovered.id || f.source !== hovered.source)) {
+    let frame: number | undefined;
+    let point: { x: number; y: number };
+    const updateHover = () => {
+      frame = undefined;
+      if (drawing.current || map.isMoving()) return;
+      const f = pick(point, false);
+      if (!hovered && !f) return;
+      if (
+        !hovered ||
+        !f ||
+        f.id !== hovered.id ||
+        f.source !== hovered.source ||
+        f.sourceLayer !== hovered.sourceLayer
+      ) {
         setState(hovered, { hover: false });
-        hovered = null;
+        hovered = f;
+        setState(f, { hover: true });
+        map.getCanvas().style.cursor = f ? "pointer" : "";
       }
-      map.getCanvas().style.cursor = f ? "pointer" : "";
       if (!f) {
         setHover(null);
         return;
       }
-      hovered = f;
-      setState(f, { hover: true });
       if (isClusterLayer(f.layer.id)) {
         const n = Number((f.properties as Record<string, unknown>).point_count ?? 0);
-        setHover({ x: e.point.x, y: e.point.y, title: `Объектов: ${num(n)}`, subtitle: "Щёлкните, чтобы приблизить" });
+        setHover({ x: point.x, y: point.y, title: `Объектов: ${num(n)}`, subtitle: "Щёлкните, чтобы приблизить" });
         return;
       }
       const layer = catalogRef.current.find((l) => l.code === codeOf(f.layer.id));
-      setHover({ x: e.point.x, y: e.point.y, ...describeFeature(f, layer) });
+      setHover({ x: point.x, y: point.y, ...describeFeature(f, layer) });
+    };
+    const onMove = (e: { point: { x: number; y: number } }) => {
+      if (drawing.current || map.isMoving()) return;
+      point = e.point;
+      frame ??= requestAnimationFrame(updateHover);
     };
     const onLeave = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      if (map.getCanvas().style.cursor === "pointer") map.getCanvas().style.cursor = "";
       setState(hovered, { hover: false });
       hovered = null;
       setHover(null);
@@ -376,7 +428,7 @@ function MapWorkspace() {
       if (drawing.current || Date.now() - drawnAt.current < 500) {
         return;
       }
-      setHover(null);
+      onLeave();
       setHere(null);
       setDrawn(null);
       const f = pick(e.point, true);
@@ -387,7 +439,7 @@ function MapWorkspace() {
         const center = f.geometry.type === "Point" ? (f.geometry.coordinates as [number, number]) : undefined;
         void src?.getClusterExpansionZoom(clusterId).then((z) =>
           map.easeTo({
-            animate: !document.documentElement.hasAttribute("data-motion-off"),
+            animate: motionAllowed(),
             center,
             zoom: z + 0.1,
             duration: 500,
@@ -413,10 +465,13 @@ function MapWorkspace() {
     };
     map.on("mousemove", onMove);
     map.on("mouseout", onLeave);
+    map.on("movestart", onLeave);
     map.on("click", onClick);
     return () => {
       map.off("mousemove", onMove);
       map.off("mouseout", onLeave);
+      map.off("movestart", onLeave);
+      onLeave();
       map.off("click", onClick);
     };
   }, [map, navigate, setListOrigin, setHere, setDrawn]);
@@ -448,6 +503,7 @@ function MapWorkspace() {
   };
 
   // Изображение карты с легендой и источниками.
+  const sharedParams = viewParams(search, catalogQuery.data ? visible : undefined, opacity, workDay, here);
   const [saving, setSaving] = useState(false);
   const saveImage = async () => {
     if (!map) {
@@ -529,7 +585,7 @@ function MapWorkspace() {
         ]);
         map.easeTo({
           center: target,
-          animate: !document.documentElement.hasAttribute("data-motion-off"),
+          animate: motionAllowed(),
           duration: 180,
         });
       });
@@ -563,7 +619,7 @@ function MapWorkspace() {
           [Math.max(...x), Math.max(...y)],
         ],
         {
-          animate: !document.documentElement.hasAttribute("data-motion-off"),
+          animate: motionAllowed(),
           padding: { left: 44, top: 26, right, bottom },
           duration: 320,
           maxZoom: 17,
@@ -608,6 +664,13 @@ function MapWorkspace() {
 
   return (
     <div className={s.workspace} data-map-card={cardOpen}>
+      {share && (
+        <ShareView
+          link={share}
+          notice={drawn ? "Измерения и контуры, нарисованные на карте, останутся у вас." : undefined}
+          close={() => setShare(undefined)}
+        />
+      )}
       <Modal
         isOpen={!!manual}
         onOpenChange={(v) => {
@@ -651,34 +714,11 @@ function MapWorkspace() {
           )}
           <ViewsMenu
             page="map"
-            params={{
-              c: search.c,
-              z: search.z,
-              l: search.l,
-              day: search.day,
-              ft: search.ft,
-              fc: search.fc,
-              fm: search.fm,
-            }}
+            params={sharedParams}
             onApply={(p) => {
               clearTools();
-              const c = parseCenter(typeof p.c === "string" ? p.c : undefined);
-              const z = typeof p.z === "number" ? p.z : undefined;
-              if (map && c) {
-                map.jumpTo({ center: c, zoom: z ?? map.getZoom() });
-              }
-              void navigate({
-                search: {
-                  c: typeof p.c === "string" ? p.c : undefined,
-                  z,
-                  day: typeof p.day === "number" ? p.day : undefined,
-                  l: typeof p.l === "string" ? p.l : undefined,
-                  ft: typeof p.ft === "string" ? p.ft : undefined,
-                  fc: typeof p.fc === "number" ? p.fc : undefined,
-                  fm: typeof p.fm === "number" ? p.fm : undefined,
-                },
-                replace: true,
-              });
+              const view = mapSearchSchema.parse(p);
+              void navigate({ search: view, replace: true });
             }}
           />
         </div>
@@ -717,6 +757,14 @@ function MapWorkspace() {
                     visible={visible}
                     zoom={zoom}
                     onToggle={toggleLayer}
+                    onOpacityEnd={() => {
+                      const alpha = encodeOpacity(useOpacity.getState().opacity);
+                      void navigate({
+                        search: (prev: MapSearch) => ({ ...prev, alpha }),
+                        replace: true,
+                        resetScroll: false,
+                      });
+                    }}
                   />
                 </>
               ),
@@ -813,24 +861,26 @@ function MapWorkspace() {
                         });
                       if (key === "removePin") return;
                       map.easeTo({
-                        animate: !document.documentElement.hasAttribute("data-motion-off"),
+                        animate: motionAllowed(),
                         ...DEFAULT_VIEW,
                         duration: 350,
                       });
                       return;
                     }
                     const c = map.getCenter();
-                    const url = new URL(location.href);
-                    url.searchParams.delete("open");
-                    url.searchParams.delete("background");
-                    url.searchParams.delete("archive");
-                    if (here) {
-                      url.searchParams.set("pin", formatCenter(...here));
-                      url.searchParams.delete("pt");
+                    const link =
+                      "/map" +
+                      defaultStringifySearch({
+                        ...sharedParams,
+                        c: formatCenter(c.lng, c.lat),
+                        z: Number(map.getZoom().toFixed(2)),
+                      });
+                    if (key === "project") {
+                      if (!catalogQuery.data) toast.error("Список слоёв недоступен. Повторите после загрузки карты.");
+                      else setShare(link);
+                      return;
                     }
-                    url.searchParams.set("c", formatCenter(c.lng, c.lat));
-                    url.searchParams.set("z", map.getZoom().toFixed(2));
-                    const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : url.href;
+                    const text = key === "coords" ? c.lat.toFixed(5) + ", " + c.lng.toFixed(5) : location.origin + link;
                     const fallback = () =>
                       setManual({ label: key === "coords" ? "Координаты центра" : "Ссылка на карту", value: text });
                     if (!navigator.clipboard) {
@@ -869,6 +919,10 @@ function MapWorkspace() {
                   <MenuItem id="reset" textValue="Вернуть общий вид Москвы" className={menuItemClass}>
                     <LocateFixed size={16} aria-hidden />
                     <span>Вернуть общий вид Москвы</span>
+                  </MenuItem>
+                  <MenuItem id="project" textValue="Добавить карту в проект" className={menuItemClass}>
+                    <FolderPlus size={16} aria-hidden />
+                    <span>Добавить карту в проект</span>
                   </MenuItem>
                   <MenuItem id="link" textValue="Скопировать ссылку на карту" className={menuItemClass}>
                     <Link2 size={16} aria-hidden />

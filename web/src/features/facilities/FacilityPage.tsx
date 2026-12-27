@@ -14,6 +14,7 @@ import { layerStates } from "../map/state";
 import { Actions, facilityArt, Sections, useFacilityTab } from "./FacilityDrawer";
 import s from "./facilities.module.css";
 import { confidenceLevel } from "./labels";
+import { Versions } from "./Versions";
 
 type Card = Schemas["FacilityCard"];
 
@@ -63,6 +64,7 @@ function Facility({ facilityId }: { facilityId: string }) {
               </Badge>
             </div>
             <Sections c={c} key={facilityId} tab={tab} onChange={setTab} />
+            <Versions id={facilityId} />
           </Section>
           <div>
             <MiniMap c={c} />

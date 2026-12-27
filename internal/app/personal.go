@@ -72,6 +72,16 @@ func (s *personal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = s.sendTest(ctx, p)
 	case !p.Has(identity.PermMapView):
 		err = problem.Forbidden
+	case r.PathValue("id") != "":
+		err = s.watch(w, r, uid)
+	case r.URL.Path == "/api/address-check":
+		s.checkAddresses(w, r)
+		return
+	case r.PathValue("section") != "":
+		err = s.registry(w, r, p)
+		if err == nil {
+			return
+		}
 	case r.Method == "GET":
 		var items []material
 		items, err = s.list(ctx, uid)

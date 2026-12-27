@@ -199,7 +199,7 @@ func (s *Source) Load(ctx context.Context, env ingest.LoadEnv) (ingest.LoadStats
 	}
 
 	ref := Ref{Path: env.Snapshot.Path, Version: env.Snapshot.SHA256[:12], Build: env.Snapshot.Version}
-	if err := writePointer(filepath.Join(s.cfg.DataDir, filepath.FromSlash(PointerFile)), ref); err != nil {
+	if err := env.StageFile(filepath.Join(s.cfg.DataDir, filepath.FromSlash(PointerFile)), func(dst string) error { return writePointer(dst, ref) }); err != nil {
 		return nil, err
 	}
 	//nolint:gosec // число тайлов архива помещается в int64

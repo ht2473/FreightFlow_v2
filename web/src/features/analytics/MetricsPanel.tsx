@@ -40,6 +40,13 @@ export function MetricsPanel({
   );
   const open = useTerritoryOpen(level);
   const { shown, more, mapId, jump } = useRows(values.data?.values ?? []);
+  if (metrics.isPending) return <Skeleton height={320} />;
+  if (metrics.error && !metrics.data)
+    return (
+      <div role="alert" className="notice notice-error">
+        {problemMessage(metrics.error)}
+      </div>
+    );
   const fmt = (v: number) => metricValue(v, def);
 
   return (
@@ -66,6 +73,8 @@ export function MetricsPanel({
         <div className="notice notice-error" role="alert">
           {problemMessage(values.error)}
         </div>
+      ) : !code ? (
+        <EmptyState title="Для этого уровня нет показателей" />
       ) : values.isPending ? (
         <Skeleton height={240} />
       ) : (values.data?.values.length ?? 0) === 0 ? (
@@ -73,7 +82,7 @@ export function MetricsPanel({
       ) : (
         <div className={mapLevels.includes(level) ? s.layout : undefined}>
           <div className={s.tableScroll}>
-            {mapLevels.includes(level) && geo.data ? jump : null}
+            {mapLevels.includes(level) && (geo.data || geo.isPending) ? jump : null}
             <table className={`${t.table} ${s.ranking}`} aria-label={`Рейтинг: ${def?.title ?? ""}`}>
               <thead>
                 <tr>
@@ -119,7 +128,9 @@ export function MetricsPanel({
                 onSelect={open}
               />
             ) : (
-              <Skeleton height={520} />
+              <div id={mapId} tabIndex={-1}>
+                {geo.error ? <p role="alert">{problemMessage(geo.error)}</p> : <Skeleton height={520} />}
+              </div>
             ))}
         </div>
       )}

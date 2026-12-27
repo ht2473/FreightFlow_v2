@@ -5055,15 +5055,15 @@ func (s *FacilityCardFootprint) init() FacilityCardFootprint {
 type FacilityCardOsmType string
 
 const (
-	FacilityCardOsmTypeFalse FacilityCardOsmType = "false"
-	FacilityCardOsmTypeW     FacilityCardOsmType = "W"
-	FacilityCardOsmTypeR     FacilityCardOsmType = "R"
+	FacilityCardOsmTypeN FacilityCardOsmType = "N"
+	FacilityCardOsmTypeW FacilityCardOsmType = "W"
+	FacilityCardOsmTypeR FacilityCardOsmType = "R"
 )
 
 // AllValues returns all FacilityCardOsmType values.
 func (FacilityCardOsmType) AllValues() []FacilityCardOsmType {
 	return []FacilityCardOsmType{
-		FacilityCardOsmTypeFalse,
+		FacilityCardOsmTypeN,
 		FacilityCardOsmTypeW,
 		FacilityCardOsmTypeR,
 	}
@@ -5072,7 +5072,7 @@ func (FacilityCardOsmType) AllValues() []FacilityCardOsmType {
 // MarshalText implements encoding.TextMarshaler.
 func (s FacilityCardOsmType) MarshalText() ([]byte, error) {
 	switch s {
-	case FacilityCardOsmTypeFalse:
+	case FacilityCardOsmTypeN:
 		return []byte(s), nil
 	case FacilityCardOsmTypeW:
 		return []byte(s), nil
@@ -5086,8 +5086,8 @@ func (s FacilityCardOsmType) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *FacilityCardOsmType) UnmarshalText(data []byte) error {
 	switch FacilityCardOsmType(data) {
-	case FacilityCardOsmTypeFalse:
-		*s = FacilityCardOsmTypeFalse
+	case FacilityCardOsmTypeN:
+		*s = FacilityCardOsmTypeN
 		return nil
 	case FacilityCardOsmTypeW:
 		*s = FacilityCardOsmTypeW
@@ -10280,11 +10280,13 @@ func (s *Notification) SetCreatedAt(val time.Time) {
 type NotificationKind string
 
 const (
-	NotificationKindAlertCreated  NotificationKind = "alert_created"
-	NotificationKindAlertAssigned NotificationKind = "alert_assigned"
-	NotificationKindReportReady   NotificationKind = "report_ready"
-	NotificationKindReportFailed  NotificationKind = "report_failed"
-	NotificationKindTest          NotificationKind = "test"
+	NotificationKindAlertCreated    NotificationKind = "alert_created"
+	NotificationKindAlertAssigned   NotificationKind = "alert_assigned"
+	NotificationKindReportReady     NotificationKind = "report_ready"
+	NotificationKindReportFailed    NotificationKind = "report_failed"
+	NotificationKindWorkspace       NotificationKind = "workspace"
+	NotificationKindFacilityChanged NotificationKind = "facility_changed"
+	NotificationKindTest            NotificationKind = "test"
 )
 
 // AllValues returns all NotificationKind values.
@@ -10294,6 +10296,8 @@ func (NotificationKind) AllValues() []NotificationKind {
 		NotificationKindAlertAssigned,
 		NotificationKindReportReady,
 		NotificationKindReportFailed,
+		NotificationKindWorkspace,
+		NotificationKindFacilityChanged,
 		NotificationKindTest,
 	}
 }
@@ -10308,6 +10312,10 @@ func (s NotificationKind) MarshalText() ([]byte, error) {
 	case NotificationKindReportReady:
 		return []byte(s), nil
 	case NotificationKindReportFailed:
+		return []byte(s), nil
+	case NotificationKindWorkspace:
+		return []byte(s), nil
+	case NotificationKindFacilityChanged:
 		return []byte(s), nil
 	case NotificationKindTest:
 		return []byte(s), nil
@@ -10330,6 +10338,12 @@ func (s *NotificationKind) UnmarshalText(data []byte) error {
 		return nil
 	case NotificationKindReportFailed:
 		*s = NotificationKindReportFailed
+		return nil
+	case NotificationKindWorkspace:
+		*s = NotificationKindWorkspace
+		return nil
+	case NotificationKindFacilityChanged:
+		*s = NotificationKindFacilityChanged
 		return nil
 	case NotificationKindTest:
 		*s = NotificationKindTest
@@ -10492,7 +10506,7 @@ type NotificationSettingsEmailMode string
 const (
 	NotificationSettingsEmailModeInstant NotificationSettingsEmailMode = "instant"
 	NotificationSettingsEmailModeDigest  NotificationSettingsEmailMode = "digest"
-	NotificationSettingsEmailModeFalse   NotificationSettingsEmailMode = "false"
+	NotificationSettingsEmailModeOff     NotificationSettingsEmailMode = "off"
 )
 
 // AllValues returns all NotificationSettingsEmailMode values.
@@ -10500,7 +10514,7 @@ func (NotificationSettingsEmailMode) AllValues() []NotificationSettingsEmailMode
 	return []NotificationSettingsEmailMode{
 		NotificationSettingsEmailModeInstant,
 		NotificationSettingsEmailModeDigest,
-		NotificationSettingsEmailModeFalse,
+		NotificationSettingsEmailModeOff,
 	}
 }
 
@@ -10511,7 +10525,7 @@ func (s NotificationSettingsEmailMode) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case NotificationSettingsEmailModeDigest:
 		return []byte(s), nil
-	case NotificationSettingsEmailModeFalse:
+	case NotificationSettingsEmailModeOff:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -10527,8 +10541,8 @@ func (s *NotificationSettingsEmailMode) UnmarshalText(data []byte) error {
 	case NotificationSettingsEmailModeDigest:
 		*s = NotificationSettingsEmailModeDigest
 		return nil
-	case NotificationSettingsEmailModeFalse:
-		*s = NotificationSettingsEmailModeFalse
+	case NotificationSettingsEmailModeOff:
+		*s = NotificationSettingsEmailModeOff
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

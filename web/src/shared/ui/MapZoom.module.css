@@ -39,3 +39,14 @@
     height: 44px;
   }
 }
+
+@container (height < 248px) {
+  .controls {
+    flex-direction: row;
+    top: 6px;
+    right: 6px;
+  }
+  .controls > button + button {
+    box-shadow: -1px 0 var(--line);
+  }
+}

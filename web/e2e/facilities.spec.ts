@@ -66,7 +66,7 @@ test("реестр: фасеты, сортировка, страницы, кар
 
   // Полная карточка: те же вкладки и мини-карта объекта.
   await table.getByRole("row").nth(1).getByRole("button").first().click();
-  await page.getByRole("dialog").getByRole("link", { name: "Открыть карточку полностью" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Развернуть карточку полностью" }).click();
   await expect(page).toHaveURL(/\/facilities\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("tab", { name: "Доступность" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("region", { name: "Карта объекта" }).locator(".maplibregl-canvas")).toBeVisible();

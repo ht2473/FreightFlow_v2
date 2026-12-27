@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from "@tanstack/react-router";
 import { alertsSearchSchema } from "@/features/alerts/search";
 import { analyticsSearchSchema } from "@/features/analytics/search";
+import { atlasSearchSchema } from "@/features/cartography/view";
 import { compareSearchSchema, facilitySearchSchema } from "@/features/facilities/search";
 import { mapSearchSchema } from "@/features/map/state";
 import { networkSearchSchema } from "@/features/network/search";
@@ -97,6 +98,32 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/quality",
+    component: lazyRouteComponent(() => import("@/features/data/QualityPage"), "QualityPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/cartography",
+    validateSearch: atlasSearchSchema,
+    component: lazyRouteComponent(() => import("@/features/cartography/AtlasPage"), "AtlasPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/fleet",
+    component: lazyRouteComponent(() => import("@/features/fleet/FleetPage")),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/modeling",
+    component: lazyRouteComponent(() => import("@/features/modeling/ModelingPage")),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/forecasting",
+    component: lazyRouteComponent(() => import("@/features/forecasting/ForecastPage")),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/research",
     component: lazyRouteComponent(() => import("@/features/research/ResearchPage"), "ResearchPage"),
   }),
@@ -104,6 +131,7 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: "/search",
     validateSearch: (search: Record<string, unknown>) => ({
+      ...(search.batch === "xlsx" ? { batch: "xlsx" } : {}),
       q: typeof search.q === "string" ? search.q.slice(0, 300) : undefined,
     }),
     component: lazyRouteComponent(() => import("@/features/search/SearchPage"), "SearchPage"),

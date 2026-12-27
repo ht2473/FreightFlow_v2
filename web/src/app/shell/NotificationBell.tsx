@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   Bell,
   BellOff,
+  Building2,
   CheckCheck,
   FileCheck2,
   FileWarning,
@@ -13,6 +14,7 @@ import {
   MailOpen,
   Trash2,
   TriangleAlert,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from "react-aria-components";
@@ -22,6 +24,7 @@ import { ago } from "@/shared/format";
 import { Button, iconButtonClass, popoverClass } from "@/shared/ui";
 import { PopoverTitle } from "@/shared/ui/overlays";
 import { toast } from "@/shared/ui/toast";
+import { useDebounced } from "@/shared/useDebounced";
 import s from "./shell.module.css";
 
 interface NotificationEvent {
@@ -41,13 +44,18 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState("all");
   const [confirm, setConfirm] = useState<Confirmation>();
+  const [query, setQuery] = useState("");
+  const q = useDebounced(open ? query.trim() : "");
+  const filtering = Boolean(q || query.trim());
   const archive = mode === "archive";
   const list = useInfiniteQuery({
-    queryKey: ["get", "/me/notifications", mode],
+    queryKey: ["get", "/me/notifications", mode, q],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) => {
       const { data, error } = await fetchClient.GET("/me/notifications", {
-        params: { query: { limit: 20, cursor: pageParam, archived: archive, unread: mode === "unread" } },
+        params: {
+          query: { q: q || undefined, limit: 20, cursor: pageParam, archived: archive, unread: mode === "unread" },
+        },
         signal,
       });
       if (!data || error) throw error ?? new Error();
@@ -96,8 +104,10 @@ export function NotificationBell() {
       onOpenChange={(value) => {
         setOpen(value);
         setConfirm(undefined);
-        if (!value) setMode("all");
-        else void refresh();
+        if (!value) {
+          setMode("all");
+          setQuery("");
+        } else void refresh();
       }}
     >
       <AriaButton className={`${iconButtonClass} ${s.bell}`} aria-label={label}>
@@ -110,6 +120,7 @@ export function NotificationBell() {
             title="Уведомления"
             close={() => {
               setOpen(false);
+              setQuery("");
               setMode("all");
               setConfirm(undefined);
             }}
@@ -184,7 +195,23 @@ export function NotificationBell() {
             </div>
           ) : (
             <>
-              {!list.isError && items.length > 0 && (
+              <div className={s.inboxFilter}>
+                <input
+                  className="input"
+                  type="search"
+                  aria-label="Поиск уведомлений"
+                  placeholder="Поиск по заголовку и тексту"
+                  maxLength={120}
+                  value={query}
+                  onChange={(e) => setQuery(e.currentTarget.value)}
+                />
+                {query && (
+                  <Button size="sm" onPress={() => setQuery("")}>
+                    Сбросить
+                  </Button>
+                )}
+              </div>
+              {!filtering && !list.isError && items.length > 0 && (
                 <div className={s.inboxButtons}>
                   {!archive && unread > 0 && (
                     <Button size="sm" isDisabled={read.isPending} onPress={() => update("read")}>
@@ -226,15 +253,17 @@ export function NotificationBell() {
                     <Inbox size={26} aria-hidden />
                   )}
                   <div>
-                    {archive
-                      ? "Архив пуст"
-                      : mode === "unread"
-                        ? "Все уведомления прочитаны"
-                        : "Входящих уведомлений нет"}
+                    {q
+                      ? "По вашему запросу ничего не найдено"
+                      : archive
+                        ? "Архив пуст"
+                        : mode === "unread"
+                          ? "Все уведомления прочитаны"
+                          : "Входящих уведомлений нет"}
                   </div>
                 </div>
               ) : (
-                <ul key={mode} className={s.notificationList}>
+                <ul key={mode + ":" + q} className={s.notificationList}>
                   {items.map((n) => (
                     <li key={n.id}>
                       <button
@@ -246,14 +275,35 @@ export function NotificationBell() {
                           if (!n.readAt) {
                             update("read", n.id);
                           }
-                          if (!n.alertId && !n.link?.startsWith("/reports?")) {
+                          const objectId =
+                            n.kind === "facility_changed" && n.link?.match(/^\/facilities\/([a-f0-9-]{36})$/)?.[1];
+                          if (
+                            !objectId &&
+                            !n.alertId &&
+                            !n.link?.startsWith("/reports?") &&
+                            !n.link?.startsWith("/workspaces?")
+                          ) {
                             setExpanded((prev) => (prev === n.id ? "" : n.id));
                             return;
                           }
                           setOpen(false);
+                          setQuery("");
                           setMode("all");
-                          if (n.alertId) {
+                          if (objectId) {
+                            void navigate({ to: "/facilities/$facilityId", params: { facilityId: objectId } });
+                          } else if (n.alertId) {
                             void navigate({ to: "/alerts", search: { alert: n.alertId } });
+                          } else if (n.link?.startsWith("/workspaces?")) {
+                            const params = new URLSearchParams(n.link.slice("/workspaces?".length));
+                            const focus = params.get("focus");
+                            void navigate({
+                              to: "/workspaces",
+                              search: {
+                                space: params.get("space") ?? undefined,
+                                project: params.get("project") ?? undefined,
+                                focus: focus === "chat" || focus === "materials" ? focus : undefined,
+                              },
+                            });
                           } else if (n.link?.startsWith("/reports?")) {
                             const report = new URLSearchParams(n.link.slice("/reports?".length)).get("report");
                             void navigate({ to: "/reports", search: { report: report ?? undefined } });
@@ -261,7 +311,11 @@ export function NotificationBell() {
                         }}
                       >
                         <span className={s.notificationText}>
-                          {n.kind === "report_ready" ? (
+                          {n.kind === "workspace" ? (
+                            <Users size={17} aria-hidden />
+                          ) : n.kind === "facility_changed" ? (
+                            <Building2 size={17} aria-hidden />
+                          ) : n.kind === "report_ready" ? (
                             <FileCheck2 size={17} aria-hidden />
                           ) : n.kind === "report_failed" ? (
                             <FileWarning size={17} aria-hidden />
@@ -278,11 +332,15 @@ export function NotificationBell() {
                           {expanded === n.id ? new Date(n.createdAt).toLocaleString("ru-RU") : ago(n.createdAt)}{" "}
                           {n.alertId
                             ? " · Открыть алерт"
-                            : n.link?.startsWith("/reports?")
-                              ? " · К отчёту"
-                              : expanded === n.id
-                                ? " · Свернуть"
-                                : " · Точное время"}
+                            : n.kind === "facility_changed" && n.link
+                              ? " · К объекту"
+                              : n.link?.startsWith("/workspaces?")
+                                ? " · В пространство"
+                                : n.link?.startsWith("/reports?")
+                                  ? " · К отчёту"
+                                  : expanded === n.id
+                                    ? " · Свернуть"
+                                    : " · Точное время"}
                         </span>
                       </button>
                       <div className={s.inboxButtons}>

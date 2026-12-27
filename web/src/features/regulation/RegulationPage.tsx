@@ -60,9 +60,9 @@ function Regulation() {
           <CargoFrame frame={o.cargoFrame} />
         </>
       )}
-      <Signs />
-      <Passes />
-      <Permits />
+      <Signs defer={overview.isPending} />
+      <Passes defer={overview.isPending} />
+      <Permits defer={overview.isPending} />
       {o && <Documents docs={o.documents} pages={o.pages} />}
     </>
   );
@@ -261,10 +261,11 @@ function CargoFrame({ frame }: { frame: Schemas["CargoFrame"] }) {
   );
 }
 
-function Signs() {
+function Signs({ defer }: { defer: boolean }) {
   const q = $api.useQuery("get", "/regulation/signs");
   const d = q.data;
   const source = "реестр дорожных знаков Москвы (data.mos.ru), OpenStreetMap";
+  if (defer) return null;
   return (
     <Section
       title="Знаки и ограничения"
@@ -342,7 +343,7 @@ function colorFor(zone: string): string {
   return zoneColor[zone];
 }
 
-function Passes() {
+function Passes({ defer }: { defer: boolean }) {
   const q = $api.useQuery("get", "/regulation/passes");
   const charts = useMemo(() => {
     const series = q.data?.series ?? [];
@@ -378,6 +379,7 @@ function Passes() {
     return { labels: months.map(monthLabel), valid, flow };
   }, [q.data]);
 
+  if (defer) return null;
   return (
     <Section
       title="Пропуска грузового транспорта"
@@ -407,7 +409,7 @@ function Passes() {
   );
 }
 
-function Permits() {
+function Permits({ defer }: { defer: boolean }) {
   const q = $api.useQuery("get", "/regulation/permits");
   const d = q.data;
   const chart = useMemo(() => {
@@ -427,6 +429,7 @@ function Permits() {
       ] as ChartSeries[],
     };
   }, [d]);
+  if (defer) return null;
   return (
     <Section
       title="Спецразрешения на тяжеловесные и крупногабаритные ТС"

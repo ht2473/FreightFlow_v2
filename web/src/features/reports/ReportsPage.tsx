@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { CalendarClock, Download, Eye, FileSpreadsheet, FileText, Plus } from "lucide-react";
+import { CalendarClock, Download, Eye, FileSpreadsheet, FileText, Plus, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { ShareButton } from "@/features/workspaces/ShareButton";
@@ -77,6 +77,7 @@ function Reports() {
   const creator = can(me.data, "reports.create");
   // Ссылка «Отчёт» из карточки: /reports?template=facility&facilityId=… открывает форму.
   const [creating, setCreating] = useState(!!search.template && creator);
+  const [repeat, setRepeat] = useState<Report>();
   const tab = creator ? (search.tab ?? "reports") : "reports";
   return (
     <>
@@ -97,15 +98,33 @@ function Reports() {
         selected={tab}
         onChange={(id) => void navigate({ search: { tab: id === "schedules" ? "schedules" : undefined } })}
         items={[
-          { id: "reports", title: "Мои отчёты", content: <ReportList highlight={search.report} /> },
+          {
+            id: "reports",
+            title: "Мои отчёты",
+            content: (
+              <ReportList
+                highlight={search.report}
+                repeat={
+                  creator
+                    ? (r) => {
+                        setRepeat(r);
+                        setCreating(true);
+                      }
+                    : undefined
+                }
+              />
+            ),
+          },
           ...(creator ? [{ id: "schedules", title: "Расписания", content: <Schedules /> }] : []),
         ]}
       />
       {creating && (
         <CreateReport
           initial={search}
+          repeat={repeat}
           onClose={() => {
             setCreating(false);
+            setRepeat(undefined);
             if (search.template) {
               void navigate({ search: {} });
             }
@@ -116,7 +135,7 @@ function Reports() {
   );
 }
 
-function ReportList({ highlight }: { highlight?: string }) {
+function ReportList({ highlight, repeat }: { highlight?: string; repeat?: (r: Report) => void }) {
   const qc = useQueryClient();
   const list = $api.useQuery(
     "get",
@@ -231,6 +250,12 @@ function ReportList({ highlight }: { highlight?: string }) {
                     <Eye size={14} aria-hidden />
                   </a>
                   {r.status === "done" && <ShareButton kind="report" id={r.id} title={r.title} />}
+                  {repeat && r.status !== "queued" && r.status !== "running" && (
+                    <Button size="sm" onPress={() => repeat(r)} aria-label={`Повторить отчёт «${r.title}»`}>
+                      <RotateCw size={14} aria-hidden />
+                      Повторить
+                    </Button>
+                  )}
                   <ConfirmDelete
                     label={`Удалить «${r.title}»`}
                     description="Файл и запись об отчёте будут удалены. Расписание сохранится."
@@ -267,7 +292,13 @@ function ParamFields({
   const profiles = $api.useQuery("get", "/routing/profiles", {}, { enabled: names.has("profile"), staleTime: 300_000 });
   const scenarios = $api.useQuery("get", "/scenarios", {}, { enabled: names.has("scenarioId") });
   const runs = $api.useQuery("get", "/site-selection/runs", {}, { enabled: names.has("siteRunId") });
-  const [facilityName, setFacilityName] = useState("");
+  const selected = $api.useQuery(
+    "get",
+    "/facilities/{facilityId}",
+    { params: { path: { facilityId: values.facilityId ?? "" } } },
+    { enabled: names.has("facilityId") && !!values.facilityId, staleTime: 60000 },
+  );
+  const selectedFacility = selected.data?.facility;
   const set = (k: string, v: string) => onChange({ ...values, [k]: v });
   if (!template) {
     return null;
@@ -286,12 +317,14 @@ function ParamFields({
                       toast.error("Выберите объект реестра");
                       return;
                     }
-                    setFacilityName(pl.title);
+
                     set(p.name, pl.ref);
                   }}
                 />
                 <p className="muted">
-                  {values.facilityId ? `Выбран: ${facilityName || "объект из карточки"}` : "Объект не выбран"}
+                  {values.facilityId
+                    ? `Выбран: ${selectedFacility?.name || selectedFacility?.address || (selected.isPending ? "загрузка…" : values.facilityId)}`
+                    : "Объект не выбран"}
                 </p>
               </div>
             );
@@ -422,12 +455,13 @@ function cleanParams(template: Template | undefined, values: Record<string, stri
   return out;
 }
 
-function CreateReport({ initial, onClose }: { initial: ReportsSearch; onClose: () => void }) {
+function CreateReport({ initial, repeat, onClose }: { initial: ReportsSearch; repeat?: Report; onClose: () => void }) {
   const qc = useQueryClient();
   const templates = $api.useQuery("get", "/report-templates", {}, { staleTime: 300_000 });
-  const [code, setCode] = useState<string | null>(initial.template ?? null);
-  const [format, setFormat] = useState<Format>("pdf");
+  const [code, setCode] = useState<string | null>(repeat?.template ?? initial.template ?? null);
+  const [format, setFormat] = useState<Format>(repeat?.format ?? "pdf");
   const [values, setValues] = useState<Record<string, string>>(() => {
+    if (repeat) return { ...repeat.params };
     const { tab: _t, report: _r, template: _tpl, ...rest } = initial;
     return Object.fromEntries(Object.entries(rest).filter(([, v]) => v)) as Record<string, string>;
   });
@@ -442,8 +476,12 @@ function CreateReport({ initial, onClose }: { initial: ReportsSearch; onClose: (
     <Modal
       isOpen
       onOpenChange={(open) => !open && onClose()}
-      title="Новый отчёт"
-      description={template?.description}
+      title={repeat ? "Повторить отчёт" : "Новый отчёт"}
+      description={
+        repeat
+          ? `Параметры отчёта от ${dateTime(repeat.createdAt)}. Проверьте их перед запуском. Новый файл будет создан отдельно.`
+          : template?.description
+      }
       actions={
         <>
           <Button variant="ghost" onPress={onClose}>

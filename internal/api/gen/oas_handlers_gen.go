@@ -17054,6 +17054,10 @@ func (s *Server) handleListNotificationsRequest(args [0]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
 					Name: "archived",
 					In:   "query",
 				}: params.Archived,

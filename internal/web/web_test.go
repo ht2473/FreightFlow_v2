@@ -132,16 +132,18 @@ func expectRedirect(t *testing.T, resp *http.Response, location string) {
 func TestSafeNext(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"/%2Fexample.org":      "/",
-		"/%5Cexample.org":      "/",
-		"/%09/example.org":     "/",
-		"/network?trip=a%2Fb":  "/network?trip=a%2Fb",
-		"":                     "/",
-		"/map?layer=works":     "/map?layer=works",
-		"//evil.example":       "/",
-		"/\\evil.example":      "/",
-		"https://evil.example": "/",
-		"map":                  "/",
+		"/map?year=2026&layer=works": "/map?year=2026&layer=works",
+		"/map#section":               "/map",
+		"/%2Fexample.org":            "/",
+		"/%5Cexample.org":            "/",
+		"/%09/example.org":           "/",
+		"/network?trip=a%2Fb":        "/network?trip=a%2Fb",
+		"":                           "/",
+		"/map?layer=works":           "/map?layer=works",
+		"//evil.example":             "/",
+		"/\\evil.example":            "/",
+		"https://evil.example":       "/",
+		"map":                        "/",
 	}
 	for in, want := range cases {
 		if got := safeNext(in); got != want {
@@ -186,6 +188,10 @@ func TestLogin(t *testing.T) {
 	}
 
 	// Вошедшего пользователя страница входа отправляет дальше.
+	for _, next := range []string{"https://example.org", "//example.org", "/%2Fexample.org", "/%5Cexample.org"} {
+		resp, _ = get(t, c, f.srv.URL+"/login?next="+url.QueryEscape(next))
+		expectRedirect(t, resp, "/")
+	}
 	resp, _ = get(t, c, f.srv.URL+"/login?next=/profile")
 	expectRedirect(t, resp, "/profile")
 }
@@ -226,6 +232,10 @@ func TestAdminSetsUpSecondFactor(t *testing.T) {
 	}
 
 	// Повторное открытие страницы не меняет секрет и не отключает защиту.
+	for _, next := range []string{"https://example.org", "//example.org", "/%2Fexample.org", "/%5Cexample.org"} {
+		resp, _ = get(t, c, f.srv.URL+"/setup-2fa?next="+url.QueryEscape(next))
+		expectRedirect(t, resp, "/")
+	}
 	resp, _ = get(t, c, f.srv.URL+"/setup-2fa?next=/profile")
 	expectRedirect(t, resp, "/profile")
 	res, err := f.identity.Authenticate(context.Background(), admin.Email, testPassword, identity.RequestMeta{})

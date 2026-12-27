@@ -186,7 +186,7 @@ function Workspace({ pathname }: { pathname: string }) {
           <BackControl />
           <div className={s.crumb}>
             {!compact && <span>Москва / </span>}
-            <b>{title}</b>
+            <b>{compact && pathname === "/forecasting" ? "Прогнозы" : title}</b>
           </div>
           <AriaButton
             aria-label={compact ? "Поиск по системе" : "Поиск по системе Ctrl K"}
