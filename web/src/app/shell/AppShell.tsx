@@ -43,7 +43,8 @@ import { startTour, Tour } from "./Tour";
 
 /** Оболочка рабочего пространства: меню разделов, верхняя строка, содержимое. */
 export function AppShell() {
-  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  // Меняем размеры рабочей области вместе со страницей, когда её модуль уже загружен.
+  const pathname = useRouterState({ select: (st) => st.matches.at(-1)?.pathname ?? st.location.pathname });
   // Страница печати отчёта — без меню, шапки и событий: её печатает служба pdf.
   if (pathname.startsWith("/print/")) {
     return <Outlet />;
@@ -54,8 +55,9 @@ export function AppShell() {
 function Workspace({ pathname }: { pathname: string }) {
   const me = useMe();
   const notice = useQuery({
-    queryKey: ["workspace-notice", me.data?.id],
-    enabled: !!me.data?.id,
+    // Загружаем объявление одновременно с профилем, до первой разметки страницы.
+    queryKey: ["workspace-notice"],
+    enabled: !me.isError,
     staleTime: 30000,
     refetchInterval: 60000,
     retry: false,
@@ -202,13 +204,16 @@ function Workspace({ pathname }: { pathname: string }) {
         </header>
         {!notice.isError &&
           notice.data &&
-          (notice.data.Announcement ||
-            (notice.data.Incidents > 0 && can(user, "audit.view") && pathname !== "/admin/system")) && (
+          (notice.data.Announcement || (notice.data.Incidents > 0 && can(user, "audit.view"))) && (
             <div className={s.notice} role="status">
               {notice.data.Announcement}
-              {notice.data.Incidents > 0 && can(user, "audit.view") && pathname !== "/admin/system" && (
-                <Link to="/admin/system">Система · требуют внимания {notice.data.Incidents} →</Link>
-              )}
+              {notice.data.Incidents > 0 &&
+                can(user, "audit.view") &&
+                (pathname === "/admin/system" ? (
+                  <span>Система · требуют внимания {notice.data.Incidents}</span>
+                ) : (
+                  <Link to="/admin/system">Система · требуют внимания {notice.data.Incidents} →</Link>
+                ))}
             </div>
           )}
         <main id="content" tabIndex={-1} className={fullBleed ? s.contentFull : s.content}>

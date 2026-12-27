@@ -81,6 +81,7 @@ export function mountMap(
         style: init.style,
         center: init.center,
         zoom: init.zoom,
+        pixelRatio: Math.min(window.devicePixelRatio, 2),
         minZoom: MIN_ZOOM,
         maxZoom: 18,
         // Плоская 2D-карта: без поворота и наклона.
@@ -127,6 +128,7 @@ export function mountMap(
 
 /** Отсоединяет карту от страницы. */
 export function unmountMap() {
+  map?.stop();
   container?.remove();
   if (!map) container = null;
 }

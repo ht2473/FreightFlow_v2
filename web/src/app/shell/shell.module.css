@@ -772,3 +772,9 @@
     min-width: 40px;
   }
 }
+
+@media (min-width: 901px) {
+  .content {
+    scrollbar-gutter: stable;
+  }
+}

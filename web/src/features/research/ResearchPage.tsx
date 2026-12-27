@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Bookmark, Download, FolderPen } from "lucide-react";
 import { useState } from "react";
 import { dateTime } from "@/shared/format";
@@ -36,12 +37,10 @@ export function ResearchPage() {
         subtitle="Избранное, заметки и параметры расчётов видны только вам"
         illustration="research"
         actions={
-          list.isPending || all.length > 0 ? (
-            <Button size="sm" isDisabled={!filtered.length} onPress={() => download(filtered)}>
-              <Download size={15} aria-hidden />
-              Скачать выборку JSON
-            </Button>
-          ) : undefined
+          <Button size="sm" isDisabled={!filtered.length} onPress={() => download(filtered)}>
+            <Download size={15} aria-hidden />
+            Скачать выборку JSON
+          </Button>
         }
       />
       <Section
@@ -66,7 +65,7 @@ export function ResearchPage() {
           <Button onPress={() => void list.refetch()}>Не удалось загрузить подборки. Повторить</Button>
         ) : all.length === 0 ? (
           <EmptyState icon={<Bookmark size={20} />} title="Здесь появятся сохранённые материалы">
-            Откройте <a href="/facilities">объект</a>, территорию, маршрут, сценарий или готовый отчёт и нажмите «В
+            Откройте <Link to="/facilities">объект</Link>, территорию, маршрут, сценарий или готовый отчёт и нажмите «В
             подборку». Выберите «Избранное» или создайте свою подборку.
           </EmptyState>
         ) : (

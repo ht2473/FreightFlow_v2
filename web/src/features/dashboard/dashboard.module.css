@@ -36,6 +36,10 @@
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .kpiPlaceholder {
+    height: 118px;
+    overflow: hidden;
+  }
 }
 
 .cell {
