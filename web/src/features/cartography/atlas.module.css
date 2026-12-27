@@ -134,7 +134,8 @@
   overflow: hidden;
 }
 
-.map {
+.map,
+.map > :global(.ff-map) {
   position: absolute;
   inset: 0;
 }

@@ -9,7 +9,16 @@ setWorkerUrl(workerUrl);
 
 export { MapLibreMap };
 
-let map: MapLibreMap | null = null;
+// Тайлы могут прийти после ухода со страницы. Отложим отрисовку, пока карта снова не видна.
+class WorkspaceMap extends MapLibreMap {
+  detached = false;
+
+  override triggerRepaint() {
+    if (!this.detached) super.triggerRepaint();
+  }
+}
+
+let map: WorkspaceMap | null = null;
 let container: HTMLDivElement | null = null;
 let styleReady = false;
 
@@ -68,15 +77,15 @@ export function lockToBounds(m: MapLibreMap): void {
  */
 export function mountMap(
   host: HTMLElement,
-  init: { center: [number, number]; zoom: number; style: StyleSpecification },
+  init: { center: [number, number]; zoom: number; bearing?: number; pitch?: number; style: StyleSpecification },
 ): MapLibreMap | null {
   if (!map || !container) {
     container = document.createElement("div");
     container.className = "ff-map";
     host.appendChild(container);
-    let created: MapLibreMap;
+    let created: WorkspaceMap;
     try {
-      created = new MapLibreMap({
+      created = new WorkspaceMap({
         container,
         style: init.style,
         center: init.center,
@@ -84,9 +93,10 @@ export function mountMap(
         pixelRatio: Math.min(window.devicePixelRatio, 2),
         minZoom: MIN_ZOOM,
         maxZoom: 18,
-        // Плоская 2D-карта: без поворота и наклона.
+        // Жесты поворота и наклона включает только картографическая студия.
         dragRotate: false,
-        pitchWithRotate: false,
+        pitch: init.pitch ?? 0,
+        bearing: init.bearing ?? 0,
         touchPitch: false,
         attributionControl: false,
         locale: { "Map.Title": "Карта" },
@@ -121,14 +131,19 @@ export function mountMap(
   map.stop();
   map.getCanvas().style.cursor = "";
   host.appendChild(container);
+  map.detached = false;
   map.resize();
-  map.jumpTo({ center: init.center, zoom: init.zoom });
+  map.jumpTo({ center: init.center, zoom: init.zoom, pitch: init.pitch ?? 0, bearing: init.bearing ?? 0 });
+  map.triggerRepaint();
   return map;
 }
 
 /** Отсоединяет карту от страницы. */
 export function unmountMap() {
-  map?.stop();
+  if (map) {
+    map.detached = true;
+    map.stop();
+  }
   container?.remove();
   if (!map) container = null;
 }

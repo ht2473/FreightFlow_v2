@@ -1,10 +1,10 @@
 import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { BASEMAP_SOURCE, basemapStyle } from "@/shared/map/basemap";
+import { BASEMAP_SOURCE, basemapStyle, type MapTheme } from "@/shared/map/basemap";
 import { readPalette } from "@/shared/map/dataLayers";
 import { featureHover } from "@/shared/map/featureHover";
-import { DEFAULT_VIEW, lockToBounds, MapLibreMap } from "@/shared/map/instance";
+import { DEFAULT_VIEW, lockToBounds, MapLibreMap, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, useBasemapAvailable } from "@/shared/map/style";
 import { motionAllowed } from "@/shared/motion";
 import { Button } from "@/shared/ui";
@@ -36,6 +36,106 @@ const heights = [
   { color: "#6f79d4", text: "15–40 м" },
   { color: "#5050b5", text: "От 40 м" },
 ];
+
+function atlasStyle(theme: MapTheme, available: boolean) {
+  const style = available ? basemapStyle(theme) : emptyStyle(theme, readPalette());
+  if (available)
+    style.layers.push({
+      id: "city",
+      source: BASEMAP_SOURCE,
+      "source-layer": "buildings",
+      type: "fill-extrusion",
+      minzoom: overviewZoom,
+      layout: { visibility: "none" },
+      filter: [">", ["to-number", ["get", "height"], 0], 0],
+      paint: {
+        "fill-extrusion-height": ["to-number", ["get", "height"], 0],
+        "fill-extrusion-color": ["step", ["to-number", ["get", "height"], 0], "#9dace4", 15, "#6f79d4", 40, "#5050b5"],
+        "fill-extrusion-opacity": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          overviewZoom,
+          0,
+          12,
+          0.23,
+          13.5,
+          0.65,
+          detailZoom,
+          0.8,
+        ],
+      },
+    });
+  for (const id of ["registry", "zone", "user", "draft"]) style.sources[id] = { type: "geojson", data: empty };
+  style.layers.push({
+    id: "heat",
+    type: "heatmap",
+    layout: { visibility: "none" },
+    source: "registry",
+    paint: { "heatmap-radius": 26, "heatmap-opacity": 0.8 },
+  });
+  for (const id of ["user", "zone"]) {
+    const color = id === "user" ? "#b26019" : "#188b86";
+    style.layers.push({
+      id: id + "Fill",
+      source: id,
+      type: "fill",
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: { "fill-color": color, "fill-opacity": 0.16 },
+    });
+    style.layers.push({
+      id: id + "Outline",
+      source: id,
+      type: "line",
+      filter: ["!=", ["geometry-type"], "Point"],
+      paint: { "line-color": color, "line-width": 2 },
+    });
+  }
+  style.layers.push({
+    id: "points",
+    source: "registry",
+    type: "circle",
+    paint: {
+      "circle-color": "#574ce7",
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 3, 14, 7],
+      "circle-stroke-width": 1,
+      "circle-stroke-color": "#fff",
+    },
+  });
+  style.layers.push({
+    id: "pins",
+    source: "user",
+    type: "circle",
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-radius": 6,
+      "circle-color": "#dc7712",
+      "circle-stroke-color": "#fff",
+      "circle-stroke-width": 2,
+    },
+  });
+  style.layers.push({
+    id: "outline",
+    type: "line",
+    source: "draft",
+    filter: ["!=", ["geometry-type"], "Point"],
+    paint: { "line-width": 3, "line-color": "#dd7308", "line-dasharray": [2, 1] },
+  });
+  style.layers.push({
+    id: "nodes",
+    type: "circle",
+    source: "draft",
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-radius": ["case", ["get", "selected"], 9, 5],
+      "circle-color": ["case", ["get", "selected"], "#574ce7", "#dd7308"],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": "#fff",
+    },
+  });
+
+  return style;
+}
 
 export function AtlasMap({
   title,
@@ -83,133 +183,60 @@ export function AtlasMap({
   const available = useBasemapAvailable().data;
   useEffect(() => {
     if (!host.current || available === undefined) return;
+    const style = atlasStyle(theme, available);
+    const camera = view.current ?? DEFAULT_VIEW;
+    const element = host.current;
     let m: MapLibreMap;
-    try {
-      m = new MapLibreMap({
-        container: host.current,
-        style: available ? basemapStyle(theme) : emptyStyle(theme, readPalette()),
-        ...(view.current ?? DEFAULT_VIEW),
-        pixelRatio: Math.min(window.devicePixelRatio, 2),
-        maxZoom: 18,
-        attributionControl: false,
-        locale: { "Map.Title": "Картографическая студия" },
-      });
-    } catch {
-      setError(true);
-      return;
-    }
-    lockToBounds(m);
-    // Подключаем слои до первой отрисовки тайлов, пока стиль ещё не показан.
-    m.once("style.load", () => {
-      if (available)
-        m.addLayer({
-          id: "city",
-          source: BASEMAP_SOURCE,
-          "source-layer": "buildings",
-          type: "fill-extrusion",
-          minzoom: overviewZoom,
-          layout: { visibility: "none" },
-          filter: [">", ["to-number", ["get", "height"], 0], 0],
-          paint: {
-            "fill-extrusion-height": ["to-number", ["get", "height"], 0],
-            "fill-extrusion-color": [
-              "step",
-              ["to-number", ["get", "height"], 0],
-              "#9dace4",
-              15,
-              "#6f79d4",
-              40,
-              "#5050b5",
-            ],
-            "fill-extrusion-opacity": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              overviewZoom,
-              0,
-              12,
-              0.23,
-              13.5,
-              0.65,
-              detailZoom,
-              0.8,
-            ],
-          },
-        });
-      for (const id of ["registry", "zone", "user", "draft"]) m.addSource(id, { type: "geojson", data: empty });
-      m.addLayer({
-        id: "heat",
-        type: "heatmap",
-        layout: { visibility: "none" },
-        source: "registry",
-        paint: { "heatmap-radius": 26, "heatmap-opacity": 0.8 },
-      });
-      for (const id of ["user", "zone"]) {
-        const color = id === "user" ? "#b26019" : "#188b86";
-        m.addLayer({
-          id: id + "Fill",
-          source: id,
-          type: "fill",
-          filter: ["==", ["geometry-type"], "Polygon"],
-          paint: { "fill-color": color, "fill-opacity": 0.16 },
-        });
-        m.addLayer({
-          id: id + "Outline",
-          source: id,
-          type: "line",
-          filter: ["!=", ["geometry-type"], "Point"],
-          paint: { "line-color": color, "line-width": 2 },
-        });
-      }
-      m.addLayer({
-        id: "points",
-        source: "registry",
-        type: "circle",
-        paint: {
-          "circle-color": "#574ce7",
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 3, 14, 7],
-          "circle-stroke-width": 1,
-          "circle-stroke-color": "#fff",
-        },
-      });
-      m.addLayer({
-        id: "pins",
-        source: "user",
-        type: "circle",
-        filter: ["==", ["geometry-type"], "Point"],
-        paint: {
-          "circle-radius": 6,
-          "circle-color": "#dc7712",
-          "circle-stroke-color": "#fff",
-          "circle-stroke-width": 2,
-        },
-      });
-      m.addLayer({
-        id: "outline",
-        type: "line",
-        source: "draft",
-        filter: ["!=", ["geometry-type"], "Point"],
-        paint: { "line-width": 3, "line-color": "#dd7308", "line-dasharray": [2, 1] },
-      });
-      m.addLayer({
-        id: "nodes",
-        type: "circle",
-        source: "draft",
-        filter: ["==", ["geometry-type"], "Point"],
-        paint: {
-          "circle-radius": ["case", ["get", "selected"], 9, 5],
-          "circle-color": ["case", ["get", "selected"], "#574ce7", "#dd7308"],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#fff",
-        },
-      });
-    });
-    m.once("load", () => {
+    let cancel: (() => void) | undefined;
+    const ready = () => {
+      if (!m.getLayer("points")) return;
       setError(false);
       setMap(m);
       onMap?.(m);
-    });
+    };
+    if (onMap) {
+      // Первая карта использует тот же WebGL-контекст, что и остальные разделы.
+      const shared = mountMap(element, { ...camera, style });
+      if (!shared) return () => unmountMap();
+      m = shared;
+      m.dragRotate.enable();
+      m.touchPitch.enable();
+      m.touchZoomRotate.enableRotation();
+      m.keyboard.enableRotation();
+      m.getCanvas().setAttribute("aria-label", "Картографическая студия");
+      cancel = onStyleReady(m, () => {
+        m.setStyle(style, { diff: true });
+        m.on("render", painted);
+        m.triggerRepaint();
+      });
+    } else {
+      try {
+        m = new MapLibreMap({
+          container: element,
+          style,
+          ...camera,
+          pixelRatio: Math.min(window.devicePixelRatio, 2),
+          maxZoom: 18,
+          attributionControl: false,
+          locale: { "Map.Title": "Карта для сравнения" },
+        });
+      } catch {
+        setError(true);
+        return;
+      }
+      lockToBounds(m);
+      m.once("load", ready);
+    }
+    function painted() {
+      if (!m.getLayer("points")) return;
+      m.off("render", painted);
+      ready();
+    }
+    const ratio = m.getPixelRatio();
     return () => {
+      cancel?.();
+      m.off("render", painted);
+      m.off("load", ready);
       view.current = {
         center: m.getCenter().toArray(),
         zoom: m.getZoom(),
@@ -218,7 +245,17 @@ export function AtlasMap({
       };
       onMap?.(null);
       setMap(null);
-      m.remove();
+      if (onMap) {
+        m.dragRotate.disable();
+        m.touchPitch.disable();
+        m.touchZoomRotate.disableRotation();
+        m.keyboard.disableRotation();
+        m.getCanvas().setAttribute("aria-label", "Карта");
+        if (m.getPixelRatio() !== ratio) m.setPixelRatio(ratio);
+        unmountMap();
+      } else {
+        m.remove();
+      }
     };
   }, [theme, available, onMap]);
   useEffect(() => {
@@ -385,6 +422,7 @@ export function AtlasMap({
         basemap: !!available,
         publication: caption !== undefined,
       });
+      if (!host.current?.contains(map.getCanvas())) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(b);
       a.download = "FreightFlow-" + title + ".png";
@@ -393,7 +431,7 @@ export function AtlasMap({
     } catch {
       toast.error("Не удалось сохранить карту");
     } finally {
-      if (map.getCanvas()?.isConnected && map.getPixelRatio() !== ratio) map.setPixelRatio(ratio);
+      if (host.current?.contains(map.getCanvas()) && map.getPixelRatio() !== ratio) map.setPixelRatio(ratio);
       setSaving(false);
     }
   }

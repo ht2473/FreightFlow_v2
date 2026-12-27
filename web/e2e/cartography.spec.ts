@@ -75,3 +75,31 @@ for (const width of [1440, 390]) {
     }
   });
 }
+
+test("Карта и студия используют один холст и сбрасывают поворот при переходе", async ({ page }) => {
+  test.setTimeout(60000);
+  await login(page, analyst, "/map");
+  const canvas = page.locator("main canvas.maplibregl-canvas").first();
+  await expect(canvas).toBeVisible();
+  const original = await canvas.elementHandle();
+  const open = async (href: string) => {
+    await page.locator(`nav a[href="${href}"]`).click();
+    await page.waitForURL((url) => url.pathname === href);
+    await expect(canvas).toBeVisible();
+    await expect.poll(() => canvas.evaluate((el, prev) => el === prev, original)).toBe(true);
+  };
+  await open("/cartography");
+  await expect(page.getByRole("button", { name: "Скачать PNG" })).toBeEnabled();
+  await page.locator("main select").first().selectOption("buildings");
+  await page.getByRole("button", { name: "Повернуть вправо" }).click();
+  const north = page.getByRole("button", { name: "Вернуть север наверх" });
+  await expect(north.locator("svg")).toHaveAttribute("style", /rotate\(-30deg\)/);
+  await open("/map");
+  await expect(north).toHaveCount(0);
+  await expect(canvas).toHaveAttribute("aria-label", "Карта");
+  await open("/cartography");
+  await expect(page.getByRole("button", { name: "Скачать PNG" })).toBeEnabled();
+  await page.locator("main select").first().selectOption("buildings");
+  await expect(north.locator("svg")).toHaveAttribute("style", /rotate\(0deg\)/);
+  await original.dispose();
+});
