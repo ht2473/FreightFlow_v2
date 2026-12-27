@@ -380,3 +380,50 @@ test("Из рейтинга на телефоне можно перейти к �
   await expect(page).toHaveURL(new URL(path ?? "", page.url()).href);
   await expect(page.getByText("Объектов реестра", { exact: true })).toBeVisible();
 });
+
+test("Название, формат и действия отчёта помещаются в строку или карточку", async ({ page }) => {
+  test.skip(!analyst.email);
+  const title = "Сводка: Юго-Восточный административный округ";
+  await page.route("**/api/v1/reports", (route) =>
+    route.fulfill({
+      json: ["pdf", "xlsx"].map((format, i) => ({
+        id: `00000000-0000-4000-8000-00000000000${i}`,
+        format,
+        title,
+        template: "territory",
+        params: {},
+        status: "done",
+        createdAt: "2026-12-22T17:59:00Z",
+        fileSize: 897024,
+      })),
+    }),
+  );
+  await login(page, analyst, "/reports");
+  const table = page.getByRole("table", { name: "Отчёты", exact: true });
+  await expect(table.getByText(title)).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 900, 901, 1024, 1120, 1280, 1360, 1480, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const format of ["PDF", "XLSX"]) {
+      const row = table.locator("tbody tr").filter({ hasText: format });
+      const label = row.getByText(format, { exact: true });
+      await expect(label).toBeVisible();
+      const lines = await label.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el.lastChild!);
+        return range.getClientRects().length;
+      });
+      expect(lines, `${format} при ${width} px`).toBe(1);
+      const positions = await row.evaluate((tr) => {
+        const bounds = tr.closest("section")!.getBoundingClientRect();
+        const actions = [...tr.querySelectorAll("td:last-child :is(a,button)")].map((el) => el.getBoundingClientRect());
+        return {
+          fits: actions.every((box) => box.left >= bounds.left && box.right <= bounds.right),
+          rows: new Set(actions.map((box) => Math.round(box.top + box.height / 2))).size,
+        };
+      });
+      expect(positions.fits, `${format} при ${width} px`).toBe(true);
+      if (width >= 1360) expect(positions.rows).toBe(1);
+    }
+  }
+});

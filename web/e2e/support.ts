@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { Cookie, Page } from "@playwright/test";
 
@@ -17,6 +18,12 @@ export async function login(page: Page, acc: Account, next = "/", opts: { fresh?
   // Знакомство с системой при первом входе не мешает остальным проверкам (своя проверка — tour: true).
   if (!opts.tour) {
     await page.addInitScript(() => localStorage.setItem("ff.tour", "done"));
+  }
+  const adminState = process.env.FF_E2E_ADMIN_STORAGE;
+  if (!opts.fresh && adminState && acc.email === process.env.FF_DEV_ADMIN_EMAIL && !sessions.has(acc.email)) {
+    // Сеанс тестового администратора после входа со вторым фактором.
+    const state = JSON.parse(await readFile(adminState, "utf8")) as { cookies: Cookie[] };
+    sessions.set(acc.email, state.cookies);
   }
   const saved = opts.fresh ? undefined : sessions.get(acc.email);
   if (saved) {

@@ -848,6 +848,9 @@
   white-space: normal;
   background: var(--n2);
 }
+.table[data-matrix] thead tr th:not(:first-child) {
+  overflow-wrap: break-word;
+}
 .table[data-matrix] tr > :not(:first-child) {
   min-width: 116px;
 }

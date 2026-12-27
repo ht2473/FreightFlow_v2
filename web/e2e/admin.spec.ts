@@ -56,7 +56,6 @@ test("администрирование: пользователь, блокир
   const done = page.getByRole("dialog", { name: /Приглашение отправлено|Письмо не отправлено/ });
   await expect(done.locator("code")).toContainText("/invite/");
   await expect(done.getByRole("button", { name: "Скопировать ссылку" })).toBeVisible();
-  await page.screenshot({ path: "test-results/invite-link.png" });
   await done.getByRole("button", { name: "Готово" }).click();
   await expect(done).toHaveCount(0);
 
