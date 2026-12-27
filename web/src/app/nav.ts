@@ -16,6 +16,7 @@ import {
   Layers,
   LayoutDashboard,
   ListChecks,
+  ListOrdered,
   type LucideIcon,
   Map as MapIcon,
   MapPinned,
@@ -74,6 +75,7 @@ export const navGroups: NavGroup[] = [
       { to: "/research", title: "Подборки", icon: FolderHeart, permission: "map.view" },
       { to: "/workspaces", title: "Рабочие пространства", icon: PanelsTopLeft, permission: "map.view" },
       { to: "/fleet", title: "Автопарк", icon: Truck, permission: "fleet.manage" },
+      { to: "/driver", title: "Мои рейсы", icon: ListOrdered, permission: "fleet.drive" },
     ],
   },
   {

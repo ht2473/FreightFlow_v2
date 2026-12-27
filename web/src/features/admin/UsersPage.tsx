@@ -423,6 +423,11 @@ function RolePicker({ value, onChange, error }: { value: string[]; onChange: (v:
           </Checkbox>
         ))}
       </div>
+      {value.includes("driver") && value.length > 1 && (
+        <p className="notice notice-info">
+          Права ролей складываются. Для доступа только к своим рейсам оставьте одну роль «Водитель».
+        </p>
+      )}
       {error && <div className="field-error">{error}</div>}
     </fieldset>
   );

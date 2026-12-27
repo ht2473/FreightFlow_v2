@@ -114,6 +114,11 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/driver",
+    component: lazyRouteComponent(() => import("@/features/fleet/DriverPage")),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/modeling",
     component: lazyRouteComponent(() => import("@/features/modeling/ModelingPage")),
   }),

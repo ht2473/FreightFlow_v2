@@ -128,7 +128,7 @@ func TestDriverAndDispatchState(t *testing.T) {
 			Depot: &Location{Label: "Центр", Lon: 37.5, Lat: 55.7}, Departure: "09:00", Orders: []Order{{ID: "1"}, {ID: "2"}, {ID: "3", Due: "16:00", Capacity: Capacity{1, 1}}},
 			Trips: []Trip{{ID: "t1", VehicleID: "A", DriverID: "d", Stops: []string{"1"}}, {ID: "t2", VehicleID: "B", DriverID: "d", Stops: []string{"2"}}},
 		},
-		Members:  []Member{{ID: "d"}},
+		Drivers:  []Member{{ID: "d"}},
 		Vehicles: []Vehicle{{ID: "A", Capacity: Capacity{10, 10}}, {ID: "B", Capacity: Capacity{10, 10}}},
 	}
 	do := func(c Command, ok bool) {

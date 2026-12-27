@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, LocateFixed, MapPin, Truck, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { problemMessage } from "@/shared/api/client";
+import { isProblem, problemMessage } from "@/shared/api/client";
 import { useMe } from "@/shared/auth";
 import { num } from "@/shared/format";
 import { Badge, Button, EmptyState, Modal, Select } from "@/shared/ui";
@@ -11,58 +11,60 @@ import {
   type DriverEvent,
   type DriverPosition,
   dispatch,
+  drive,
   type Order,
   type Trip,
   tripDepot,
   tripId,
 } from "./dispatch";
 import {
+  appendEvent,
   driverOrders,
   eventTitle,
   issueReasons,
   lastDriverStatus,
   type Queued,
+  queueKey,
   readQueue,
-  saveQueue,
+  removeEvent,
   syncCheck,
+  useDriverQueue,
 } from "./driverQueue";
 import s from "./fleet.module.css";
 
-type Props = { board: Board; space: string; day: string };
+type Props = { board?: Board; space: string; day: string; driverOnly?: boolean };
+type Shift = { user: string; space: string; day: string; driverOnly?: boolean };
 type Reason = NonNullable<DriverEvent["reason"]>;
+
+function shiftKey({ driverOnly, user, space, day }: Shift) {
+  return driverOnly ? ["driver", user, space, day] : ["fleet", space, day];
+}
 
 export function DriverDesk(props: Props) {
   const me = useMe().data;
   if (!me) return null;
-  return <Tasks key={me.id + props.space + props.day} {...props} user={me.id} />;
+  return <Tasks key={queueKey(me.id, props.space, props.day)} {...props} user={me.id} />;
 }
 
-function Tasks({ board, day, space, user }: Props & { user: string }) {
-  const storage = `ff-driver:1:${user}:${space}:${day}`;
+function useDeliveryQueue({ day, space, user, driverOnly }: Shift) {
+  const storage = queueKey(user, space, day);
   const qc = useQueryClient();
   const [online, setOnline] = useState(navigator.onLine);
-  const [queue, setQueue] = useState(() => readQueue(storage));
-  const [temporary, setTemporary] = useState(false);
-  const [error, setError] = useState("");
-  const [drop, setDrop] = useState<string>();
-  const [chosen, setChosen] = useState("");
-  const [confirmation, setConfirmation] = useState<{ trip: Trip; order: Order; kind: "issue" | "delivered" }>();
-  const [reason, setReason] = useState<Reason>("closed");
+  const { queue, temporary } = useDriverQueue(user, storage);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [retrying, setRetrying] = useState(false);
+  // Спорная отметка задерживает только своё назначение. Другие рейсы отправляем по порядку.
+  const blocked = new Set(queue.filter((i) => errors[i.event.id]).map((i) => i.assignment));
+  const nextId = queue.find((i) => !blocked.has(i.assignment))?.event.id;
   const first = queue[0];
-  const trips = board.trips.filter((t) => t.driverId === user);
-  const trip =
-    trips.find((t) => tripId(t) === chosen) ??
-    trips.find((t) => t.started && !t.finished) ??
-    trips.find((t) => !t.finished) ??
-    trips[0];
-  const vehicleName = (t: Trip) => board.vehicles.find((v) => v.id === t.vehicleId)?.name;
-  const orderList = trip ? driverOrders(board, trip) : [];
-  const allowed = board.editable && trip?.started && !trip.finished && !!trip.assignment;
-  const next = trip && orderList.find((o) => !o.delivered && lastDriverStatus(trip, o, queue)?.kind !== "delivered");
+  const retry = () => {
+    setErrors({});
+    setRetrying(false);
+  };
   useEffect(() => {
     const resume = () => {
       setOnline(true);
-      setError("");
+      setRetrying(false);
     };
     const pause = () => setOnline(false);
     window.addEventListener("online", resume);
@@ -73,36 +75,80 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
     };
   }, []);
   useEffect(() => {
-    setTemporary(!saveQueue(storage, queue));
-  }, [storage, queue]);
+    if (!retrying || !online) return;
+    const timer = window.setTimeout(() => setRetrying(false), 15000);
+    return () => window.clearTimeout(timer);
+  }, [retrying, online]);
   useEffect(() => {
-    if (!first || !online || error) return;
+    if (!nextId || !online || retrying) return;
     const controller = new AbortController();
     const signal = controller.signal;
     const sync = async () => {
-      const queryKey = ["fleet", space, day];
-      const current = await dispatch(space, day, signal);
+      const item = readQueue(storage).find((i) => i.event.id === nextId);
+      if (!item || signal.aborted) return;
+      const queryKey = shiftKey({ driverOnly, space, day, user });
+      const request = driverOnly ? drive : dispatch;
+      const current = await request(space, day, signal);
       if (signal.aborted) return;
-      const check = syncCheck(current, user, first);
+      const check = syncCheck(current, user, item);
       let updated = current;
       if (check === "ready") {
-        updated = await dispatch(space, day, signal, { ...first, action: "driverEvent", revision: current.revision });
+        updated = await request(space, day, signal, { ...item, action: "driverEvent", revision: current.revision });
       }
       if (signal.aborted) return;
       await qc.cancelQueries({ queryKey });
       if (signal.aborted) return;
       qc.setQueryData<Board>(queryKey, (prev) => (prev && prev.revision > updated.revision ? prev : updated));
       if (check === "changed") {
-        setError("Изменились права, назначение или состояние заказа. Сверьте его с диспетчером.");
+        setErrors((errors) => ({
+          ...errors,
+          [nextId]: "Изменились права, назначение или состояние заказа. Сверьте его с диспетчером.",
+        }));
         return;
       }
-      setQueue((items) => items.filter((i) => i.event.id !== first.event.id));
+      removeEvent(storage, nextId);
     };
-    void sync().catch((e) => {
-      if (!signal.aborted) setError(problemMessage(e));
+    const task = navigator.locks ? navigator.locks.request(storage, { signal }, sync) : sync();
+    void task.catch((e) => {
+      if (signal.aborted) return;
+      if (e instanceof TypeError || (isProblem(e) && e.status >= 500)) {
+        setRetrying(true);
+        return;
+      }
+      const message =
+        isProblem(e) && (e.status === 403 || e.status === 404)
+          ? "Нет доступа к рейсу. Сверьте назначение с диспетчером."
+          : problemMessage(e);
+      setErrors((errors) => ({ ...errors, [nextId]: message }));
     });
     return () => controller.abort();
-  }, [qc, space, day, user, first, online, error]);
+  }, [qc, storage, space, day, user, driverOnly, nextId, online, retrying]);
+  return { queue, first, online, temporary, retrying, retry, error: first && errors[first.event.id], storage };
+}
+
+function Tasks({ board, day, space, user, driverOnly }: Props & Shift) {
+  const { queue, first, online, temporary, retrying, retry, error, storage } = useDeliveryQueue({
+    space,
+    day,
+    user,
+    driverOnly,
+  });
+  const [drop, setDrop] = useState<string>();
+  const [chosen, setChosen] = useState("");
+  const [confirmation, setConfirmation] = useState<{ trip: Trip; order: Order; kind: "issue" | "delivered" }>();
+  const [reason, setReason] = useState<Reason>("closed");
+  const trips = board?.trips.filter((t) => t.driverId === user) ?? [];
+  const trip =
+    trips.find((t) => tripId(t) === chosen) ??
+    trips.find((t) => t.started && !t.finished) ??
+    trips.find((t) => !t.finished) ??
+    trips[0];
+  const vehicleName = (t: Trip) => board?.vehicles.find((v) => v.id === t.vehicleId)?.name;
+  const orderList = trip && board ? driverOrders(board, trip) : [];
+  const allowed = board?.editable && trip?.started && !trip.finished && !!trip.assignment;
+  const next =
+    trip &&
+    orderList.find((o) => !o.delivered && !o.canceled && lastDriverStatus(trip, o, queue)?.kind !== "delivered");
 
   function record(t: Trip, o: Order, kind: DriverEvent["kind"]) {
     const assignment = t.assignment;
@@ -119,7 +165,7 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
         reason: kind === "issue" ? reason : undefined,
       },
     };
-    setQueue((items) => [...items, item]);
+    appendEvent(storage, item);
     setConfirmation(undefined);
   }
 
@@ -132,23 +178,37 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
       </div>
       {!online && (
         <p className="notice notice-info" role="status">
-          <WifiOff size={16} /> Отмечайте события в открытой вкладке. После подключения дождитесь отправки всех отметок.
-          Не закрывайте и не перезагружайте страницу.
+          <WifiOff size={16} /> Продолжайте отмечать доставки. Для повторного открытия смены понадобится интернет.
         </p>
       )}
       {first && (
         <div className={s.trip} role="status">
           <strong>В очереди · {queue.length}</strong>
           <span>
-            {board.orders.find((o) => o.id === first.event.orderId)?.number ?? "Заказ недоступен"} ·{" "}
+            {board?.orders.find((o) => o.id === first.event.orderId)?.number ?? "Заказ недоступен"} ·{" "}
             {eventTitle(first.event)} · {clock(first.event.at, day)}
           </span>
-          {temporary && <span>Хранилище вкладки недоступно. Оставайтесь здесь до отправки.</span>}
+          {temporary ? (
+            <p className="notice notice-error">
+              Не всё удалось сохранить на устройстве. Не закрывайте и не обновляйте вкладку до отправки.
+            </p>
+          ) : (
+            <span className={s.hint}>
+              Отметки сохранены в этом браузере. Если закроете вкладку, снова откройте эту смену под своей учётной
+              записью для отправки.
+            </span>
+          )}
+          {retrying && online && !error && (
+            <div className={s.row}>
+              Связь с сервером прервалась. Повторим отправку автоматически.
+              <Button onPress={retry}>Повторить сейчас</Button>
+            </div>
+          )}
           {error && (
             <>
               <p className="notice notice-error">{error}</p>
               <div className={s.row}>
-                <Button isDisabled={!online} onPress={() => setError("")}>
+                <Button isDisabled={!online} onPress={retry}>
                   Повторить отправку
                 </Button>
                 <Button onPress={() => setDrop(first.event.id)}>Убрать первую отметку</Button>
@@ -157,7 +217,7 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
           )}
         </div>
       )}
-      {trip ? (
+      {trip && board ? (
         <>
           {trips.length > 1 && (
             <Select
@@ -174,7 +234,11 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
             <strong>
               {vehicleName(trip)} · {tripDepot(board, trip)?.label}
             </strong>
-            <span>Диспетчер · {board.members.find((m) => m.id === trip.dispatcher)?.name ?? "Уточните у команды"}</span>
+            {board.members.length > 0 && (
+              <span>
+                Диспетчер · {board.members.find((m) => m.id === trip.dispatcher)?.name ?? "Уточните у команды"}
+              </span>
+            )}
             <span>
               Выезд · {trip.started ? clock(trip.started, day) : (trip.schedule?.departure ?? board.departure)} МСК
               {trip.finished && ` · Завершён в ${clock(trip.finished, day)}`}
@@ -183,6 +247,8 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
             {allowed && (
               <Position
                 key={trip.assignment}
+                user={user}
+                driverOnly={driverOnly}
                 board={board}
                 day={day}
                 space={space}
@@ -191,60 +257,70 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
               />
             )}
           </div>
-          {orderList.map((o) => {
-            const event = lastDriverStatus(trip, o, queue);
-            const done = o.delivered || event?.kind === "delivered";
-            const arrived = event?.kind === "arrived" || event?.kind === "unloading";
-            return (
-              <article className={s.trip} key={o.id}>
-                <div className={s.row}>
-                  {o === next && <Badge tone="ok">Следующий адрес</Badge>}
-                  <strong>{o.number}</strong>
-                  <span>{o.from ? `${o.from} – ${o.due}` : `до ${o.due}`}</span>
-                  {o.delivered ? (
-                    <Badge tone="ok">Доставлено · {clock(o.delivered, day)}</Badge>
-                  ) : (
-                    event && (
-                      <Badge tone={event.kind === "issue" ? "warn" : "neutral"}>
-                        {eventTitle(event)} · {clock(event.at, day)}
-                      </Badge>
-                    )
-                  )}
-                </div>
-                <strong>
-                  <MapPin size={16} aria-hidden /> {o.point.label}
-                </strong>
-                <span className={s.hint}>
-                  {num(o.kg)} кг · {num(o.liters / 1000, 3)} м³ {o.serviceMin ? ` · Разгрузка ${o.serviceMin} мин` : ""}
-                </span>
-                {allowed && !done && (
+          <div className={s.deliveries}>
+            {orderList.map((o) => {
+              const event = lastDriverStatus(trip, o, queue);
+              const done = o.delivered || event?.kind === "delivered";
+              const arrived = event?.kind === "arrived" || event?.kind === "unloading";
+              return (
+                <article className={s.trip} key={o.id} aria-current={o === next ? "step" : undefined}>
                   <div className={s.row}>
-                    {!arrived && (
-                      <Button variant="primary" onPress={() => record(trip, o, "arrived")}>
-                        На месте
-                      </Button>
+                    {o === next && <Badge tone="ok">Следующий адрес</Badge>}
+                    <strong>{o.number}</strong>
+                    <span>{o.from ? `${o.from} – ${o.due}` : `до ${o.due}`}</span>
+                    {o.canceled ? (
+                      <Badge tone="warn">Отменён</Badge>
+                    ) : o.delivered ? (
+                      <Badge tone="ok">Доставлено · {clock(o.delivered, day)}</Badge>
+                    ) : (
+                      event && (
+                        <Badge tone={event.kind === "issue" ? "warn" : "neutral"}>
+                          {eventTitle(event)} · {clock(event.at, day)}
+                        </Badge>
+                      )
                     )}
-                    {event?.kind === "arrived" && (
-                      <Button onPress={() => record(trip, o, "unloading")}>Начать разгрузку</Button>
-                    )}
-                    {arrived && (
-                      <Button variant="primary" onPress={() => setConfirmation({ trip, order: o, kind: "delivered" })}>
-                        <CheckCircle2 size={16} />
-                        Доставлено
-                      </Button>
-                    )}
-                    <Button onPress={() => setConfirmation({ trip, order: o, kind: "issue" })}>
-                      Сообщить о проблеме
-                    </Button>
                   </div>
-                )}
-              </article>
-            );
-          })}
+                  <strong>
+                    <MapPin size={16} aria-hidden /> {o.point.label}
+                  </strong>
+                  <span className={s.hint}>
+                    {num(o.kg)} кг · {num(o.liters / 1000, 3)} м³{" "}
+                    {o.serviceMin ? ` · Разгрузка ${o.serviceMin} мин` : ""}
+                  </span>
+                  {allowed && !done && !o.canceled && (
+                    <div className={`${s.row} ${s.stopActions}`}>
+                      {!arrived && (
+                        <Button variant="primary" onPress={() => record(trip, o, "arrived")}>
+                          На месте
+                        </Button>
+                      )}
+                      {event?.kind === "arrived" && (
+                        <Button onPress={() => record(trip, o, "unloading")}>Начать разгрузку</Button>
+                      )}
+                      {arrived && (
+                        <Button
+                          variant="primary"
+                          onPress={() => setConfirmation({ trip, order: o, kind: "delivered" })}
+                        >
+                          <CheckCircle2 size={16} />
+                          Доставлено
+                        </Button>
+                      )}
+                      <Button onPress={() => setConfirmation({ trip, order: o, kind: "issue" })}>
+                        Сообщить о проблеме
+                      </Button>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
         </>
       ) : (
         <EmptyState title="Нет назначенных рейсов" icon={<Truck size={24} />}>
-          Диспетчер назначает водителя в разделе «Диспетчерский центр». Проверьте дату и рабочее пространство.
+          {driverOnly
+            ? "Уточните дату и назначение у диспетчера."
+            : "Диспетчер назначает водителя в разделе «Диспетчерский центр». Проверьте дату и рабочее пространство."}
         </EmptyState>
       )}
       {confirmation && (
@@ -289,8 +365,7 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
               <Button
                 variant="primary"
                 onPress={() => {
-                  setQueue((items) => items.filter((i) => i.event.id !== first.event.id));
-                  setError("");
+                  removeEvent(storage, first.event.id);
                   setDrop(undefined);
                 }}
               >
@@ -304,7 +379,15 @@ function Tasks({ board, day, space, user }: Props & { user: string }) {
   );
 }
 
-function Position({ board, trip, day, space, disabled }: Props & { trip: Trip; disabled: boolean }) {
+function Position({
+  board,
+  trip,
+  day,
+  space,
+  disabled,
+  user,
+  driverOnly,
+}: Shift & { board: Board; trip: Trip; disabled: boolean }) {
   const qc = useQueryClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -328,9 +411,10 @@ function Position({ board, trip, day, space, disabled }: Props & { trip: Trip; d
           at: new Date(fix.timestamp).toISOString(),
         };
       }
-      const key = ["fleet", space, day];
+      const key = shiftKey({ driverOnly, space, day, user });
       await qc.cancelQueries({ queryKey: key });
-      const updated = await dispatch(space, day, undefined, {
+      const request = driverOnly ? drive : dispatch;
+      const updated = await request(space, day, undefined, {
         action: "driverPosition",
         assignment: trip.assignment,
         position,

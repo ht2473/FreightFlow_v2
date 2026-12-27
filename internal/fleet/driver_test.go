@@ -10,7 +10,7 @@ import (
 func TestDriverAssignmentAndProof(t *testing.T) {
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 	started := now.Add(-time.Hour)
-	b := Board{Members: []Member{{ID: "d"}, {ID: "second"}}, Day: Day{
+	b := Board{Drivers: []Member{{ID: "d"}, {ID: "second"}}, Day: Day{
 		Orders: []Order{{ID: "one"}, {ID: "other"}},
 		Trips:  []Trip{{ID: "trip", VehicleID: "vehicle", Started: &started, Stops: []string{"one"}}, {ID: "trip2", VehicleID: "vehicle", Stops: []string{"other"}}},
 	}}

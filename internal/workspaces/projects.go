@@ -445,7 +445,9 @@ func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author, id uuid.
 		Subscription string
 	}
 	rows, err := tx.Query(ctx, `SELECT a.user_id,a.role,a.subscription FROM team.project_access a JOIN core.app_user u ON u.id=a.user_id
- WHERE a.id=$1 AND a.space_id=$2 AND u.status='active'`, c.Target, c.Space)
+ WHERE a.id=$1 AND a.space_id=$2 AND u.status='active'
+ AND NOT EXISTS (SELECT FROM core.user_role r JOIN core.role_permission p USING(role_code)
+   WHERE r.user_id=u.id HAVING bool_or(p.permission='fleet.drive') AND NOT bool_or(p.permission='map.view'))`, c.Target, c.Space)
 	if err != nil {
 		return err
 	}

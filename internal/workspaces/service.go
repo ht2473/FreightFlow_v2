@@ -222,6 +222,14 @@ func (c *Command) apply(ctx context.Context, tx pgx.Tx, p identity.Principal, ro
 			if err != nil {
 				return err
 			}
+			var driverOnly bool
+			if err = tx.QueryRow(ctx, `SELECT coalesce(bool_or(p.permission='fleet.drive') AND NOT bool_or(p.permission='map.view'),false)
+ FROM core.user_role r JOIN core.role_permission p USING(role_code) WHERE r.user_id=$1`, c.Target).Scan(&driverOnly); err != nil {
+				return err
+			}
+			if driverOnly {
+				return notify.Post(ctx, tx, c.Target, "workspace", "info", "Вас добавили в команду водителей", "", "/driver")
+			}
 			return notify.Post(ctx, tx, c.Target, "workspace", "info", "Вас добавили в рабочее пространство", "", "/workspaces?space="+c.Space.String())
 		}
 		if c.Role == reader {
@@ -238,7 +246,10 @@ func (c *Command) apply(ctx context.Context, tx pgx.Tx, p identity.Principal, ro
 		if p.UserID == c.Target && isOwner {
 			return problem.Forbidden
 		}
-		return changed(tx.Exec(ctx, `DELETE FROM team.member WHERE space_id=$1 AND user_id=$2 AND role<>'owner'`, c.Space, c.Target))
+		if err := changed(tx.Exec(ctx, `DELETE FROM team.member WHERE space_id=$1 AND user_id=$2 AND role<>'owner'`, c.Space, c.Target)); err != nil {
+			return err
+		}
+		return revokeAssignments(ctx, tx, c.Space, c.Target)
 
 	case "unpublish":
 		return changed(tx.Exec(ctx, `DELETE FROM team.publication WHERE space_id=$1 AND id=$2 AND (author_id=$3 OR $4)`, c.Space, c.Target, p.UserID, isOwner))
@@ -275,6 +286,24 @@ func (c *Command) apply(ctx context.Context, tx pgx.Tx, p identity.Principal, ro
 		return changed(tx.Exec(ctx, `UPDATE team.comment SET body=$4,edited_at=now() WHERE space_id=$1 AND id=$2 AND author_id=$3`, c.Space, c.Target, p.UserID, body))
 	}
 	return problem.BadRequest
+}
+
+// Повторное приглашение в команду не восстанавливает старые задания и очередь отметок.
+// У завершённых рейсов сохраняем автора доставки для истории диспетчера.
+func revokeAssignments(ctx context.Context, tx pgx.Tx, space, user uuid.UUID) error {
+	_, err := tx.Exec(ctx, `WITH revoked AS (
+ UPDATE team.dispatch d SET manifest=jsonb_set(manifest,'{trips}',(
+   SELECT jsonb_agg(CASE WHEN t->>'driverId'=$2 THEN
+     CASE WHEN t ? 'finished' THEN t - 'assignment' - 'position'
+     ELSE t - 'driverId' - 'assignment' - 'position' END
+     ELSE t END ORDER BY n)
+   FROM jsonb_array_elements(d.manifest->'trips') WITH ORDINALITY AS trips(t,n)
+ ))
+ WHERE d.space_id=$1 AND d.manifest @> jsonb_build_object('trips',jsonb_build_array(jsonb_build_object('driverId',$2::text)))
+ RETURNING 1
+)
+UPDATE team.fleet SET revision=revision+1 WHERE space_id=$1 AND EXISTS(SELECT FROM revoked)`, space, user.String())
+	return err
 }
 
 func canReport(p identity.Principal, template string) bool {

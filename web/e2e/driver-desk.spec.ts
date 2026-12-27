@@ -7,7 +7,10 @@ test.skip(
   !operator.email || !operator.password || process.env.FF_E2E_TEST_FLEET !== "1",
   "Запускается в изолированной тестовой базе с FF_E2E_TEST_FLEET=1",
 );
-test("Назначение, добровольная передача точки и доставка при потере связи", async ({ page, context }) => {
+test("Назначение, добровольная передача точки и доставка после потери связи и закрытия вкладки", async ({
+  page,
+  context,
+}) => {
   test.setTimeout(95000);
   await login(page, operator, "/workspaces");
   const organization = `Водитель ${Date.now()}`;
@@ -74,15 +77,24 @@ test("Назначение, добровольная передача точки
     await main.getByRole("button", { name: "Доставлено", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Подтвердить" }).click();
     await expect(main.getByText("В очереди · 3")).toBeVisible();
+    const queued = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("ff-driver:2:")));
+    expect(queued).toHaveLength(3);
+    const reopened = await context.newPage();
+    await page.close();
     await context.setOffline(false);
-    await expect(main.getByText(/В очереди/)).toHaveCount(0, { timeout: 16000 });
-    const after = (await (await page.request.get(path)).json()) as Board;
+    await reopened.goto(`/fleet?space=${space}&day=${day}`);
+    const desk = reopened.locator("main");
+    await desk.getByRole("tab", { name: "Водитель", exact: true }).click();
+    await expect(desk.getByText(/Завершён в/).first()).toBeVisible({ timeout: 16000 });
+    await expect(desk.getByText(/В очереди ·/)).toHaveCount(0);
+    expect(await reopened.evaluate((keys) => keys.every((k) => localStorage.getItem(k) === null), queued)).toBe(true);
+    const after = (await (await context.request.get(path)).json()) as Board;
     expect(after.trips[0]?.finished).toBeTruthy();
     expect(after.trips[0]?.position).toBeUndefined();
     expect(after.trips[0]?.events?.map((e) => e.kind)).toEqual(["arrived", "unloading", "delivered"]);
     expect(after.orders[0]?.delivered).toBe(after.trips[0]?.finished);
   } finally {
     await context.setOffline(false);
-    expect((await page.request.post(`/api/workspaces/${space}/delete`, { headers, data: {} })).ok()).toBeTruthy();
+    expect((await context.request.post(`/api/workspaces/${space}/delete`, { headers, data: {} })).ok()).toBeTruthy();
   }
 });

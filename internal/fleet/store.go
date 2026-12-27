@@ -26,10 +26,14 @@ type Service struct {
 }
 
 func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.UUID, date string, c *Command) (Board, error) {
-	var board Board
 	if p.ReadOnly || !p.Has(identity.PermFleetManage) {
-		return board, problem.Forbidden
+		return Board{}, problem.Forbidden
 	}
+	return s.dispatch(ctx, p, space, date, c, false)
+}
+
+func (s Service) dispatch(ctx context.Context, p identity.Principal, space uuid.UUID, date string, c *Command, driver bool) (Board, error) {
+	var board Board
 	day, err := time.Parse(time.DateOnly, date)
 	if err != nil || day.Year() < 2000 || day.Year() > 2100 {
 		return board, problem.BadRequest
@@ -83,29 +87,27 @@ func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.
 		if err != nil {
 			return err
 		}
-		board.Editable = role == "owner" || role == "editor"
+		board.Editable = driver || role == "owner" || role == "editor"
 		if c != nil && !board.Editable {
 			return problem.Forbidden
 		}
 		err = tx.QueryRow(ctx, `SELECT coalesce(f.revision,0),coalesce(f.vehicles,'[]'::jsonb),
      coalesce(d.manifest,'{"orders":[],"trips":[]}'::jsonb),
-     ARRAY(SELECT to_char(service_date,'YYYY-MM-DD') FROM team.dispatch WHERE space_id=$1 ORDER BY service_date DESC)
+     ARRAY(SELECT to_char(service_date,'YYYY-MM-DD') FROM team.dispatch WHERE space_id=$1 AND NOT $3::boolean ORDER BY service_date DESC)
     FROM team.space w LEFT JOIN team.fleet f ON f.space_id=w.id
     LEFT JOIN team.dispatch d ON d.space_id=w.id AND d.service_date=$2
-    WHERE w.id=$1`, space, day).Scan(&board.Revision, &board.Vehicles, &board.Day, &board.Dates)
+    WHERE w.id=$1`, space, day, driver).Scan(&board.Revision, &board.Vehicles, &board.Day, &board.Dates)
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT u.id::text,u.name FROM team.member m JOIN core.app_user u ON u.id=m.user_id
-   WHERE m.space_id=$1 AND m.role IN ('owner','editor') AND u.status='active'
-   AND EXISTS(SELECT 1 FROM core.user_role r JOIN core.role_permission rp USING(role_code)
-    WHERE r.user_id=u.id AND rp.permission='fleet.manage') ORDER BY u.name,u.id`, space)
-		if err != nil {
+		if err = board.loadTeam(ctx, tx, space); err != nil {
 			return err
 		}
-		board.Members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Member])
-		if err != nil || c == nil {
-			return err
+		if driver && !board.assignedTo(p.UserID.String(), c) {
+			return problem.NotFound
+		}
+		if c == nil {
+			return nil
 		}
 		if c.Revision == nil || *c.Revision != board.Revision {
 			return problem.Conflict.WithDetail("Другой диспетчер изменил данные. Обновите смену и повторите действие.")
@@ -128,8 +130,10 @@ func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.
     ON CONFLICT(space_id,service_date) DO UPDATE SET manifest=EXCLUDED.manifest`, space, day, board.Day); err != nil {
 				return err
 			}
-			if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT to_char(service_date,'YYYY-MM-DD') FROM team.dispatch WHERE space_id=$1 ORDER BY service_date DESC)`, space).Scan(&board.Dates); err != nil {
-				return err
+			if !driver {
+				if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT to_char(service_date,'YYYY-MM-DD') FROM team.dispatch WHERE space_id=$1 ORDER BY service_date DESC)`, space).Scan(&board.Dates); err != nil {
+					return err
+				}
 			}
 		}
 		if s.Changed != nil {
@@ -139,7 +143,42 @@ func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.
 		}
 		return s.Audit.AuditTx(ctx, tx, &p, identity.AuditEntry{Action: "fleet." + c.Action, EntityType: "workspace", EntityID: space.String(), Details: map[string]any{"date": date, "revision": board.Revision}})
 	})
-	return board, err
+	if err != nil {
+		return Board{}, err
+	}
+	if driver {
+		return board.driverBoard(p.UserID.String(), date), nil
+	}
+	return board, nil
+}
+
+func (b *Board) loadTeam(ctx context.Context, tx pgx.Tx, space uuid.UUID) error {
+	rows, err := tx.Query(ctx, `SELECT u.id::text, u.name,
+    m.role IN ('owner','editor') AND bool_or(rp.permission='fleet.manage') AS dispatcher,
+    bool_or(rp.permission='fleet.drive') AS driver
+    FROM team.member m JOIN core.app_user u ON u.id=m.user_id
+    JOIN core.user_role r ON r.user_id=u.id JOIN core.role_permission rp USING(role_code)
+    WHERE m.space_id=$1 AND u.status='active' AND rp.permission IN ('fleet.manage','fleet.drive')
+    GROUP BY u.id,m.role ORDER BY u.name,u.id`, space)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	b.Members, b.Drivers = []Member{}, []Member{}
+	for rows.Next() {
+		var m Member
+		var dispatcher, driver bool
+		if err := rows.Scan(&m.ID, &m.Name, &dispatcher, &driver); err != nil {
+			return err
+		}
+		if dispatcher {
+			b.Members = append(b.Members, m)
+		}
+		if driver || dispatcher {
+			b.Drivers = append(b.Drivers, m)
+		}
+	}
+	return rows.Err()
 }
 
 func (b *Board) checkVehicle(ctx context.Context, tx pgx.Tx, space uuid.UUID, c Command) error {

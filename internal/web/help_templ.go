@@ -980,7 +980,8 @@ var guide = []guideGroup{
 	}},
 	{"Совместная работа", []guideSection{
 		{"Подборки", "/research", "Собрать материалы исследования", "В карточке объекта, территории или результата нажмите «В подборку». Выберите «Избранное» или создайте подборку и оставьте заметку. Записи личные. Удаление ссылки не изменит исходный материал. Кнопка «Скачать выборку JSON» выгружает только видимые записи.", identity.PermMapView},
-		{"Автопарк", "/fleet", "Распределить заказы на смену", "Выберите пространство и дату, добавьте машины и задайте место выезда. Для заказа укажите адрес, массу, объём и крайнее время доставки. После распределения проверьте маршрут и время в пути в транспортной сети. Для нескольких рейсов задайте параметры смены и проверьте предварительный план по дорогам. Водителем можно назначить участника с доступом к автопарку. Диспетчер фиксирует выезд, водитель отмечает прибытие и доставку. Если сеть пропала, оставьте вкладку открытой до синхронизации. Нажмите показатель в сводке, чтобы увидеть нужные заказы или рейсы. В окне выезда проверьте загрузку и нажмите «Проверить сроки по дорогам». Подтверждение фиксирует фактический выезд.", identity.PermFleetManage},
+		{"Автопарк", "/fleet", "Распределить заказы на смену", "Выберите пространство и дату, добавьте машины и задайте место выезда. Для заказа укажите адрес, массу, объём и крайнее время доставки. После распределения проверьте маршрут и время в пути в транспортной сети. Для нескольких рейсов задайте параметры смены и проверьте предварительный план по дорогам. Для доступа только к своим рейсам сотруднику нужна отдельная роль «Водитель». Добавьте его в пространство как читателя, назначьте на рейс и подтвердите выезд. Нажмите показатель в сводке, чтобы увидеть нужные заказы или рейсы. В окне выезда проверьте загрузку и нажмите «Проверить сроки по дорогам». Подтверждение фиксирует фактический выезд.", identity.PermFleetManage},
+		{"Мои рейсы", "/driver", "Подтвердить доставку", "Выберите смену и проверьте адрес. После выезда отмечайте прибытие и доставку. Если связь пропала, продолжайте работу в открытой вкладке. Для отправки сохранённых отметок снова откройте смену с интернетом в том же профиле браузера под своей учётной записью. Если назначение изменилось, свяжитесь с диспетчером.", identity.PermFleetDrive},
 		{"Рабочие пространства", "/workspaces", "Обсудить объект и поделиться расчётом", "Создайте пространство и добавьте коллегу по адресу его учётной записи. Редактор может опубликовать собственный готовый сценарий или отчёт. Для обсуждения откройте объект и нажмите «Обсудить». В проекте назначайте задачи, следите за сроками в календаре и согласовывайте материалы. Во вкладке «Команда» владелец может ограничить доступ к проекту. Публикации пространства по-прежнему доступны участникам в пределах их системных прав. В действиях с картой выберите «Добавить карту в проект». Выберите проект и отправьте вид на согласование. Фильтр «Только карты» найдёт его среди материалов. В обсуждении можно ответить на сообщение, приложить файл и упомянуть коллегу через @. Для согласования смены передайте из автопарка конкретную редакцию.", identity.PermMapView},
 	}},
 	{"Данные", []guideSection{
@@ -1050,7 +1051,7 @@ func helpGuidePage(p page, current string, actor identity.Principal) templ.Compo
 					var templ_7745c5c3_Var47 string
 					templ_7745c5c3_Var47, templ_7745c5c3_Err = templ.JoinStringErrs(group.Name)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 390, Col: 21}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 391, Col: 21}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var47))
 					if templ_7745c5c3_Err != nil {
@@ -1068,7 +1069,7 @@ func helpGuidePage(p page, current string, actor identity.Principal) templ.Compo
 						var templ_7745c5c3_Var48 string
 						templ_7745c5c3_Var48, templ_7745c5c3_Err = templ.JoinStringErrs(item.Title)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 394, Col: 37}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 395, Col: 37}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var48))
 						if templ_7745c5c3_Err != nil {
@@ -1081,7 +1082,7 @@ func helpGuidePage(p page, current string, actor identity.Principal) templ.Compo
 						var templ_7745c5c3_Var49 string
 						templ_7745c5c3_Var49, templ_7745c5c3_Err = templ.JoinStringErrs(item.Text)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 394, Col: 65}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 395, Col: 65}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var49))
 						if templ_7745c5c3_Err != nil {
@@ -1094,7 +1095,7 @@ func helpGuidePage(p page, current string, actor identity.Principal) templ.Compo
 						var templ_7745c5c3_Var50 string
 						templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.JoinStringErrs(item.Steps)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 395, Col: 23}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 396, Col: 23}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var50))
 						if templ_7745c5c3_Err != nil {
@@ -1112,7 +1113,7 @@ func helpGuidePage(p page, current string, actor identity.Principal) templ.Compo
 							var templ_7745c5c3_Var51 string
 							templ_7745c5c3_Var51, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(item.Path)).ResolveURL(ctx)
 							if templ_7745c5c3_Err != nil {
-								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 397, Col: 43}
+								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 398, Col: 43}
 							}
 							_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var51)
 							if templ_7745c5c3_Err != nil {
@@ -1125,7 +1126,7 @@ func helpGuidePage(p page, current string, actor identity.Principal) templ.Compo
 							var templ_7745c5c3_Var52 string
 							templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(item.Title)
 							if templ_7745c5c3_Err != nil {
-								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 397, Col: 88}
+								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 398, Col: 88}
 							}
 							_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var52))
 							if templ_7745c5c3_Err != nil {
@@ -1193,7 +1194,7 @@ func helpAboutPage(p page, current, version string) templ.Component {
 			var templ_7745c5c3_Var55 string
 			templ_7745c5c3_Var55, templ_7745c5c3_Err = templ.JoinStringErrs(version)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 412, Col: 42}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/help.templ`, Line: 413, Col: 42}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var55))
 			if templ_7745c5c3_Err != nil {

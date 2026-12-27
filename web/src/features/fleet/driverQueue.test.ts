@@ -1,7 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { alertsFor, alternatives, departurePoint, type Work } from "./DispatchRoutes";
 import type { Board, Order, Trip } from "./dispatch";
-import { readQueue, saveQueue, syncCheck } from "./driverQueue";
+import {
+  appendEvent,
+  lastDriverStatus,
+  queueKey,
+  readQueue,
+  removeEvent,
+  syncCheck,
+  useDriverQueue,
+  useQueuedShifts,
+} from "./driverQueue";
 
 const day = "2026-12-28";
 const vehicleId = crypto.randomUUID();
@@ -45,13 +55,56 @@ const board: Board = {
 };
 
 describe("Очередь водителя", () => {
-  it("сохраняет рейс в своей вкладке и исключает повтор", () => {
-    expect(saveQueue("driver-1", [item])).toBe(true);
-    expect(readQueue("driver-2")).toEqual([]);
-    expect(readQueue("driver-1")).toEqual([item]);
+  const space = crypto.randomUUID();
+  const key = queueKey("user", space, day);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  it("изолирует водителя, смену, пространство и рейс и исключает повтор", () => {
+    appendEvent(key, item);
+    appendEvent(key, item);
+    expect(readQueue(queueKey("other", space, day))).toEqual([]);
+    expect(readQueue(queueKey("user", crypto.randomUUID(), day))).toEqual([]);
+    expect(readQueue(queueKey("user", space, "2026-12-29"))).toEqual([]);
+    expect(readQueue(key)).toEqual([item]);
+    expect(lastDriverStatus({ ...trip, id: "second" }, order, readQueue(key))).toBeUndefined();
     expect(syncCheck(board, "user", item)).toBe("ready");
     expect(syncCheck({ ...board, trips: [{ ...trip, events: [item.event] }] }, "user", item)).toBe("sent");
-    saveQueue("driver-1", []);
+    expect(
+      syncCheck({ ...board, trips: [{ ...trip, events: [{ ...item.event, kind: "delivered" }] }] }, "user", item),
+    ).toBe("changed");
+  });
+  it("не теряет новую запись при одновременном подтверждении старой в соседней вкладке", () => {
+    const second = { ...item, event: { ...item.event, id: crypto.randomUUID(), kind: "unloading" as const } };
+    localStorage.setItem(`${key}corrupt`, "{not-json");
+    appendEvent(key, item);
+    appendEvent(key, second);
+    expect(readQueue(key)).toEqual([item, second]);
+    removeEvent(key, item.event.id);
+    removeEvent(key, item.event.id);
+    expect(readQueue(key)).toEqual([second]);
+  });
+  it("переносит прежнюю очередь и показывает только смены вошедшего водителя", () => {
+    sessionStorage.setItem(`ff-driver:1:user:${space}:${day}`, JSON.stringify([item]));
+    appendEvent(queueKey("other", space, "2026-12-29"), item);
+    const shifts = renderHook(() => useQueuedShifts("user"));
+    expect(shifts.result.current).toEqual([{ space, day, count: 1 }]);
+    expect(readQueue(key)).toEqual([item]);
+    expect(sessionStorage.length).toBe(0);
+    act(() => removeEvent(key, item.event.id));
+    expect(shifts.result.current).toEqual([]);
+  });
+  it("предупреждает об исчерпанной квоте и позволяет отправить отметку из памяти", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota", "QuotaExceededError");
+    });
+    const queue = renderHook(() => useDriverQueue("user", key));
+    act(() => appendEvent(key, item));
+    expect(queue.result.current).toEqual({ queue: [item], temporary: true });
+    act(() => removeEvent(key, item.event.id));
+    expect(queue.result.current).toEqual({ queue: [], temporary: false });
   });
   it("останавливается при отзыве прав, смене назначения или доставке диспетчером", () => {
     expect(syncCheck(board, "other", item)).toBe("changed");

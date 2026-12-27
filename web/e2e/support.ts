@@ -34,7 +34,8 @@ export async function login(page: Page, acc: Account, next = "/", opts: { fresh?
   await page.getByLabel("Электронная почта").fill(acc.email);
   await page.getByLabel("Пароль", { exact: true }).fill(acc.password);
   await page.getByRole("button", { name: "Войти" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.waitForURL((u) => u.pathname !== "/login");
+  if (new URL(page.url()).pathname === "/login/2fa") return;
   sessions.set(acc.email, await page.context().cookies());
 }
 

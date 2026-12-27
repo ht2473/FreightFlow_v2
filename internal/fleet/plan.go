@@ -83,6 +83,7 @@ type Board struct {
 	Revision int64     `json:"revision"`
 	Vehicles []Vehicle `json:"vehicles"`
 	Members  []Member  `json:"members"`
+	Drivers  []Member  `json:"drivers"`
 	Dates    []string  `json:"dates"`
 	Editable bool      `json:"editable"`
 	Day
@@ -339,7 +340,7 @@ func (b *Board) change(c Command, user, date string, now time.Time) error {
 	today := now.In(time.FixedZone("MSK", 3*3600)).Format(time.DateOnly)
 	t := b.findTrip(c.VehicleID, c.TripID)
 	if driver := b.activeDriver(c); driver != "" {
-		if !slices.ContainsFunc(b.Members, func(m Member) bool { return m.ID == driver }) {
+		if !slices.ContainsFunc(b.Drivers, func(m Member) bool { return m.ID == driver }) {
 			return problem.Conflict.WithDetail("Водитель больше не участвует в смене. Проверьте назначение.")
 		}
 		if slices.ContainsFunc(b.Trips, func(other Trip) bool {

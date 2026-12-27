@@ -66,6 +66,7 @@ export type Board = {
   editable: boolean;
   vehicles: Vehicle[];
   members: { id: string; name: string }[];
+  drivers?: { id: string; name: string }[];
   dates: string[];
   depot?: Point;
   departure: string;
@@ -106,13 +107,17 @@ export function vehiclePasses(keys: string[]): Schemas["VehiclePass"][] {
   });
 }
 
-export async function dispatch(
-  space: string,
-  day: string,
-  signal?: AbortSignal,
-  command?: Edit & { revision: number },
-): Promise<Board> {
-  const res = await fetch(`/api/v1/fleet/${space}/${day}`, {
+export type Assignment = {
+  space: string;
+  name: string;
+  organization: string;
+  date: string;
+  trips: number;
+  active: number;
+};
+
+async function fleetRequest<T>(path: string, signal?: AbortSignal, command?: Edit & { revision: number }): Promise<T> {
+  const res = await fetch(path, {
     signal,
     cache: "no-store",
     method: command ? "POST" : "GET",
@@ -122,6 +127,29 @@ export async function dispatch(
   if (res.status === 401) redirectToLogin();
   if (!res.ok) throw await res.json().catch(() => null);
   return res.json();
+}
+
+export function dispatch(
+  space: string,
+  day: string,
+  signal?: AbortSignal,
+  command?: Edit & { revision: number },
+): Promise<Board> {
+  return fleetRequest(`/api/v1/fleet/${space}/${day}`, signal, command);
+}
+
+export function drive(
+  space: string,
+  day: string,
+  signal?: AbortSignal,
+  command?: Edit & { revision: number },
+): Promise<Board> {
+  return fleetRequest(`/api/driver/${encodeURIComponent(space)}/${encodeURIComponent(day)}`, signal, command);
+}
+
+export async function assignments(signal?: AbortSignal) {
+  const data = await fleetRequest<{ assignments: Assignment[] }>("/api/driver/assignments", signal);
+  return data.assignments ?? [];
 }
 
 export const today = () => moscowInput(new Date().toISOString()).slice(0, 10);

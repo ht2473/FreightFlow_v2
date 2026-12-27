@@ -12,6 +12,7 @@ const (
 	PermReportsView     Permission = "reports.view"
 	PermRoutingUse      Permission = "routing.use"
 	PermFleetManage     Permission = "fleet.manage"
+	PermFleetDrive      Permission = "fleet.drive"
 	PermViewsManage     Permission = "views.manage"
 	PermExportsCreate   Permission = "exports.create"
 	PermReportsCreate   Permission = "reports.create"
@@ -39,6 +40,7 @@ var Permissions = []PermissionInfo{
 	{PermReportsView, "Просмотр отчётов"},
 	{PermRoutingUse, "Маршруты и изохроны"},
 	{PermFleetManage, "Автопарк и диспетчеризация в рабочих пространствах"},
+	{PermFleetDrive, "Назначенные рейсы и отметки о доставке"},
 	{PermViewsManage, "Сохранённые виды"},
 	{PermExportsCreate, "Выгрузки данных"},
 	{PermReportsCreate, "Формирование отчётов"},
@@ -58,6 +60,7 @@ const (
 	RoleViewer      = "viewer"
 	RoleAnalyst     = "analyst"
 	RoleOperator    = "operator"
+	RoleDriver      = "driver"
 	RoleDataSteward = "data_steward"
 	RoleAdmin       = "admin"
 )
@@ -82,6 +85,7 @@ var BuiltinRoles = []BuiltinRole{
 	{RoleViewer, "Наблюдатель", "Просмотр карты, дашбордов, реестра и отчётов", viewerPerms},
 	{RoleAnalyst, "Аналитик", "Работа с данными: виды, выгрузки, отчёты, сценарии", analystPerms},
 	{RoleOperator, "Оператор мониторинга", "Мониторинг и работа с алертами", operatorPerms},
+	{RoleDriver, "Водитель", "Свои рейсы, передача местоположения и подтверждение доставки", []Permission{PermFleetDrive}},
 	{RoleDataSteward, "Редактор данных", "Источники данных, качество, уточнение реестра", stewardPerms},
 	{RoleAdmin, "Администратор", "Полный доступ, пользователи и настройки", allPermissions()},
 }

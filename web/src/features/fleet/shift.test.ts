@@ -67,6 +67,15 @@ describe("Сводка диспетчера", () => {
 });
 
 describe("Перед выездом", () => {
+  it("допускает водителя без прав диспетчера и проверяет отзыв доступа", () => {
+    const assigned = { ...trip, driverId: "driver" };
+    const drivers = [{ id: "driver", name: "Водитель" }];
+    expect(readiness({ ...board, drivers }, vehicle, assigned, day, now).errors).toEqual([]);
+    expect(
+      readiness({ ...board, drivers }, vehicle, { ...assigned, dispatcher: "driver" }, day, now).errors,
+    ).toHaveLength(1);
+    expect(readiness({ ...board, drivers: [] }, vehicle, assigned, day, now).errors).toHaveLength(1);
+  });
   it("запрещает повторный выезд по той же машине или водителю до завершения рейса", () => {
     const active = { ...trip, id: "1", started: now, driverId: "d" };
     const pending = { ...trip, id: "2", driverId: "d" };

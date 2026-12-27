@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Plus, RefreshCw, Truck, Users } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
@@ -15,6 +15,7 @@ import { DispatchCenter } from "./DispatchCenter";
 import { DispatchMap } from "./DispatchMap";
 import { DriverDesk } from "./DriverDesk";
 import { dispatch, displayDate, type Edit, today, tripId } from "./dispatch";
+import { useQueuedShifts } from "./driverQueue";
 import { Editor, type FormKind } from "./Editor";
 import s from "./fleet.module.css";
 import { Orders, Runs, Vehicles } from "./Lists";
@@ -33,6 +34,8 @@ export default function FleetPage() {
 function Fleet() {
   const spaces = useSpaces();
   const userId = useMe().data?.id;
+  const queue = useQueuedShifts(userId);
+  const [delivery, setDelivery] = useState<{ space: string; day: string }>();
   const qc = useQueryClient();
   const [chosen, setChosen] = useState<string | undefined>(
     () => new URLSearchParams(location.search).get("space") || undefined,
@@ -57,6 +60,35 @@ function Fleet() {
           </Link>
         }
       />
+      {queue.length > 0 && (
+        <Section title="Отметки водителя на устройстве" description="Откройте смену для отправки или проверки отметок.">
+          <div className={s.stack}>
+            {queue.map((q) => {
+              const team = all.find((w) => w.id === q.space);
+              return (
+                <div className={s.item} key={q.space + q.day}>
+                  <strong className={s.grow}>
+                    {displayDate(q.day)} · {team?.name ?? "Смена"} · В очереди {q.count}
+                  </strong>
+                  {team ? (
+                    <Button
+                      onPress={() => {
+                        setChosen(q.space);
+                        setDate(q.day);
+                        setDelivery({ space: q.space, day: q.day });
+                      }}
+                    >
+                      Открыть смену
+                    </Button>
+                  ) : (
+                    !spaces.isPending && <DriverDesk board={undefined} space={q.space} day={q.day} />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      )}
       {spaces.isPending ? (
         <Skeleton height={180} />
       ) : spaces.isError ? (
@@ -79,7 +111,7 @@ function Fleet() {
           </EmptyState>
         </Section>
       ) : (
-        <div className={s.stack}>
+        <>
           <Section>
             <div className={s.controls}>
               <div className={s.grow}>
@@ -108,22 +140,43 @@ function Fleet() {
             </div>
           </Section>
           {space && date && all.some((w) => w.id === space) ? (
-            <Shift key={space + date} space={space} day={date} select={setDate} />
+            <Shift
+              key={space + date}
+              space={space}
+              day={date}
+              select={setDate}
+              delivery={delivery?.space === space && delivery.day === date ? delivery : undefined}
+              queued={queue.some((q) => q.space === space && q.day === date)}
+            />
           ) : (
-            <p role="status">Выберите пространство и дату смены.</p>
+            <p className={s.note} role="status">
+              Выберите пространство и дату смены.
+            </p>
           )}
-        </div>
+        </>
       )}
     </>
   );
 }
 
-function Shift({ space, day, select }: { space: string; day: string; select: (d: string) => void }) {
+function Shift({
+  space,
+  day,
+  select,
+  delivery,
+  queued,
+}: {
+  space: string;
+  day: string;
+  select: (d: string) => void;
+  delivery?: { space: string; day: string };
+  queued: boolean;
+}) {
   const qc = useQueryClient();
   const key = ["fleet", space, day];
   const [form, setForm] = useState<FormKind>();
   const [confirm, setConfirm] = useState<{ title: string; edit: Edit }>();
-  const [tab, setTab] = useState("orders");
+  const [tab, setTab] = useState(delivery ? "driver" : "orders");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [review, setReview] = useState<string>();
@@ -153,6 +206,13 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
     refetchOnWindowFocus: !form && !confirm && !review && !planning,
   });
   const profiles = $api.useQuery("get", "/routing/profiles");
+  const ready = !!result.data;
+  useEffect(() => {
+    if (!delivery || !ready) return;
+    setTab("driver");
+    const frame = requestAnimationFrame(() => list.current?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [delivery, ready]);
   const board = result.data;
   const asOf = new Date(result.dataUpdatedAt).toISOString();
   const summary = useMemo(() => board && shiftSummary(board, day, asOf), [board, day, asOf]);
@@ -185,6 +245,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
       <div role="alert" className="notice notice-error">
         {problemMessage(result.error)}
         <Button onPress={() => void result.refetch()}>Повторить</Button>
+        {queued && <DriverDesk board={undefined} space={space} day={day} />}
       </div>
     );
   const editable = board.editable;
@@ -424,9 +485,9 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
                       title: "Диспетчерский центр",
                       content: <DispatchCenter {...config} space={space} />,
                     },
-                    { id: "driver", title: "Водитель", content: <DriverDesk board={board} day={day} space={space} /> },
                   ]
                 : []),
+              { id: "driver", title: "Водитель", content: <DriverDesk board={board} day={day} space={space} /> },
               ...(board.depot ? [{ id: "map", title: "Карта", content: <DispatchMap board={board} /> }] : []),
             ]}
           />

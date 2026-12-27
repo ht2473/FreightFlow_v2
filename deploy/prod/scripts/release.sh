@@ -26,7 +26,8 @@ ssh "$HOST" 'mkdir -p /srv/freightflow/build/bin/linux'
 scp -q bin/linux/freightflow "$HOST:/srv/freightflow/build/bin/linux/freightflow"
 scp -q deploy/docker/worker.Dockerfile deploy/docker/postgres.Dockerfile "$HOST:/srv/freightflow/build/"
 scp -q deploy/prod/compose.yaml deploy/prod/Caddyfile \
-	deploy/prod/scripts/backup.sh deploy/prod/scripts/server-release.sh "$HOST:/srv/freightflow/"
+	deploy/prod/scripts/backup.sh deploy/prod/scripts/routing-metrics.py \
+	deploy/prod/scripts/server-release.sh "$HOST:/srv/freightflow/"
 
 echo "== образы, миграции, перезапуск"
 ssh "$HOST" "bash /srv/freightflow/server-release.sh '$VERSION'"

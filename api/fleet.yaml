@@ -104,7 +104,8 @@ schemas:
       depot: {$ref: '#/components/schemas/FleetLocation'}
       preview: {type: string}
       vehicles: {type: array, items: {type: object}}
-      members: {type: array, items: {type: object}}
+      members: {type: array, items: {type: object}, description: Участники с правом диспетчеризации}
+      drivers: {type: array, items: {type: object}, description: Участники для назначения водителем рейса}
       depots: {type: array, items: {type: object}}
       orders: {type: array, items: {type: object}}
       trips: {type: array, items: {type: object}}

@@ -35,7 +35,7 @@ func (b *Board) driverChange(t *Trip, c Command, user string, now time.Time) err
 		if t.Finished != nil || c.DriverID == t.DriverID {
 			return problem.Conflict.WithDetail("Проверьте назначение водителя и состояние рейса.")
 		}
-		if c.DriverID != "" && !slices.ContainsFunc(b.Members, func(m Member) bool { return m.ID == c.DriverID }) {
+		if c.DriverID != "" && !slices.ContainsFunc(b.Drivers, func(m Member) bool { return m.ID == c.DriverID }) {
 			return problem.BadRequest.WithDetail("Выберите действующего участника команды.")
 		}
 		// Новый идентификатор нужен и при повторном назначении того же водителя.
@@ -45,7 +45,7 @@ func (b *Board) driverChange(t *Trip, c Command, user string, now time.Time) err
 		}
 		return nil
 	}
-	if user == "" || t.DriverID != user || !slices.ContainsFunc(b.Members, func(m Member) bool { return m.ID == user }) {
+	if user == "" || t.DriverID != user || !slices.ContainsFunc(b.Drivers, func(m Member) bool { return m.ID == user }) {
 		return problem.Forbidden
 	}
 	if c.Assignment == "" || t.Assignment != c.Assignment || t.Started == nil {

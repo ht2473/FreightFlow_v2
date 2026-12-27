@@ -5,6 +5,7 @@ export const roleTitles: Record<string, string> = {
   analyst: "Аналитик",
   operator: "Оператор мониторинга",
   viewer: "Наблюдатель",
+  driver: "Водитель",
 };
 
 export function roleTitle(code: string): string {

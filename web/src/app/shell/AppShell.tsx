@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, Navigate, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Check,
   CircleHelp,
@@ -27,7 +27,7 @@ import {
 } from "react-aria-components";
 import { navGroups, titleFor } from "@/app/nav";
 import { useServerDataSync } from "@/shared/api/events";
-import { can, initials, useMe } from "@/shared/auth";
+import { can, initials, isDriverOnly, useMe } from "@/shared/auth";
 import { roleTitle } from "@/shared/names";
 
 import { themeOptions, useThemePreference, useThemeSync } from "@/shared/themePreference";
@@ -68,7 +68,8 @@ function Workspace({ pathname }: { pathname: string }) {
     },
   });
   const title = titleFor(pathname);
-  const palette = useCommandPalette();
+  const driverOnly = isDriverOnly(me.data);
+  const palette = useCommandPalette(!driverOnly);
   useThemeSync();
   const compact = useCompact();
   const [folded, setFolded] = useState(false);
@@ -103,6 +104,9 @@ function Workspace({ pathname }: { pathname: string }) {
     );
   }
   const user = me.data;
+  if (driverOnly && pathname !== "/driver" && pathname !== "/profile") {
+    return <Navigate to="/driver" replace />;
+  }
   const role = user.roles[0] ? roleTitle(user.roles[0]) : "";
   // Разделы с картой во всю высоту рабочей области.
   // Страницы с картой во всю высоту: карта, маршруты, конструктор и результаты сценария, оценка локации.
@@ -122,7 +126,7 @@ function Workspace({ pathname }: { pathname: string }) {
           </IconButton>
         </div>
       )}
-      <Link to="/dashboard" className={s.brand} onClick={close}>
+      <Link to={driverOnly ? "/driver" : "/dashboard"} className={s.brand} onClick={close}>
         <span className={s.brandMark} aria-hidden />
         <span className={s.brandText}>FreightFlow</span>
       </Link>
@@ -190,17 +194,19 @@ function Workspace({ pathname }: { pathname: string }) {
             {!compact && <span>Москва / </span>}
             <b>{compact && pathname === "/forecasting" ? "Прогнозы" : title}</b>
           </div>
-          <AriaButton
-            aria-label={compact ? "Поиск по системе" : "Поиск по системе Ctrl K"}
-            aria-keyshortcuts="Control+k Meta+k"
-            className={s.search}
-            onPress={() => palette.setOpen(true)}
-          >
-            <Search size={15} aria-hidden />
-            <span className={s.searchLabel}>Поиск по системе</span> <kbd>Ctrl K</kbd>
-          </AriaButton>
-          <NotificationBell />
-          <UserMenu name={user.name} />
+          {!driverOnly && (
+            <AriaButton
+              aria-label={compact ? "Поиск по системе" : "Поиск по системе Ctrl K"}
+              aria-keyshortcuts="Control+k Meta+k"
+              className={s.search}
+              onPress={() => palette.setOpen(true)}
+            >
+              <Search size={15} aria-hidden />
+              <span className={s.searchLabel}>Поиск по системе</span> <kbd>Ctrl K</kbd>
+            </AriaButton>
+          )}
+          {driverOnly ? <span className={s.pushMenu} /> : <NotificationBell />}
+          <UserMenu name={user.name} driverOnly={driverOnly} />
         </header>
         {!notice.isError &&
           notice.data &&
@@ -220,10 +226,10 @@ function Workspace({ pathname }: { pathname: string }) {
           <Outlet />
         </main>
       </div>
-      <CommandPalette me={user} isOpen={palette.isOpen} onOpenChange={palette.setOpen} />
+      {!driverOnly && <CommandPalette me={user} isOpen={palette.isOpen} onOpenChange={palette.setOpen} />}
       <ToastRegion />
-      <ServerSync />
-      <Tour />
+      {!driverOnly && <ServerSync />}
+      {!driverOnly && <Tour />}
     </div>
   );
 }
@@ -236,7 +242,7 @@ function Avatar({ name }: { name: string }) {
   return <span className={s.avatar} data-initials={initials(name)} aria-hidden />;
 }
 
-function UserMenu({ name }: { name: string }) {
+function UserMenu({ name, driverOnly }: { name: string; driverOnly: boolean }) {
   const { theme, change } = useThemePreference();
   const navigate = useNavigate();
 
@@ -278,9 +284,11 @@ function UserMenu({ name }: { name: string }) {
           <MenuItem id="help" className={menuItemClass}>
             <CircleHelp size={15} aria-hidden /> Справка
           </MenuItem>
-          <MenuItem id="tour" className={menuItemClass}>
-            <Compass size={15} aria-hidden /> Знакомство с системой
-          </MenuItem>
+          {!driverOnly && (
+            <MenuItem id="tour" className={menuItemClass}>
+              <Compass size={15} aria-hidden /> Знакомство с системой
+            </MenuItem>
+          )}
           <Separator className={menuSeparatorClass} />
           {themeOptions.map((t) => (
             <MenuItem key={t.id} id={t.id} className={menuItemClass}>

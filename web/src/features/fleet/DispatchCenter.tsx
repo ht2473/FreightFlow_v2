@@ -43,7 +43,7 @@ export function DispatchCenter(props: Props) {
     .map((t, i) => {
       const orders = driverOrders(board, t);
       const vehicle = board.vehicles.find((v) => v.id === t.vehicleId);
-      const driver = board.members.find((m) => m.id === t.driverId);
+      const driver = (board.drivers ?? board.members).find((m) => m.id === t.driverId);
       const alerts = alertsFor(t, orders, day, t.schedule?.departure ?? board.departure, now);
       if (!driver && t.driverId && !t.finished) alerts.push("Водитель недоступен");
       return { t, orders, vehicle, driver, alerts, index: i + 1 };
@@ -136,8 +136,9 @@ function Run({
   alerts,
 }: Props & { trip: Trip; orders: Order[]; vehicle?: Vehicle; alerts: string[] }) {
   const [driver, setDriver] = useState<string>();
-  const selected = driver ?? (board.members.some((m) => m.id === trip.driverId) ? trip.driverId : "none");
-  const driverName = board.members.find((m) => m.id === selected)?.name;
+  const drivers = board.drivers ?? board.members;
+  const selected = driver ?? (drivers.some((m) => m.id === trip.driverId) ? trip.driverId : "none");
+  const driverName = drivers.find((m) => m.id === selected)?.name;
   const driverId = selected === "none" ? "" : selected;
   const canRoute = can(useMe().data, "routing.use");
   const profile = profiles.find((p) => p.code === vehicle?.profile);
@@ -176,10 +177,7 @@ function Run({
                 label="Водитель рейса"
                 value={selected ?? null}
                 onChange={setDriver}
-                options={[
-                  { id: "none", label: "Без водителя" },
-                  ...board.members.map((m) => ({ id: m.id, label: m.name })),
-                ]}
+                options={[{ id: "none", label: "Без водителя" }, ...drivers.map((m) => ({ id: m.id, label: m.name }))]}
               />
             </div>
             <Button
@@ -197,12 +195,12 @@ function Run({
             </Button>
           </div>
           <p className={s.hint}>
-            В списке участники с правом управления автопарком. Назначенный участник отмечает прибытие, разгрузку и
-            доставку на вкладке «Водитель». Одновременно вести два рейса нельзя.
+            Для доступа только к своим рейсам нужна роль «Водитель». Добавьте водителя в пространство как читателя. Он
+            увидит задания в разделе «Мои рейсы». Диспетчер может вести рейс на вкладке «Водитель».
           </p>
         </>
       ) : (
-        <span>Водитель · {board.members.find((m) => m.id === trip.driverId)?.name ?? "Нет назначения"}</span>
+        <span>Водитель · {drivers.find((m) => m.id === trip.driverId)?.name ?? "Нет назначения"}</span>
       )}
       {trip.position && (
         <p>
@@ -250,7 +248,7 @@ function Run({
             {trip.events.map((e) => (
               <li key={e.id}>
                 {clock(e.at, day)} · {orders.find((o) => o.id === e.orderId)?.number} · {eventTitle(e)} ·{" "}
-                {board.members.find((m) => m.id === e.driverId)?.name ?? "Бывший участник"}
+                {drivers.find((m) => m.id === e.driverId)?.name ?? "Бывший участник"}
               </li>
             ))}
           </ol>

@@ -88,7 +88,7 @@ export function readiness(board: Board, vehicle: Vehicle, trip: Trip, day: strin
     errors.push("Масса груза превышает грузоподъёмность.");
   if (load.liters > vehicle.liters) errors.push("Объём груза превышает вместимость.");
   if (!dispatcher) errors.push("Назначьте действующего диспетчера в карточке рейса.");
-  if (trip.driverId && !board.members.some((m) => m.id === trip.driverId))
+  if (trip.driverId && !(board.drivers ?? board.members).some((m) => m.id === trip.driverId))
     errors.push("Проверьте назначение водителя в диспетчерском центре.");
   if (trip.driverId && board.trips.some((t) => t !== trip && t.driverId === trip.driverId && t.started && !t.finished))
     errors.push("Водитель ещё в другом рейсе. Завершите его или измените назначение.");
