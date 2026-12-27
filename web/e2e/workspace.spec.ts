@@ -1,18 +1,32 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { account, login } from "./support";
+
+async function checkThemes(page: Page, info: TestInfo, section: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.locator("html").evaluate((root, value) => root.setAttribute("data-theme", value), scheme);
+    await expect(page.locator("main")).toBeVisible();
+    expect(await page.locator("main").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({
+      animations: "disabled",
+      path: info.outputPath(`${section}-${page.viewportSize()?.width}-${scheme}.png`),
+    });
+  }
+}
 
 const admin = account("FF_DEV_ADMIN");
 const user = account("FF_E2E");
 for (const width of [390, 1440]) {
-  test.describe("Рабочее пространство " + width, () => {
+  test.describe(`Рабочее пространство ${width}`, () => {
     test.use({ viewport: { width, height: 776 }, hasTouch: width < 900 });
-    test("Поиск по задаче, прокрутка профиля и возврат", async ({ page }) => {
+    test("Поиск по задаче, прокрутка профиля и возврат", async ({ page }, info) => {
       test.skip(!user.email);
       await login(page, user, "/dashboard");
       await page.getByRole("button", { name: "Поиск по системе" }).click();
       await page.getByRole("dialog").locator("input").first().fill("пароль");
       await page.getByRole("menuitem", { name: /Пароль и/ }).click();
       await expect(page.locator("#security")).toBeInViewport();
+      await checkThemes(page, info, "profile");
       await expect(page.locator("main")).toBeVisible();
       expect(
         await page.evaluate(() => {

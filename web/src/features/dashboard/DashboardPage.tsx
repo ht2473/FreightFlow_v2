@@ -120,8 +120,12 @@ function Dashboard() {
         subtitle="Логистическая инфраструктура Москвы"
         actions={
           <>
-            {me.data && widgets.length > 0 && (
-              <Button size="sm" isDisabled={save.isPending || reset.isPending} onPress={() => setLayouts(true)}>
+            {me.data && (dash.isPending || widgets.length > 0) && (
+              <Button
+                size="sm"
+                isDisabled={dash.isPending || save.isPending || reset.isPending}
+                onPress={() => setLayouts(true)}
+              >
                 Мои наборы
               </Button>
             )}
@@ -267,7 +271,7 @@ function Dashboard() {
           </Button>
         </div>
       )}
-      <div className={s.grid}>
+      <div className={s.grid} hidden={dash.isPending}>
         <div className={`${s.cell} ${s.wide}`}>
           <Attention />
         </div>
@@ -371,7 +375,11 @@ function KpiWidget({ code }: { code: string }) {
   const def = metrics.byCode.get(code);
   const v = city.data?.find((x) => x.code === code);
   if (city.isPending || !def) {
-    return <Skeleton height={120} />;
+    return (
+      <div className={s.kpiPlaceholder}>
+        <Skeleton height={128} />
+      </div>
+    );
   }
   const model = code === "territory.population_coverage" || code.startsWith("h3.population");
   return (
@@ -457,6 +465,10 @@ function IndexWidget({ code, level }: { code: string; level: "district" | "h3_8"
     >
       {q.isPending ? (
         <Skeleton height={160} />
+      ) : q.error ? (
+        <p role="alert">{problemMessage(q.error)}</p>
+      ) : !q.data?.scores.length ? (
+        <p className={s.muted}>Для рейтинга не хватает значений по выбранным показателям.</p>
       ) : (
         <ol className={s.list} aria-label={ix?.title ?? "Индекс"}>
           {(q.data?.scores ?? []).slice(0, 8).map((x) => (

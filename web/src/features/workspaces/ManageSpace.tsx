@@ -174,6 +174,10 @@ export function ManageSpace({
   removed: () => void;
 }) {
   const [task, setTask] = useState<Task>();
+  const [memberFilter, filterMembers] = useState("");
+  const found = members.filter((m) =>
+    m.name.toLocaleLowerCase("ru").includes(memberFilter.trim().toLocaleLowerCase("ru")),
+  );
   const [leaving, setLeaving] = useState(false);
   const owner = space.role === "owner";
   const change = useChange();
@@ -190,8 +194,12 @@ export function ManageSpace({
       }
     >
       <div className={s.stack}>
+        {members.length > 1 && (
+          <TextField label="Поиск участников" type="search" value={memberFilter} onChange={filterMembers} />
+        )}
+        {!found.length && <p role="status">Участники не найдены.</p>}
         <ul className={s.list}>
-          {members.map((m) => (
+          {found.map((m) => (
             <li key={m.id} className={s.item}>
               <span className={s.avatar} aria-hidden>
                 {initials(m.name)}
@@ -242,7 +250,7 @@ export function ManageSpace({
               <ConfirmDelete
                 withText
                 label="Удалить пространство"
-                description={`Пространство «${space.name}» и его обсуждения будут удалены. Если это последнее пространство организации, она тоже будет удалена. Исходные отчёты и сценарии сохранятся.`}
+                description={`Пространство «${space.name}» со всеми проектами и обсуждениями будет удалено. Если это последнее пространство организации, она тоже будет удалена. Исходные отчёты и сценарии сохранятся.`}
                 pending={change.isPending}
                 onConfirm={() => change.mutate({ action: "delete", space: space.id }, { onSuccess: removed })}
               />

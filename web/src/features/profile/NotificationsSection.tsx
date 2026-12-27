@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { FacilitySubscriptions } from "@/features/facilities/FacilityWatch";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, type Me } from "@/shared/auth";
 import { ago, dateTime } from "@/shared/format";
@@ -43,6 +44,7 @@ export function NotificationsSection({ me }: { me: Me }) {
   return (
     <>
       <SettingsSection manage={can(me, "alerts.manage")} me={me} />
+      {can(me, "map.view") && <FacilitySubscriptions />}
       <TelegramSection />
       {can(me, "alerts.own") && (
         <div id="webhooks" tabIndex={-1}>

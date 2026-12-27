@@ -19,7 +19,6 @@ import (
 	"freightflow/etl"
 	"freightflow/internal/ingest"
 	"freightflow/internal/platform/blob"
-	"freightflow/internal/platform/db"
 	"freightflow/internal/platform/events"
 )
 
@@ -296,7 +295,7 @@ func (s *Source) Load(ctx context.Context, env ingest.LoadEnv) (ingest.LoadStats
 	defer zr.Close()
 
 	var stats ingest.LoadStats
-	err = db.InTx(ctx, env.Pool, func(tx pgx.Tx) error {
+	err = env.Update(ctx, func(tx pgx.Tx) error {
 		staged, err := stage(ctx, tx, s.ds.ID, zr)
 		if err != nil {
 			return err

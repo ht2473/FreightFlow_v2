@@ -117,9 +117,11 @@ export function mountMap(
     map = created;
     return created;
   }
+  map.stop();
+  map.getCanvas().style.cursor = "";
   host.appendChild(container);
-  map.jumpTo({ center: init.center, zoom: init.zoom });
   map.resize();
+  map.jumpTo({ center: init.center, zoom: init.zoom });
   return map;
 }
 

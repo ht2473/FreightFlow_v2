@@ -36,6 +36,7 @@ type Thread struct {
 }
 
 type Details struct {
+	Projects     []Project     `json:"projects"`
 	Members      []Member      `json:"members"`
 	Publications []Publication `json:"publications"`
 	Threads      []Thread      `json:"threads"`
@@ -118,6 +119,14 @@ func (s *Service) Details(ctx context.Context, p identity.Principal, space uuid.
 		return nil, err
 	}
 	d.Threads, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Thread])
+	if err != nil {
+		return nil, err
+	}
+	rows, err = s.pool.Query(ctx, "SELECT id,name,role,subscription FROM team.project_access WHERE space_id=$1 AND user_id=$2 ORDER BY lower(name),id", space, p.UserID)
+	if err != nil {
+		return nil, err
+	}
+	d.Projects, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Project])
 	return d, err
 }
 

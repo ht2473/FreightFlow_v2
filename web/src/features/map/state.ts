@@ -13,6 +13,7 @@ export const mapSearchSchema = z.object({
   c: z.string().optional().catch(undefined),
   z: z.number().min(0).max(22).optional().catch(undefined),
   l: z.string().optional().catch(undefined),
+  alpha: z.string().max(4096).optional().catch(undefined),
   // Фильтр объектов из реестра: типы через запятую, достоверность от, время до МКАД не больше.
   ft: z.string().optional().catch(undefined),
   fc: z.number().min(0).max(1).optional().catch(undefined),
@@ -51,7 +52,46 @@ export function visibleLayers(catalog: MapLayer[], l: string | undefined): Set<s
   return new Set(l.split(",").filter((code) => known.has(code)));
 }
 
-/** Непрозрачность слоёв — до конца сеанса, без записи в адрес. */
+/** В ссылке храним проценты только для слоёв с изменённой непрозрачностью. */
+export function encodeOpacity(opacity: Record<string, number>, layers?: Set<string>) {
+  return Object.entries(opacity)
+    .filter(([code, value]) => (!layers || layers.has(code)) && value < 1)
+    .map(([code, value]) => code + ":" + Math.round(100 * value))
+    .join(",");
+}
+
+export function readOpacity(value: string) {
+  const values: Record<string, number> = {};
+  for (const entry of value.split(",")) {
+    const match = /^([a-z][a-z0-9_-]*):([2-9][05])$/u.exec(entry);
+    if (match?.[1]) values[match[1]] = Number(match[2]) / 100;
+  }
+  return values;
+}
+
+/** Параметры, которыми можно поделиться. Временное состояние интерфейса остаётся у автора. */
+export function viewParams(
+  search: MapSearch,
+  visible: Set<string> | undefined,
+  opacity: Record<string, number>,
+  day: number,
+  here: [number, number] | null,
+) {
+  const { c, z, ft, fc, fm } = search;
+  return {
+    c,
+    z,
+    ft,
+    fc,
+    fm,
+    day: visible?.has("road_works") ? day : search.day,
+    l: visible ? [...visible].join(",") : search.l,
+    alpha: encodeOpacity(opacity, visible),
+    pin: here ? formatCenter(...here) : search.pin,
+    pt: here ? undefined : search.pt,
+  };
+}
+
 export const useOpacity = create<{ opacity: Record<string, number>; set: (code: string, v: number) => void }>(
   (set) => ({
     opacity: {},

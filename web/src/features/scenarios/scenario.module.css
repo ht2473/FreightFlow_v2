@@ -215,7 +215,8 @@
   display: block;
   height: 100%;
   background: var(--acc);
-  transition: width 0.3s ease;
+  transform-origin: left;
+  transition: transform 240ms ease-out;
 }
 
 .actions {

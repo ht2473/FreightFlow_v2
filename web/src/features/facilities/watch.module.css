@@ -1,0 +1,25 @@
+.hint {
+  color: var(--tx2);
+  font-size: 13px;
+}
+p.hint {
+  margin-bottom: 10px;
+}
+.list {
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  max-height: 22rem;
+}
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.list li > div {
+  flex: 1 1 190px;
+  overflow-wrap: anywhere;
+}

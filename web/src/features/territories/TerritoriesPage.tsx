@@ -217,8 +217,11 @@ function Territories() {
         illustration={kind === "okrug" ? "boundary" : "districts"}
         title="Территории"
         actions={
-          compared.length < 2 && list.data && list.data.length >= 2 ? (
-            <Button onPress={() => compare([...new Set([...rows, ...(list.data ?? [])])].slice(0, 2).map((r) => r.id))}>
+          compared.length < 2 && (list.isPending || (list.data && list.data.length >= 2)) ? (
+            <Button
+              isDisabled={list.isPending}
+              onPress={() => compare([...new Set([...rows, ...(list.data ?? [])])].slice(0, 2).map((r) => r.id))}
+            >
               <Columns3 size={15} aria-hidden />
               Сравнить территории
             </Button>

@@ -1,8 +1,8 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { dateTime, num } from "@/shared/format";
-import { Badge, EmptyState, Skeleton } from "@/shared/ui";
+import { Badge, Button, EmptyState, Skeleton } from "@/shared/ui";
 import { Tabs } from "@/shared/ui/navigation";
 import { Drawer } from "@/shared/ui/overlays";
 import { Panorama } from "@/shared/ui/Scene";
@@ -21,9 +21,10 @@ import {
 } from "./labels";
 
 type Source = Schemas["SourceInfo"];
+type Retry = { retry?: () => void; pending: boolean };
 
 /** Карточка источника: запуски с журналом и проверками, описание и лицензия. */
-export function SourceDrawer({ source, onClose }: { source: Source; onClose: () => void }) {
+export function SourceDrawer({ source, onClose, retry, pending }: { source: Source; onClose: () => void } & Retry) {
   const [tab, setTab] = useState("runs");
   return (
     <Drawer isOpen onOpenChange={(o) => !o && onClose()} title={source.title} subtitle={source.publisher}>
@@ -34,7 +35,7 @@ export function SourceDrawer({ source, onClose }: { source: Source; onClose: () 
         onChange={setTab}
         label="Разделы источника"
         items={[
-          { id: "runs", title: "Запуски", content: <Runs source={source} /> },
+          { id: "runs", title: "Запуски", content: <Runs source={source} retry={retry} pending={pending} /> },
           { id: "about", title: "Описание", content: <About source={source} /> },
         ]}
       />
@@ -42,7 +43,7 @@ export function SourceDrawer({ source, onClose }: { source: Source; onClose: () 
   );
 }
 
-function Runs({ source }: { source: Source }) {
+function Runs({ source, retry, pending }: { source: Source } & Retry) {
   const code = source.code;
   const runs = $api.useQuery(
     "get",
@@ -72,31 +73,50 @@ function Runs({ source }: { source: Source }) {
     );
   }
   return (
-    <ul className={s.runs}>
-      {list.map((r) => {
-        const st = runStatus[r.status];
-        const expanded = openRun === r.id;
-        return (
-          <li key={r.id} className={s.run}>
-            <button
-              type="button"
-              className={s.runHead}
-              aria-expanded={expanded}
-              onClick={() => setOpenRun(expanded ? null : r.id)}
-            >
-              <ChevronRight size={15} className={expanded ? s.chevronOpen : s.chevron} aria-hidden />
-              <Badge tone={st.tone}>{st.label}</Badge>
-              <span className={s.runTime}>{dateTime(r.queuedAt)}</span>
-              <span className={s.muted}>
-                {triggerLabel[r.trigger]}
-                {r.forced ? ", заново" : ""} · {duration(r.startedAt, r.finishedAt)}
-              </span>
-            </button>
-            {expanded && <RunDetail id={r.id} />}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {list[0]?.status === "failed" && (
+        <div className="notice notice-error">
+          <div className={s.retry}>
+            <p>
+              {source.lastSuccessAt
+                ? `Обновить данные не удалось. Последняя успешная проверка — ${dateTime(source.lastSuccessAt)}.`
+                : "Успешных загрузок ещё не было."}{" "}
+              Откройте последний запуск, чтобы узнать причину.
+            </p>
+            {retry && (
+              <Button size="sm" isDisabled={pending || isActive(source.lastRun?.status)} onPress={retry}>
+                <RotateCcw aria-hidden size={14} /> Повторить загрузку
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+      <ul className={s.runs}>
+        {list.map((r) => {
+          const st = runStatus[r.status];
+          const expanded = openRun === r.id;
+          return (
+            <li key={r.id} className={s.run}>
+              <button
+                type="button"
+                className={s.runHead}
+                aria-expanded={expanded}
+                onClick={() => setOpenRun(expanded ? null : r.id)}
+              >
+                <ChevronRight size={15} className={expanded ? s.chevronOpen : s.chevron} aria-hidden />
+                <Badge tone={st.tone}>{st.label}</Badge>
+                <span className={s.runTime}>{dateTime(r.queuedAt)}</span>
+                <span className={s.muted}>
+                  {triggerLabel[r.trigger]}
+                  {r.forced ? ", заново" : ""} · {duration(r.startedAt, r.finishedAt)}
+                </span>
+              </button>
+              {expanded && <RunDetail id={r.id} />}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

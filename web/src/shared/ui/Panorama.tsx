@@ -279,6 +279,78 @@ function hex(x: number, y: number, r: number, c: string, h = 0) {
 }
 
 const diagrams = {
+  forecasting: () => (
+    <>
+      {line("M-470 92H470", rim, 2)}
+      {shape("M5 53L149 9L149 79Z", sea, 0.18)}
+      {line("M-390 88H-132L-93 62L-56 72L-23 42L5 53", ink, 4)}
+      {line("M5 53L53 36L88 47L149 22H430", sea, 3, "6 6")}
+      {circle(-93, 62, 5)}
+      {circle(-56, 72, 5)}
+      {circle(-23, 42, 5)}
+      {circle(5, 53, 6, paper, sea, 3)}
+    </>
+  ),
+  modeling: () => (
+    <>
+      {line("M-480 61H-112Q-76 61 -39 31H45Q79 61 112 61H480", blue, 9)}
+      {line("M-480 96H-108L-40 70H40L108 96H480", sea, 5)}
+      {line("M-480 22H-132L-54 93H46L120 19H480", rim, 3)}
+      {circle(-110, 61, 9, paper, ink, 4)}
+      {circle(110, 61, 9, paper, ink, 4)}
+      {line("M-12 21L3 31L-12 41M13 60L-2 70L13 80", ink, 5)}
+    </>
+  ),
+  fleet: () => (
+    <>
+      {line("M-500 98H500", rim, 3)}
+      {line("M-475 58H-129M130 58H475", rim, 2, "8 6")}
+      {shed(37, 76, blue, 0.83)}
+      {van(-122, 61, 0.96, ink)}
+      {van(72, 73, 0.76, sea)}
+      {line("M-56 104L-14 83M-12 104L30 83M32 104L74 83", rim, 2)}
+    </>
+  ),
+  cartography: () => (
+    <>
+      {line("M-450 65H-140L-92 41M92 41L140 65H450", rim, 3)}
+      {[94, 73, 52].map((y, i) => (
+        <g key={y}>
+          {at(
+            0,
+            y,
+            <>
+              <path
+                d="M-78-11L-12-36L78-12L12 14Z"
+                fill={i === 2 ? ice : paper}
+                stroke={i === 1 ? sea : ink}
+                strokeWidth="2"
+              />
+              {i === 2 && line("M-50-14L-15-3 15-17 52-10", blue, 3)}
+            </>,
+          )}
+        </g>
+      ))}
+      {pin(15, 35, sea, 0.68)}
+    </>
+  ),
+  quality: () => (
+    <>
+      {line("M-450 60H450", rim, 3, "7 7")}
+      {page(-115, 60, blue, 0.59)}
+      {page(115, 60, sea, 0.59)}
+      {panel(-54, 14, 92, 92, ink)}
+      {repeat(3, (i) => (
+        <>
+          {at(-32, 37 + i * 23, line("M-7 0l5 5 10-11", sea, 3))}
+          {line("M-11 " + (37 + i * 23) + "h31", rim, 4)}
+        </>
+      ))}
+      {circle(37, 71, 22, paper, ink, 4)}
+      {line("M53 88l17 17", ink, 6)}
+      {line("M27 71l7 7 14-15", sea, 4)}
+    </>
+  ),
   metrics: () => {
     // Единый профиль значений. Маркеры следуют верхним граням столбцов.
     const values = [9, 14, 20, 16, 24, 31, 23, 26, 38, 53, 40, 48, 66, 54, 38, 32, 41, 33, 24, 18, 23, 17, 12];

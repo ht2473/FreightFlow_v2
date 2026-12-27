@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { account, axeViolations, login } from "./support";
 
@@ -122,15 +122,29 @@ test("раздел отчётов: заказ из профиля района, 
   const dlg = page.getByRole("dialog", { name: "Новый отчёт" });
   await expect(dlg.getByRole("button", { name: /Шаблон/ })).toContainText("Сводка по округу или району");
   await expect(dlg.getByRole("button", { name: /Территория/ })).toContainText("Пресненский");
+  const queued = page.waitForResponse(
+    (response) => response.url().endsWith("/api/v1/reports") && response.request().method() === "POST",
+  );
   await dlg.getByRole("button", { name: "Сформировать" }).click();
+  const response = await queued;
+  expect(response.status()).toBe(202);
+  const { id } = (await response.json()) as { id: string };
   await expect(page.getByText(/Отчёт поставлен в очередь/)).toBeVisible();
-  const row = page.getByRole("row").filter({ hasText: "Сводка: Пресненский район" }).filter({ hasText: "PDF" }).first();
+  // У нескольких сводок могут совпадать название и время создания.
+  const link = page.locator(`a[href="/api/v1/reports/${id}/file"]`);
+  const row = page.getByRole("row").filter({ has: link });
+  await expect(link).toBeVisible({ timeout: 120_000 });
+  await expect(row).toContainText("Сводка: Пресненский район");
   await expect(row.getByText("Готов")).toBeVisible({ timeout: 120_000 });
   const [file] = await Promise.all([
     page.waitForEvent("download"),
     row.getByRole("link", { name: /^Скачать/ }).click(),
   ]);
   expect(file.suggestedFilename()).toMatch(/^report-territory-.+\.pdf$/);
+  await file.saveAs(info.outputPath("download.pdf"));
+  const body = await readFile(info.outputPath("download.pdf"));
+  expect(body.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(body.toString("latin1").trimEnd().endsWith("%%EOF")).toBe(true);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForTimeout(500);
@@ -145,21 +159,22 @@ test("раздел отчётов: заказ из профиля района, 
   const sd = page.getByRole("dialog", { name: "Новое расписание" });
   await sd.getByRole("button", { name: /Шаблон/ }).click();
   await page.getByRole("option", { name: "Качество данных" }).click();
-  await sd.getByRole("textbox", { name: /Получатели письма/ }).fill("ops@example.com");
-  await sd.getByRole("button", { name: "Сохранить" }).click();
-  const rows = page.getByRole("row").filter({ hasText: "Качество данных" }).filter({ hasText: "ops@example.com" });
-  const sched = rows.first();
-  await expect(sched.getByText("ops@example.com")).toBeVisible();
-  await expect(sched.getByText(/по дням: понедельник, 08:00/)).toBeVisible();
-  // Удаляются и созданное сейчас, и оставшееся от прерванного прогона.
-  while ((await rows.count()) > 0) {
-    const n = await rows.count();
-    await rows
-      .first()
-      .getByRole("button", { name: /^Удалить расписание/ })
-      .click();
-    await page.getByRole("dialog").getByRole("button", { name: "Удалить", exact: true }).click();
-    await expect(rows).toHaveCount(n - 1);
+  const recipients = sd.getByRole("textbox", { name: /Получатели письма/ });
+  const mailing = await recipients.isVisible();
+  if (mailing) {
+    await recipients.fill("ops@example.com");
+  } else {
+    await expect(sd.getByText(/без отправки по почте/)).toBeVisible();
   }
+  const rows = page
+    .getByRole("row")
+    .filter({ hasText: "Качество данных" })
+    .filter({ hasText: mailing ? "ops@example.com" : "только в системе" });
+  await expect(rows).toHaveCount(0);
+  await sd.getByRole("button", { name: "Сохранить" }).click();
+  await expect(rows).toContainText("по дням: понедельник, 08:00");
+  await rows.getByRole("button", { name: /^Удалить расписание/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Удалить", exact: true }).click();
+  await expect(rows).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -15,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"freightflow/internal/ingest"
-	"freightflow/internal/platform/db"
 	"freightflow/internal/platform/outbound"
 )
 
@@ -147,7 +146,7 @@ func (s *Source) Load(ctx context.Context, env ingest.LoadEnv) (ingest.LoadStats
 		}
 	}
 	stats["days"] = int64(len(rows))
-	err = db.InTx(ctx, env.Pool, func(tx pgx.Tx) error {
+	err = env.Update(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM ref.calendar_day WHERE source_code = $1`, Code); err != nil {
 			return err
 		}

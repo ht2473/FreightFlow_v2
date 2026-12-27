@@ -426,6 +426,12 @@
 .property > :last-child {
   text-align: right;
 }
+@media (max-width: 520px) {
+  .tableHead > .muted {
+    flex-basis: 100%;
+  }
+}
+
 @media (max-width: 900px) {
   .tableHead,
   .tableTools,

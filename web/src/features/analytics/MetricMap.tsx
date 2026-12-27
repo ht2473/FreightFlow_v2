@@ -9,6 +9,7 @@ import { color, readPalette } from "@/shared/map/dataLayers";
 import { DEFAULT_VIEW, mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, useBasemapAvailable } from "@/shared/map/style";
 import { useMapOverlay } from "@/shared/map/useMapOverlay";
+import { motionAllowed } from "@/shared/motion";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import s from "./analytics.module.css";
 import { breaks } from "./breaks";
@@ -161,12 +162,15 @@ export function MetricMap({
   useEffect(() => {
     if (!map || focus === undefined) return;
     map.easeTo({
-      animate: !document.documentElement.hasAttribute("data-motion-off"),
+      animate: motionAllowed(),
       center: focus ? [focus.lon, focus.lat] : DEFAULT_VIEW.center,
       zoom: focus ? 13 : 8.6,
       duration: 350,
     });
-    if (!focus) return;
+  }, [map, focus]);
+
+  useEffect(() => {
+    if (!map || !focus) return;
     const marker = new Marker({ color: color(palette, "crit"), scale: 0.72 })
       .setLngLat([focus.lon, focus.lat])
       .addTo(map);
@@ -188,7 +192,12 @@ export function MetricMap({
       const p = f?.properties as ChoroplethFeature | undefined;
       return p ? { entity: String(p.entity), label: String(p.label ?? p.entity), value: Number(p.value) } : null;
     };
-    const move = (e: MapMouseEvent) => {
+    let frame: number | undefined;
+    let latestEvent: MapMouseEvent;
+    const updateHover = () => {
+      frame = undefined;
+      if (map.isMoving()) return;
+      const e = latestEvent;
       const f = pick(e);
       map.getCanvas().style.cursor = f && selectRef.current ? "pointer" : "";
       setHover(
@@ -203,13 +212,23 @@ export function MetricMap({
           : null,
       );
     };
+    const move = (e: MapMouseEvent) => {
+      if (map.isMoving()) return;
+      latestEvent = e;
+      frame ??= requestAnimationFrame(updateHover);
+    };
     const click = (e: MapMouseEvent) => {
       const f = pick(e);
       if (f) {
         selectRef.current?.(f.entity);
       }
     };
-    const leave = () => setHover(null);
+    const leave = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      map.getCanvas().style.cursor = "";
+      setHover(null);
+    };
     map.on("mousemove", move);
     map.on("click", click);
     map.on("mouseout", leave);
@@ -221,6 +240,7 @@ export function MetricMap({
       map.off("mouseout", leave);
       map.off("movestart", leave);
       map.off("resize", leave);
+      leave();
     };
   }, [map]);
 

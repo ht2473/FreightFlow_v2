@@ -69,6 +69,12 @@ func TestAPINotifications(t *testing.T) {
 	status(t, http.MethodPut, "/api/v1/me/notification-settings", analyst,
 		`{"emailMode":"weekly","digestHour":8,"minSeverity":"info","subscribeAll":false,"subscribeSeverity":"info"}`, http.StatusBadRequest)
 
+	status(t, http.MethodPut, "/api/v1/me/notification-settings", analyst,
+		strings.Replace(body, "digest", "off", 1), http.StatusOK)
+	if err := json.Unmarshal(status(t, http.MethodGet, "/api/v1/me/notification-settings", analyst, "", http.StatusOK), &set); err != nil || set.EmailMode != "off" {
+		t.Fatalf("email disabled: %+v, %v", set, err)
+	}
+
 	// Telegram без токена бота: статус «не настроен», код не выдаётся.
 	var tg struct{ Configured, Bound bool }
 	if err := json.Unmarshal(status(t, http.MethodGet, "/api/v1/me/telegram", analyst, "", http.StatusOK), &tg); err != nil {

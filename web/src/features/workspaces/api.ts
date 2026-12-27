@@ -24,7 +24,12 @@ export type Publication = {
   expiresAt?: string;
 };
 export type Thread = { facilityId: string; name: string; count: number; latest: string };
-export type Details = { members: Member[]; publications: Publication[]; threads: Thread[] };
+export type Details = {
+  projects: { id: string; name: string; role: Role }[];
+  members: Member[];
+  publications: Publication[];
+  threads: Thread[];
+};
 export type Comment = {
   id: string;
   author: string;
@@ -38,6 +43,7 @@ export type Discussion = { name: string; active: boolean; comments: Comment[]; n
 export type Change =
   | { action: "create"; name: string; organizationId?: string; organization?: string }
   | { action: "rename" | "rename_org"; space: string; name: string }
+  | { action: "create_project"; name: string; space: string }
   | { action: "delete"; space: string }
   | { action: "add_member"; space: string; email: string; role: string }
   | { action: "change_role"; space: string; target: string; role: string }

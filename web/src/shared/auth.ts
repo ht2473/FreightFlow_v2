@@ -8,6 +8,7 @@ export type Permission =
   | "analytics.view"
   | "reports.view"
   | "routing.use"
+  | "fleet.manage"
   | "views.manage"
   | "exports.create"
   | "reports.create"
