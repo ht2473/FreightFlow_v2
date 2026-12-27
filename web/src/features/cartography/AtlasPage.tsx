@@ -1,6 +1,6 @@
 import { useSearch } from "@tanstack/react-router";
 import type { FeatureCollection } from "geojson";
-import { FolderPlus } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderPlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import type { MapLibreMap } from "@/shared/map/instance";
@@ -12,6 +12,8 @@ import { ShareView } from "../workspaces/ShareView";
 import { AtlasMap } from "./AtlasMap";
 import s from "./atlas.module.css";
 import { bounds, readLayer, type Zone, zoneGeometry } from "./layers";
+import { SketchEditor } from "./SketchEditor";
+import { type Draft, draftFeatures, fromFeature, putVertex, type Sketch, shapeFeature } from "./sketch";
 import { type AtlasMode, type AtlasSearch, atlasLink, cameraOf, readZone, styles } from "./view";
 
 export function AtlasPage() {
@@ -48,6 +50,12 @@ function Studio({ initial }: { initial: AtlasSearch }) {
   const [left, setLeft] = useState(initial.day ?? "");
   const [right, setRight] = useState(initial.other ?? "");
   const [playing, play] = useState(false);
+  const [speed, setSpeed] = useState("1600");
+  const [draft, setDraft] = useState<Draft>();
+  const [shapes, setShapes] = useState<Sketch[]>([]);
+  const [caption, setCaption] = useState("");
+  const [publication, setPublication] = useState(false);
+  const editor = useRef<HTMLDivElement>(null);
   const [compare, setCompare] = useState(Boolean(initial.compare));
   const [mode, setMode] = useState<AtlasMode>(initial.mode ?? "points");
   const [second, setSecond] = useState<AtlasMode>(initial.compare ?? "heat");
@@ -86,19 +94,34 @@ function Studio({ initial }: { initial: AtlasSearch }) {
     two = useSnapshot(compare ? b : undefined);
   const first = useMemo(() => points(one.data, zone), [one.data, zone]);
   const last = useMemo(() => points(two.data, zone), [two.data, zone]);
-  const custom = useMemo<FeatureCollection>(
+  const imported = useMemo<FeatureCollection>(
     () => ({ type: "FeatureCollection", features: layers.flatMap((l) => (l.visible ? l.data.features : [])) }),
     [layers],
   );
+  const editingIndex = draft?.index;
+  const custom = useMemo<FeatureCollection>(
+    () => ({
+      type: "FeatureCollection",
+      features: [...imported.features, ...shapes.filter((_, i) => i !== editingIndex).map(shapeFeature)],
+    }),
+    [imported, shapes, editingIndex],
+  );
+  const sketch = useMemo(() => draftFeatures(draft), [draft]);
+  const onPoint = draft ? (p: [number, number]) => setDraft(putVertex(draft, p)) : drawing ? select : undefined;
+  const cursor = a ? days.indexOf(a) : -1;
+  const step = (index: number) => {
+    play(false);
+    if (days[index]) setLeft(days[index]);
+  };
   useEffect(() => {
     if (!playing || !a || one.isFetching) return;
     const next = dates.data?.[(dates.data?.indexOf(a) ?? -1) + 1];
     const id = window.setTimeout(() => {
       if (next && !one.isError) setLeft(next);
       else play(false);
-    }, 1600);
+    }, Number(speed));
     return () => clearTimeout(id);
-  }, [a, playing, dates.data, one.isFetching, one.isError]);
+  }, [a, playing, dates.data, one.isFetching, one.isError, speed]);
   async function add(file: File) {
     try {
       if (file.size > 3000000 || layers.length >= 5 || layers.some((l) => l.name === file.name)) {
@@ -167,7 +190,7 @@ function Studio({ initial }: { initial: AtlasSearch }) {
         <ShareView
           link={share}
           notice={
-            layers.length
+            layers.length || shapes.length
               ? "Загруженные файлы останутся только в этой вкладке. Участники увидят карту без ваших файлов."
               : undefined
           }
@@ -183,7 +206,13 @@ function Studio({ initial }: { initial: AtlasSearch }) {
                 <Button
                   size="sm"
                   isDisabled={
-                    !map || !a || !one.isSuccess || (compare && !two.isSuccess) || !!missing.length || drawing
+                    !map ||
+                    !a ||
+                    !one.isSuccess ||
+                    (compare && !two.isSuccess) ||
+                    !!missing.length ||
+                    drawing ||
+                    !!draft
                   }
                   onPress={shareMap}
                 >
@@ -195,6 +224,7 @@ function Studio({ initial }: { initial: AtlasSearch }) {
               </Button>
               <Button
                 size="sm"
+                isDisabled={!!draft}
                 onPress={() => {
                   if (document.fullscreenElement) {
                     void document.exitFullscreen().catch(() => toast.error("Не удалось выйти из презентации"));
@@ -236,16 +266,6 @@ function Studio({ initial }: { initial: AtlasSearch }) {
                       }}
                     />
                   )}
-                  {days.length > 1 && (
-                    <Button
-                      onPress={() => {
-                        if (!playing) setLeft(days[0] ?? "");
-                        play(!playing);
-                      }}
-                    >
-                      {playing ? "Пауза" : "Динамика"}
-                    </Button>
-                  )}
                   <Checkbox isSelected={compare} onChange={setCompare}>
                     Сравнить
                   </Checkbox>
@@ -270,9 +290,68 @@ function Studio({ initial }: { initial: AtlasSearch }) {
                     </>
                   )}
                 </div>
+                {days.length > 1 && (
+                  <div className={s.timeline}>
+                    <div className={s.track}>
+                      <Button
+                        size="sm"
+                        aria-label="Предыдущий снимок"
+                        isDisabled={cursor <= 0}
+                        onPress={() => step(cursor - 1)}
+                      >
+                        <ChevronLeft size={16} />
+                      </Button>
+                      <label>
+                        <span className={s.hint}>
+                          {cursor >= 0 && a
+                            ? `${dayLabel(a)} · ${cursor + 1} из ${days.length}`
+                            : "Выберите доступный снимок"}
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={days.length - 1}
+                          aria-label="Шкала снимков"
+                          aria-valuetext={a ? dayLabel(a) : ""}
+                          value={Math.max(0, cursor)}
+                          onChange={(e) => step(Number(e.target.value))}
+                        />
+                      </label>
+                      <Button
+                        size="sm"
+                        aria-label="Следующий снимок"
+                        isDisabled={cursor >= days.length - 1}
+                        onPress={() => step(cursor + 1)}
+                      >
+                        <ChevronRight size={16} />
+                      </Button>
+                    </div>
+                    <Button
+                      size="sm"
+                      onPress={() => {
+                        if (!playing && (cursor < 0 || cursor === days.length - 1)) setLeft(days[0] ?? "");
+                        play(!playing);
+                      }}
+                    >
+                      {playing ? "Пауза" : "Динамика"}
+                    </Button>
+                    <Select
+                      label="Скорость"
+                      portal={presenting ? root.current : null}
+                      value={speed}
+                      onChange={setSpeed}
+                      options={[
+                        { id: "3200", label: "0,5×" },
+                        { id: "1600", label: "1×" },
+                        { id: "800", label: "2×" },
+                      ]}
+                    />
+                  </div>
+                )}
                 <div className={s.controls}>
                   <Button
                     size="sm"
+                    isDisabled={!!draft}
                     onPress={() => {
                       setCorner(undefined);
                       draw(!drawing);
@@ -309,7 +388,36 @@ function Studio({ initial }: { initial: AtlasSearch }) {
                     </>
                   )}
                   {days.length === 1 && <span className="muted">Динамика доступна со второго дня наблюдений</span>}
+                  {!presenting && (
+                    <Checkbox isSelected={publication} onChange={setPublication}>
+                      Публикационный PNG
+                    </Checkbox>
+                  )}
+                  {publication && !presenting && (
+                    <label className="field">
+                      <span className="label">Подпись к карте</span>
+                      <input
+                        className="input"
+                        placeholder="Например, схема размещения складов"
+                        maxLength={120}
+                        value={caption}
+                        onChange={(e) => setCaption(e.target.value)}
+                      />
+                    </label>
+                  )}
                 </div>
+                {!presenting && (
+                  <div ref={editor}>
+                    <SketchEditor
+                      draft={draft}
+                      setDraft={setDraft}
+                      shapes={shapes}
+                      setShapes={setShapes}
+                      disabled={drawing}
+                      mapReady={!!map}
+                    />
+                  </div>
+                )}
               </div>
               {missing.length > 0 && (
                 <p role="alert" className="notice notice-error">
@@ -332,9 +440,14 @@ function Studio({ initial }: { initial: AtlasSearch }) {
                   mode={mode}
                   features={first}
                   custom={custom}
+                  focusLayer={imported}
+                  loading={!!a && one.isPending}
+                  sketch={sketch}
+                  caption={publication ? caption : undefined}
+                  pending={one.isPending || !!one.isError || !!draft || drawing || playing || !a || missing.includes(a)}
                   zone={zone}
                   onMap={setMap}
-                  onPoint={drawing ? select : undefined}
+                  onPoint={onPoint}
                 />
                 {compare && (
                   <AtlasMap
@@ -344,9 +457,16 @@ function Studio({ initial }: { initial: AtlasSearch }) {
                     mode={second}
                     features={last}
                     custom={custom}
+                    focusLayer={imported}
+                    loading={!!b && two.isPending}
+                    sketch={sketch}
+                    caption={publication ? caption : undefined}
+                    pending={
+                      two.isPending || !!two.isError || !!draft || drawing || playing || !b || missing.includes(b)
+                    }
                     zone={zone}
                     peer={map}
-                    onPoint={drawing ? select : undefined}
+                    onPoint={onPoint}
                   />
                 )}
               </div>
@@ -377,6 +497,20 @@ function Studio({ initial }: { initial: AtlasSearch }) {
             >
               {l.name} · {l.data.features.length}
             </Checkbox>
+            {l.data.features.length === 1 && fromFeature(l.data.features[0]) && (
+              <Button
+                size="sm"
+                isDisabled={!!draft || drawing || shapes.length >= 50 || !map}
+                onPress={() => {
+                  const shape = fromFeature(l.data.features[0]);
+                  if (!shape) return;
+                  setDraft({ ...shape, name: shape.name || l.name });
+                  editor.current?.scrollIntoView({ block: "start" });
+                }}
+              >
+                Изменить копию
+              </Button>
+            )}
             <Button size="sm" onPress={() => setLayers(layers.filter((x) => x !== l))}>
               Убрать
             </Button>

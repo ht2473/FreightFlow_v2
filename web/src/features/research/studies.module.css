@@ -1,0 +1,44 @@
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.row > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.callout {
+  padding: 16px;
+  background: var(--acc-soft);
+  color: var(--acc-tx);
+  border-radius: var(--r2);
+}
+.print {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 540px) {
+  .row > * {
+    width: 100%;
+  }
+}

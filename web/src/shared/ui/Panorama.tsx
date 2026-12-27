@@ -279,6 +279,22 @@ function hex(x: number, y: number, r: number, c: string, h = 0) {
 }
 
 const diagrams = {
+  studies: () => (
+    <>
+      {line("M-402 65H-208L-168 45H-93M93 75H183L223 55H402", rim, 2)}
+      {line("M-380 87H-186L-146 67H-93M93 53H161L201 33H380", blue, 2, "5 6")}
+      {shape("M-86 78L0 39L86 78L0 117Z", ink, 0.2)}
+      {shape("M-86 69L0 30L86 69L0 108Z", paper)}
+      {line("M-86 69L0 30L86 69L0 108Z", blue)}
+      {prism(-43, 76, 15, 15, 17, blue)}
+      {prism(0, 95, 15, 15, 43, ink)}
+      {prism(43, 76, 15, 15, 29, sea)}
+      {line("M-69 42L-43 29L0 12L43 25L69 33", sea, 2)}
+      {circle(-43, 29, 4, paper, sea)}
+      {circle(0, 12, 5, sea, sea)}
+      {circle(43, 25, 4, paper, sea)}
+    </>
+  ),
   forecasting: () => (
     <>
       {line("M-470 92H470", rim, 2)}

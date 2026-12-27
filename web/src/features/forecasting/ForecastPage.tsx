@@ -17,6 +17,7 @@ import { SeriesView } from "../analytics/SeriesPanel";
 import { Network } from "./DistributionNetwork";
 import { anomalies, forecast, quarterLabel, quarters, warehousePlan } from "./forecast";
 import s from "./forecast.module.css";
+import { RiskPanel } from "./RiskPanel";
 
 export default function ForecastPage() {
   const [tab, setTab] = usePageState("tab", "demand");
@@ -30,6 +31,7 @@ export default function ForecastPage() {
           onChange={setTab}
           items={[
             { id: "demand", title: "Складские площади", content: <Demand /> },
+            { id: "risk", title: "Риски дефицита", content: <RiskPanel /> },
             { id: "permits", title: "Ввод объектов", content: <Permits /> },
             { id: "network", title: "Распределительная сеть", content: <Network /> },
             { id: "anomalies", title: "Аномалии", content: <Outliers /> },

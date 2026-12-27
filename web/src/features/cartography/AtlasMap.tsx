@@ -6,6 +6,7 @@ import { readPalette } from "@/shared/map/dataLayers";
 import { featureHover } from "@/shared/map/featureHover";
 import { DEFAULT_VIEW, lockToBounds, MapLibreMap } from "@/shared/map/instance";
 import { emptyStyle, useBasemapAvailable } from "@/shared/map/style";
+import { motionAllowed } from "@/shared/motion";
 import { Button } from "@/shared/ui";
 import { MapZoom } from "@/shared/ui/MapZoom";
 import { toast } from "@/shared/ui/toast";
@@ -30,12 +31,22 @@ const classes = [
   ["#818797", "Нет данных", "Нет данных"],
 ] as const;
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
+const heights = [
+  { color: "#9dace4", text: "До 15 м" },
+  { color: "#6f79d4", text: "15–40 м" },
+  { color: "#5050b5", text: "От 40 м" },
+];
 
 export function AtlasMap({
   title,
   mode,
   features,
   custom,
+  focusLayer,
+  sketch,
+  caption,
+  pending,
+  loading,
   zone,
   peer,
   tilted,
@@ -47,6 +58,11 @@ export function AtlasMap({
   mode: AtlasMode;
   features: FeatureCollection;
   custom: FeatureCollection;
+  focusLayer: FeatureCollection;
+  sketch: FeatureCollection;
+  caption?: string;
+  pending: boolean;
+  loading: boolean;
   zone?: Zone;
   tilted: boolean;
   initial?: Camera;
@@ -60,6 +76,7 @@ export function AtlasMap({
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [error, setError] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState("");
   const [info, setInfo] = useState("");
   const theme = useResolvedTheme();
@@ -82,7 +99,8 @@ export function AtlasMap({
       return;
     }
     lockToBounds(m);
-    m.once("load", () => {
+    // Подключаем слои до первой отрисовки тайлов, пока стиль ещё не показан.
+    m.once("style.load", () => {
       if (available)
         m.addLayer({
           id: "city",
@@ -94,7 +112,15 @@ export function AtlasMap({
           filter: [">", ["to-number", ["get", "height"], 0], 0],
           paint: {
             "fill-extrusion-height": ["to-number", ["get", "height"], 0],
-            "fill-extrusion-color": theme === "light" ? "#9dace4" : "#697ab6",
+            "fill-extrusion-color": [
+              "step",
+              ["to-number", ["get", "height"], 0],
+              "#9dace4",
+              15,
+              "#6f79d4",
+              40,
+              "#5050b5",
+            ],
             "fill-extrusion-opacity": [
               "interpolate",
               ["linear"],
@@ -110,10 +136,11 @@ export function AtlasMap({
             ],
           },
         });
-      for (const id of ["registry", "zone", "user"]) m.addSource(id, { type: "geojson", data: empty });
+      for (const id of ["registry", "zone", "user", "draft"]) m.addSource(id, { type: "geojson", data: empty });
       m.addLayer({
         id: "heat",
         type: "heatmap",
+        layout: { visibility: "none" },
         source: "registry",
         paint: { "heatmap-radius": 26, "heatmap-opacity": 0.8 },
       });
@@ -157,6 +184,27 @@ export function AtlasMap({
           "circle-stroke-width": 2,
         },
       });
+      m.addLayer({
+        id: "outline",
+        type: "line",
+        source: "draft",
+        filter: ["!=", ["geometry-type"], "Point"],
+        paint: { "line-width": 3, "line-color": "#dd7308", "line-dasharray": [2, 1] },
+      });
+      m.addLayer({
+        id: "nodes",
+        type: "circle",
+        source: "draft",
+        filter: ["==", ["geometry-type"], "Point"],
+        paint: {
+          "circle-radius": ["case", ["get", "selected"], 9, 5],
+          "circle-color": ["case", ["get", "selected"], "#574ce7", "#dd7308"],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#fff",
+        },
+      });
+    });
+    m.once("load", () => {
       setError(false);
       setMap(m);
       onMap?.(m);
@@ -207,6 +255,7 @@ export function AtlasMap({
     if (!map) return;
     const layers = custom.features.length ? ["pins", "userOutline", "userFill"] : [];
     if (features.features.length && mode !== "heat") layers.push("points");
+    if (mode === "buildings" && map.getLayer("city")) layers.push("city");
     const describe = (e: MapMouseEvent) => {
       if (!layers.length) return "";
       const { x, y } = e.point;
@@ -222,6 +271,8 @@ export function AtlasMap({
       }
       const f = hit?.properties;
       if (!f) return "";
+      if (hit?.layer.id === "city")
+        return `${f.name || "Здание"} · высота ${Number(f.height).toLocaleString("ru-RU")} м по подложке`;
       return [
         f.name || f.address || "Без названия",
         f.area != null ? Math.round(f.area) + " м²" : "",
@@ -246,21 +297,28 @@ export function AtlasMap({
   }, [map, onPoint, features, custom, mode]);
   useEffect(() => {
     if (!map) return;
-    map.getSource<GeoJSONSource>("registry")?.setData(features);
+    if (!loading) map.getSource<GeoJSONSource>("registry")?.setData(features);
+    setInfo("");
+  }, [map, features, loading]);
+  useEffect(() => {
+    if (!map) return;
     map
       .getSource<GeoJSONSource>("zone")
       ?.setData(zone ? { type: "Feature", properties: {}, geometry: zoneGeometry(zone) } : empty);
     setInfo("");
-  }, [map, features, zone]);
+  }, [map, zone]);
   useEffect(() => {
     if (!map) return;
     setInfo("");
     map.getSource<GeoJSONSource>("user")?.setData(custom);
-    if (custom.features.length && custom !== lastLayer.current) {
-      map.fitBounds(bounds(custom), { padding: 42, maxZoom: 15, duration: 0 });
+    if (focusLayer.features.length && focusLayer !== lastLayer.current) {
+      map.fitBounds(bounds(focusLayer), { padding: 42, maxZoom: 15, duration: 0 });
     }
-    lastLayer.current = custom;
-  }, [custom, map]);
+    lastLayer.current = focusLayer;
+  }, [custom, focusLayer, map]);
+  useEffect(() => {
+    map?.getSource<GeoJSONSource>("draft")?.setData(sketch);
+  }, [map, sketch]);
   useEffect(() => {
     if (!map) return;
     setInfo("");
@@ -299,22 +357,33 @@ export function AtlasMap({
   const scale =
     mode === "area" || mode === "confidence"
       ? classes.map(([color, area, confidence]) => ({ color, text: mode === "area" ? area : confidence }))
-      : [];
+      : mode === "buildings" && available
+        ? heights
+        : [];
   async function save() {
-    if (!map) return;
+    if (!map || pending || saving) return;
+    setSaving(true);
+    const ratio = map.getPixelRatio();
     try {
+      if (caption !== undefined && ratio < 2) {
+        const canvas = map.getCanvas();
+        const target = Math.min(2, Math.sqrt(7000000 / (canvas.clientWidth * canvas.clientHeight)));
+        if (target > ratio) map.setPixelRatio(target);
+      }
       const b = await mapImage(map, {
         title:
+          (caption?.trim() ? `${caption.trim()} · ` : "") +
           title +
           " · " +
           styles[mode] +
           " · " +
-          (scale.length ? "Цветовые диапазоны" : legends[mode]) +
+          (scale.length && mode !== "buildings" ? "Цветовые диапазоны" : legends[mode]) +
           (custom.features.length ? " · с пользовательским слоем" : ""),
         layers: [],
         scale,
         palette: readPalette(),
         basemap: !!available,
+        publication: caption !== undefined,
       });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(b);
@@ -323,14 +392,17 @@ export function AtlasMap({
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     } catch {
       toast.error("Не удалось сохранить карту");
+    } finally {
+      if (map.getCanvas()?.isConnected && map.getPixelRatio() !== ratio) map.setPixelRatio(ratio);
+      setSaving(false);
     }
   }
   return (
     <div className={s.pane}>
       <div className={s.heading}>
         <strong>{title}</strong>
-        <Button size="sm" isDisabled={!map} onPress={() => void save()}>
-          Скачать PNG
+        <Button size="sm" isDisabled={!map || pending || saving} onPress={() => void save()}>
+          {saving ? "Экспорт…" : "Скачать PNG"}
         </Button>
       </div>
       <div className={s.frame}>
@@ -368,10 +440,33 @@ export function AtlasMap({
           </span>
         )}
       </div>
+      {mode === "buildings" && !available && (
+        <p className="notice notice-info">Для показа зданий в 3D требуется доступная подложка.</p>
+      )}
       {mode === "buildings" && available && (
-        <span className={s.hint}>
-          Поворот карты — правой кнопкой мыши или двумя пальцами. Стрелка возвращает север наверх.
-        </span>
+        <>
+          <div className={s.angles}>
+            <span className={s.hint}>Наклон</span>
+            {[0, 30, 53, 60].map((angle) => (
+              <Button
+                key={angle}
+                size="sm"
+                isDisabled={!map}
+                onPress={() => {
+                  if (!map) return;
+                  if (angle && map.getZoom() < detailZoom) map.jumpTo({ zoom: detailZoom });
+                  map.easeTo({ pitch: angle, duration: motionAllowed() ? 220 : 0 });
+                }}
+              >
+                {angle}°
+              </Button>
+            ))}
+          </div>
+          <span className={s.hint}>
+            {legends.buildings} Нажмите на здание, чтобы узнать высоту. Поворот — правой кнопкой мыши или двумя
+            пальцами.
+          </span>
+        </>
       )}
       <span className={s.credit}>{available ? "© OpenStreetMap · Protomaps" : "Подложка недоступна"}</span>
     </div>

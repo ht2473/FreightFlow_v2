@@ -37,6 +37,7 @@ import {
   targetShort,
   workKindLabel,
 } from "./labels";
+import { Passport } from "./Passport";
 
 type Card = Schemas["FacilityCard"];
 
@@ -125,6 +126,8 @@ export function useFacilityTab(id: string) {
 }
 export function facilityArt(tab: string) {
   switch (tab) {
+    case "passport":
+      return "approach";
     case "access":
       return "approach";
     case "restrictions":
@@ -146,15 +149,24 @@ export function Sections({
   tab,
   onChange,
   drawer = false,
+  picked,
+  clearPick,
 }: {
   drawer?: boolean;
+  picked?: string;
+  clearPick?: () => void;
   c: Card;
   tab: string;
   onChange: (tab: string) => void;
 }) {
   const compact = useCompact();
   const items = [
-    { id: "overview", title: "Обзор", content: <Overview c={c} /> },
+    { id: "overview", title: "Обзор", content: <Overview c={c} open={() => onChange("passport")} /> },
+    {
+      id: "passport",
+      title: "Паспорт",
+      content: <Passport c={c} onChange={onChange} picked={picked} clearPick={clearPick} />,
+    },
     { id: "access", title: "Доступность", content: <Access c={c} /> },
     { id: "restrictions", title: `Ограничения (${c.restrictions.length})`, content: <Restrictions c={c} /> },
     { id: "works", title: `Работы (${c.works.length})`, content: <Works c={c} /> },
@@ -246,7 +258,7 @@ export function Actions({ f }: { f: Schemas["FacilityItem"] }) {
   );
 }
 
-function Overview({ c }: { c: Card }) {
+function Overview({ c, open }: { c: Card; open: () => void }) {
   const f = c.facility;
   const me = useMe();
   const mkad = c.access.find((a) => a.profile === "truck_20" && a.target === "mkad");
@@ -257,8 +269,8 @@ function Overview({ c }: { c: Card }) {
           Уточнено редактором: {c.curated.map((x) => fieldLabel[x].toLowerCase()).join(", ")}
         </p>
       )}
-      <details className="explanation">
-        <summary className="disclosure">Подъезд · въезд не подтверждён</summary>
+      <div className={s.passport}>
+        <strong>Подъезд к объекту</strong>
         <p>
           Точка реестра от {date(c.lastSeen)}. Расчёт доводит до ближайшей доступной дороги. Проезд от неё до ворот
           требует проверки.
@@ -266,26 +278,12 @@ function Overview({ c }: { c: Card }) {
         <p>
           В радиусе 500 м · ограничений {c.restrictions.length}, перекрытий {c.works.filter((w) => w.closure).length}.
         </p>
-        {c.restrictions
-          .slice()
-          .sort((x, y) => x.distanceM - y.distanceM)
-          .slice(0, 2)
-          .map((r) => (
-            <p key={[r.kind, r.value, r.street, r.condition].join("/")}>
-              {restrictionText({ kind: r.kind, value: r.value, street: "", origins: [], segments: 1, lengthM: 0 })} ·{" "}
-              {[r.street, r.condition, distance(r.distanceM)].filter(Boolean).join(" · ")}
-            </p>
-          ))}
-        {c.works
-          .filter((w) => w.closure)
-          .slice(0, 2)
-          .map((w) => (
-            <p key={w.id}>
-              {w.title} · {w.state === "active" ? "идёт" : "запланировано"} · {distance(w.distanceM)}
-            </p>
-          ))}
-        {can(me.data, "routing.use") && <p>Для проверки ограничений укажите параметры машины в «Маршрут сюда».</p>}
-      </details>
+        <div>
+          <Button size="sm" onPress={open}>
+            Паспорт и въезды
+          </Button>
+        </div>
+      </div>
       <dl className={s.facts}>
         <dt>Адрес</dt>
         <dd>{f.address ?? "—"}</dd>

@@ -1,16 +1,25 @@
 import { Link, useParams } from "@tanstack/react-router";
 import type { Geometry } from "geojson";
-import type { LayerSpecification, LngLatBoundsLike, Map as MapLibreMap } from "maplibre-gl";
+import {
+  type LayerSpecification,
+  type LngLatBoundsLike,
+  type Map as MapLibreMap,
+  type MapMouseEvent,
+  Marker,
+} from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
+import { can, useMe } from "@/shared/auth";
 import { basemapStyle } from "@/shared/map/basemap";
 import { buildDataLayers, color, readPalette } from "@/shared/map/dataLayers";
 import { mountMap, onStyleReady, unmountMap } from "@/shared/map/instance";
 import { emptyStyle, fullStyle, useBasemapAvailable } from "@/shared/map/style";
+import { useRegistry } from "@/shared/registry";
 import { Badge, PageHeader, Section, Skeleton } from "@/shared/ui";
 import { useResolvedTheme } from "@/shared/useResolvedTheme";
 import { layerStates } from "../map/state";
+import type { Approaches } from "./approaches";
 import { Actions, facilityArt, Sections, useFacilityTab } from "./FacilityDrawer";
 import s from "./facilities.module.css";
 import { confidenceLevel } from "./labels";
@@ -35,6 +44,12 @@ function Facility({ facilityId }: { facilityId: string }) {
   const card = $api.useQuery("get", "/facilities/{facilityId}", { params: { path: { facilityId } } });
   const c = card.data;
   const f = c?.facility;
+  const [picked, pick] = useState<string>();
+  const passport = tab === "passport";
+  const gates = useRegistry<Approaches>(`approaches?id=${facilityId}`, passport && Boolean(f)).data?.gates;
+  const curate = can(useMe().data, "registry.curate");
+  const canPick =
+    passport && curate && c?.status === "active" && gates !== undefined && gates.filter((g) => !g.revoked).length < 8;
   return (
     <>
       <PageHeader
@@ -63,13 +78,22 @@ function Facility({ facilityId }: { facilityId: string }) {
                 достоверность {confidenceLevel(f.confidence).label}
               </Badge>
             </div>
-            <Sections c={c} key={facilityId} tab={tab} onChange={setTab} />
+            <Sections
+              c={c}
+              key={facilityId}
+              tab={tab}
+              onChange={setTab}
+              picked={canPick ? picked : undefined}
+              clearPick={canPick ? () => pick(undefined) : undefined}
+            />
             <Versions id={facilityId} />
           </Section>
           <div>
-            <MiniMap c={c} />
+            <MiniMap c={c} gates={passport ? gates : undefined} pick={canPick ? pick : undefined} />
             <p className={s.mapNote}>
               Контур и территория объекта, ограничения для грузовиков, дорожные работы, стоянки.
+              {passport && gates?.some((g) => !g.revoked) && " Бирюзовые точки — въезды по данным редактора."}
+              {canPick && " Нажмите на карту, чтобы добавить въезд."}
             </p>
           </div>
         </div>
@@ -102,7 +126,7 @@ function bounds(c: Card): LngLatBoundsLike {
   ];
 }
 
-function MiniMap({ c }: { c: Card }) {
+function MiniMap({ c, gates, pick }: { c: Card; gates?: Approaches["gates"]; pick?: (point: string) => void }) {
   const theme = useResolvedTheme();
   const basemap = useBasemapAvailable();
   const catalog = $api.useQuery("get", "/layers", {}, { staleTime: 60_000 });
@@ -212,6 +236,33 @@ function MiniMap({ c }: { c: Card }) {
   useEffect(() => {
     map?.fitBounds(bounds(c), { padding: 40, duration: 0, maxZoom: 17 });
   }, [map, c]);
+
+  useEffect(() => {
+    if (!map || !gates) return;
+    const markers = gates
+      .filter((g) => !g.revoked)
+      .map((g) => {
+        const element = document.createElement("span");
+        element.className = s.gateMarker ?? "";
+        element.title = g.name;
+        return new Marker({ element }).setLngLat([g.lon, g.lat]).addTo(map);
+      });
+    return () => {
+      for (const marker of markers) marker.remove();
+    };
+  }, [map, gates]);
+  useEffect(() => {
+    if (!map || !pick) return;
+    const click = (e: MapMouseEvent) => pick(`${e.lngLat.lat.toFixed(6)}, ${e.lngLat.lng.toFixed(6)}`);
+    const canvas = map.getCanvas();
+    const before = canvas.style.cursor;
+    canvas.style.cursor = "crosshair";
+    map.on("click", click);
+    return () => {
+      map.off("click", click);
+      canvas.style.cursor = before;
+    };
+  }, [map, pick]);
 
   return <section ref={hostRef} className={s.miniMap} aria-label="Карта объекта" />;
 }

@@ -124,6 +124,11 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/studies",
+    component: lazyRouteComponent(() => import("@/features/research/Studies")),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/research",
     component: lazyRouteComponent(() => import("@/features/research/ResearchPage"), "ResearchPage"),
   }),
@@ -261,7 +266,8 @@ export const router = createRouter({
   defaultPreload: "intent",
   defaultErrorComponent: ErrorPage,
   defaultPendingComponent: PendingPage,
-  defaultPendingMs: 300,
+  defaultPendingMs: 450,
+  defaultPendingMinMs: 120,
   scrollRestoration: true,
 });
 
