@@ -14,9 +14,9 @@ import { historyMap } from "../analytics/history";
 import { MetricMap } from "../analytics/MetricMap";
 import { isYearly, periodLabel, useMetrics } from "../analytics/metrics";
 import { SeriesView } from "../analytics/SeriesPanel";
+import { Network } from "./DistributionNetwork";
 import { anomalies, forecast, quarterLabel, quarters, warehousePlan } from "./forecast";
 import s from "./forecast.module.css";
-import { Network } from "./DistributionNetwork";
 
 export default function ForecastPage() {
   const [tab, setTab] = usePageState("tab", "demand");
