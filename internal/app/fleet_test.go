@@ -48,7 +48,7 @@ func TestFleetAPI(t *testing.T) {
 	key := token(identity.PermFleetManage)
 	sessions := session.New(pool, false)
 	mux := http.NewServeMux()
-	mountFleet(mux, pool, ids, sessions, false)
+	mountFleet(mux, pool, ids, sessions, false, nil, nil)
 	serve := sessions.LoadAndSave(mux)
 	day := time.Now().In(time.FixedZone("MSK", 3*3600)).Format(time.DateOnly)
 	call := func(target uuid.UUID, auth, body string, want int) fleet.Board {
@@ -95,6 +95,15 @@ func TestFleetAPI(t *testing.T) {
 	call(space, key, fmt.Sprintf(`{"action":"start","revision":4,"vehicleId":%q}`, id), 200)
 	call(space, key, fmt.Sprintf(`{"action":"deliver","revision":5,"vehicleId":%q,"id":%q}`, id, b.Orders[0].ID), 200)
 	b = call(space, key, "", 200)
+	order := `{"name":"B2","point":{"label":"Получатель","lon":37.66,"lat":55.76},"clock":"12:30","kg":20,"liters":40}`
+	call(space, key, fmt.Sprintf(`{"revision":6,"action":"importOrders","orders":[%s,%s]}`, order, order), 400)
+	if after := call(space, key, "", 200); after.Revision != 6 || len(after.Orders) != 1 {
+		t.Fatal("Частичная загрузка заказов")
+	}
+	saved := call(space, key, fmt.Sprintf(`{"revision":6,"action":"importOrders","orders":[%s]}`, order), 200)
+	if saved.Revision != 7 || len(saved.Orders) != 2 {
+		t.Fatal("Пакет заказов не сохранён")
+	}
 	if b.Trips[0].Finished == nil || b.Orders[0].Delivered == nil {
 		t.Fatal("Нет фактического времени доставки")
 	}

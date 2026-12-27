@@ -19,8 +19,9 @@ import (
 	"freightflow/internal/platform/session"
 )
 
-func mountFleet(mux *http.ServeMux, pool *pgxpool.Pool, ids *identity.Service, sessions *session.Manager, requireTOTP bool) {
-	service := fleet.Service{Pool: pool, Audit: ids}
+func mountFleet(mux *http.ServeMux, pool *pgxpool.Pool, ids *identity.Service, sessions *session.Manager, requireTOTP bool, roads fleet.Roads, changed fleet.ChangeHook) {
+	service := fleet.Service{Pool: pool, Audit: ids, Roads: roads, Changed: changed}
+	planning := make(chan struct{}, 2)
 	limit := ratelimit.New(200*time.Millisecond, 300)
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -66,11 +67,20 @@ func mountFleet(mux *http.ServeMux, pool *pgxpool.Pool, ids *identity.Service, s
 		}
 		var c *fleet.Command
 		if r.Method == http.MethodPost {
-			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
 			dec.DisallowUnknownFields()
 			if dec.Decode(&c) != nil || c == nil || dec.Decode(new(any)) != io.EOF {
 				problem.Write(w, r, problem.BadRequest)
 				return
+			}
+			if c.Action == "previewRoadPlan" || c.Action == "roadPlan" {
+				select {
+				case planning <- struct{}{}:
+					defer func() { <-planning }()
+				default:
+					problem.Write(w, r, problem.TooMany.WithDetail("Идут другие расчёты автопарка. Повторите через минуту."))
+					return
+				}
 			}
 		}
 		board, err := service.Dispatch(ctx, p, space, r.PathValue("date"), c)

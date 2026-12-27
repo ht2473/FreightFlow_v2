@@ -2,6 +2,7 @@ package report
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -140,15 +141,44 @@ func (c *Chrome) Render(ctx context.Context, path, token string, pdf bool) (*Ren
 	if !pdf {
 		return out, nil
 	}
-	out.PDF, err = chromedp.Run(bctx, chromedp.PrintToPDF(
+	out.PDF, err = printDocument(bctx)
+	if err != nil {
+		return nil, fmt.Errorf("report: print: %w", err)
+	}
+	return out, nil
+}
+
+var studySlot = make(chan struct{}, 1)
+
+// StudyPDF печатает статический шаблон без сессии, внешних ресурсов и публикации ссылки.
+func StudyPDF(ctx context.Context, cdpURL string, html []byte) ([]byte, error) {
+	if cdpURL == "" {
+		return nil, errNotReady
+	}
+	select {
+	case studySlot <- struct{}{}:
+		defer func() { <-studySlot }()
+	default:
+		return nil, errNotReady
+	}
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	alloc, closeAllocator := remote.NewAllocator(ctx, strings.Replace(cdpURL, "//localhost:", "//127.0.0.1:", 1))
+	defer closeAllocator()
+	browser, closeBrowser := chromedp.NewContext(alloc)
+	defer closeBrowser()
+	if err := chromedp.Do(browser, chromedp.Navigate("data:text/html;charset=utf-8;base64,"+base64.StdEncoding.EncodeToString(html))); err != nil {
+		return nil, err
+	}
+	return printDocument(browser)
+}
+
+func printDocument(bctx context.Context) ([]byte, error) {
+	return chromedp.Run(bctx, chromedp.PrintToPDF(
 		chromedp.PDFPaper(chromedp.PaperA4),
 		chromedp.PDFMargin(0.45),
 		chromedp.PDFPrintBackground(),
 		chromedp.PDFHeaderTemplate(`<div></div>`),
 		chromedp.PDFFooterTemplate(`<div style="width:100%;font-size:7px;color:#6b6f80;padding:0 12mm;display:flex;justify-content:space-between;font-family:Arial,sans-serif"><span>FreightFlow · <span class="title"></span></span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`),
 	))
-	if err != nil {
-		return nil, fmt.Errorf("report: print: %w", err)
-	}
-	return out, nil
 }

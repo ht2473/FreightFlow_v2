@@ -534,3 +534,8 @@ func (s *Service) mailScheduled(ctx context.Context, scheduleID uuid.UUID, rep *
 	}
 	return nil
 }
+
+// StudyWorkbook использует оформление и правила записи чисел обычных отчётов.
+func StudyWorkbook(title string, sheet Sheet, parameters, source string) ([]byte, error) {
+	return workbook(Page{Title: title, Sheets: []Sheet{sheet, {Name: "Методика", Columns: []string{"Параметр", "Значение"}, Rows: [][]any{{"Название", title}, {"Расчёт", parameters}, {"Нормализация", "Минимум — 0, максимум — 1. При равенстве — 0,5. Взвешенное среднее умножается на 100."}}}}, Sources: []PageSource{{Title: "FreightFlow", Attribution: source}}})
+}

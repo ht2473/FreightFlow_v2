@@ -2,6 +2,9 @@ package fleet
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,9 +16,13 @@ import (
 	"freightflow/internal/platform/problem"
 )
 
+type ChangeHook func(context.Context, pgx.Tx, uuid.UUID, string, int64, string) error
+
 type Service struct {
-	Pool  *pgxpool.Pool
-	Audit *identity.Service
+	Changed ChangeHook
+	Roads   Roads
+	Pool    *pgxpool.Pool
+	Audit   *identity.Service
 }
 
 func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.UUID, date string, c *Command) (Board, error) {
@@ -26,6 +33,44 @@ func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.
 	day, err := time.Parse(time.DateOnly, date)
 	if err != nil || day.Year() < 2000 || day.Year() > 2100 {
 		return board, problem.BadRequest
+	}
+	// Матрицы считаем без блокировки команды. Перед публикацией ещё раз
+	// проверяем право редактирования и версию смены под блокировкой.
+	var calculated *Day
+	if c != nil && (c.Action == "previewRoadPlan" || c.Action == "roadPlan") {
+		if !p.Has(identity.PermRoutingUse) {
+			return board, problem.Forbidden
+		}
+		base, e := s.Dispatch(ctx, p, space, date, nil)
+		if e != nil {
+			return board, e
+		}
+		if !base.Editable {
+			return board, problem.Forbidden
+		}
+		if c.Revision == nil || *c.Revision != base.Revision || date < time.Now().In(time.FixedZone("MSK", 3*3600)).Format(time.DateOnly) {
+			return board, problem.Conflict.WithDetail("Обновите смену и выберите текущую или будущую дату.")
+		}
+		calc, cancel := context.WithTimeout(ctx, 22*time.Second)
+		defer cancel()
+		if e = base.roadPlan(calc, s.Roads, day, c.Planning, p.UserID.String()); e != nil {
+			if calc.Err() == context.DeadlineExceeded {
+				return board, problem.Unavailable.WithDetail("Расчёт превысил 22 секунды. Сократите число машин или заказов.")
+			}
+			return board, e
+		}
+		raw, e := json.Marshal(base.Day)
+		if e != nil {
+			return board, e
+		}
+		base.Preview = fmt.Sprintf("%x", sha256.Sum256(raw))
+		if c.Action == "previewRoadPlan" {
+			return base, nil
+		}
+		if c.Preview != base.Preview {
+			return board, problem.Conflict.WithDetail("План изменился. Повторите предварительный расчёт.")
+		}
+		calculated = &base.Day
 	}
 	err = db.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
 		lock := " FOR SHARE OF w,m"
@@ -68,7 +113,9 @@ func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.
 		if err = board.checkVehicle(ctx, tx, space, *c); err != nil {
 			return err
 		}
-		if err = board.change(*c, p.UserID.String(), date, time.Now().UTC()); err != nil {
+		if calculated != nil {
+			board.Day = *calculated
+		} else if err = board.change(*c, p.UserID.String(), date, time.Now().UTC()); err != nil {
 			return err
 		}
 		board.Revision++
@@ -85,12 +132,30 @@ func (s Service) Dispatch(ctx context.Context, p identity.Principal, space uuid.
 				return err
 			}
 		}
+		if s.Changed != nil {
+			if err = s.Changed(ctx, tx, space, date, board.Revision, c.Action); err != nil {
+				return err
+			}
+		}
 		return s.Audit.AuditTx(ctx, tx, &p, identity.AuditEntry{Action: "fleet." + c.Action, EntityType: "workspace", EntityID: space.String(), Details: map[string]any{"date": date, "revision": board.Revision}})
 	})
 	return board, err
 }
 
 func (b *Board) checkVehicle(ctx context.Context, tx pgx.Tx, space uuid.UUID, c Command) error {
+	if driver := b.activeDriver(c); driver != "" {
+		var busy bool
+		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM team.dispatch d
+    CROSS JOIN LATERAL jsonb_array_elements(d.manifest->'trips') t
+    WHERE space_id=$1 AND manifest @> jsonb_build_object('trips',jsonb_build_array(jsonb_build_object('driverId',$2::text)))
+    AND t->>'driverId'=$2 AND t ? 'started' AND NOT (t ? 'finished'))`, space, driver).Scan(&busy)
+		if err != nil {
+			return err
+		}
+		if busy {
+			return problem.Conflict.WithDetail("Водитель ещё в рейсе. Проверьте незавершённые смены.")
+		}
+	}
 	switch c.Action {
 	case "vehicle":
 		if !c.valid() || !nameOK(c.Profile, 64) {

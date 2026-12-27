@@ -133,6 +133,9 @@ func TestSafeNext(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
 		"/map?year=2026&layer=works": "/map?year=2026&layer=works",
+		"///outside.example":         "/",
+		"/%2f%2foutside.example":     "/",
+		"/%0Aoutside.example":        "/",
 		"/map#section":               "/map",
 		"/%2Fexample.org":            "/",
 		"/%5Cexample.org":            "/",
