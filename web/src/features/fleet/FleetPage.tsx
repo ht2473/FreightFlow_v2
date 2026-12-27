@@ -4,18 +4,21 @@ import { CalendarDays, Plus, RefreshCw, Truck, Users } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Guard } from "@/app/Guard";
 import { $api, problemMessage } from "@/shared/api/client";
-import { useMe } from "@/shared/auth";
+import { can, useMe } from "@/shared/auth";
 import { Badge, Button, EmptyState, Modal, PageHeader, Section, Select, Skeleton } from "@/shared/ui";
 import { CopyValue } from "@/shared/ui/CopyValue";
 import { Tabs } from "@/shared/ui/navigation";
 import { toast } from "@/shared/ui/toast";
 import { spaceOptions, useSpaces } from "../workspaces/api";
 import { Brief, type Destination } from "./Brief";
+import { DispatchCenter } from "./DispatchCenter";
 import { DispatchMap } from "./DispatchMap";
-import { dispatch, displayDate, type Edit, today } from "./dispatch";
+import { DriverDesk } from "./DriverDesk";
+import { dispatch, displayDate, type Edit, today, tripId } from "./dispatch";
 import { Editor, type FormKind } from "./Editor";
 import s from "./fleet.module.css";
 import { Orders, Runs, Vehicles } from "./Lists";
+import { Planner } from "./Planner";
 import { Review } from "./Review";
 import { shiftSummary } from "./shift";
 
@@ -31,8 +34,13 @@ function Fleet() {
   const spaces = useSpaces();
   const userId = useMe().data?.id;
   const qc = useQueryClient();
-  const [chosen, setChosen] = useState<string>();
-  const [date, setDate] = useState(today);
+  const [chosen, setChosen] = useState<string | undefined>(
+    () => new URLSearchParams(location.search).get("space") || undefined,
+  );
+  const [date, setDate] = useState(() => {
+    const d = new URLSearchParams(location.search).get("day");
+    return d && /^20\d\d-\d\d-\d\d$/.test(d) ? d : today();
+  });
   const all = spaces.data ?? [];
   const last = qc.getQueryData<string>(["lastWorkspace", userId]);
   const space = chosen ?? all.find((w) => w.id === last)?.id ?? (all.length === 1 ? all[0]?.id : undefined);
@@ -119,6 +127,8 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [review, setReview] = useState<string>();
+  const [planning, setPlanning] = useState(false);
+  const canRoute = can(useMe().data, "routing.use");
   const list = useRef<HTMLDivElement>(null);
   const show = (next: string) => {
     setTab(next);
@@ -139,8 +149,8 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
     queryFn: ({ signal }) => dispatch(space, day, signal),
     retry: false,
     gcTime: 0,
-    refetchInterval: form || confirm || review ? false : 30000,
-    refetchOnWindowFocus: !form && !confirm && !review,
+    refetchInterval: form || confirm || review || planning ? false : 30000,
+    refetchOnWindowFocus: !form && !confirm && !review && !planning,
   });
   const profiles = $api.useQuery("get", "/routing/profiles");
   const board = result.data;
@@ -156,10 +166,13 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
       setForm(undefined);
       setConfirm(undefined);
       setReview(undefined);
-      if (edit.action === "plan" || edit.action === "start") show("trips");
+      setPlanning(false);
+      if (edit.action === "plan" || edit.action === "start" || edit.action === "roadPlan") show("trips");
       if (edit.action === "order" || edit.action === "shift") show("orders");
       if (edit.action === "vehicle") show("vehicles");
-      toast.success(edit.action === "plan" ? "Рейсы сформированы" : "Изменения сохранены");
+      toast.success(
+        edit.action === "plan" || edit.action === "roadPlan" ? "Рейсы сформированы" : "Изменения сохранены",
+      );
     },
     onError: (err) => {
       toast.error(problemMessage(err));
@@ -167,7 +180,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
     },
   });
   if (result.isPending) return <Skeleton height={240} />;
-  if (!board || !summary || result.isError)
+  if (!board || !summary || (result.isError && !(result.error instanceof TypeError)))
     return (
       <div role="alert" className="notice notice-error">
         {problemMessage(result.error)}
@@ -179,6 +192,7 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
   const active = day >= today();
   const free = summary.orders.free.length;
   const started = board.trips.some((t) => t.started);
+  const reviewed = board.trips.find((t) => tripId(t) === review);
   const config = {
     board,
     day,
@@ -201,6 +215,11 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
 
   return (
     <>
+      {result.isError && (
+        <p role="status" className="notice notice-info">
+          Нет связи. Показана последняя загруженная смена. Отметки водителя можно сохранить на устройстве.
+        </p>
+      )}
       <Section
         title={board.depot?.label ?? "Смена не настроена"}
         description={
@@ -215,6 +234,15 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
                 {board.depot ? "Изменить смену" : "Указать склад"}
               </Button>
             )}
+            {editable && board.trips.length > 0 && !pending && !result.isError && (
+              <Link
+                className="btn btn-sm"
+                to="/workspaces"
+                search={{ space, shift: day, fleetRevision: board.revision }}
+              >
+                Передать на согласование
+              </Link>
+            )}
             <Button size="sm" isDisabled={pending || result.isFetching} onPress={() => void result.refetch()}>
               <RefreshCw size={14} />
               Обновить
@@ -224,6 +252,14 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
       >
         <div className={s.stack}>
           <Brief summary={summary} day={day} asOf={asOf} go={go} fleet={board.vehicles.length} />
+          {board.depots?.length ? (
+            <div className={s.row}>
+              <span className={s.hint}>Дополнительные склады</span>
+              {board.depots.map((d) => (
+                <Badge key={d.id}>{d.label}</Badge>
+              ))}
+            </div>
+          ) : null}
           <div className={s.controls}>
             {board.dates.length > 0 && (
               <div className={s.grow}>
@@ -247,15 +283,34 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
                     Заказ
                   </Button>
                 )}
-                {active && free > 0 && (
+                {active && board.depot && (board.depots?.length ?? 0) < 9 && (
+                  <Button isDisabled={pending} onPress={() => open("depot")}>
+                    <Plus size={16} />
+                    Склад
+                  </Button>
+                )}
+                {active && board.depot && summary.orders.active.length > 0 && canRoute && (
                   <Button
                     variant="primary"
                     isDisabled={pending || !board.vehicles.some((v) => !v.offline)}
-                    onPress={() => submit.mutate({ action: "plan" })}
+                    onPress={() => {
+                      submit.reset();
+                      setPlanning(true);
+                    }}
                   >
-                    Распределить · {free}
+                    Рассчитать по дорогам
                   </Button>
                 )}
+                {active &&
+                  free > 0 &&
+                  !summary.orders.free.some((o) => o.depotId || o.from || o.serviceMin || o.pinned) && (
+                    <Button
+                      isDisabled={pending || !board.vehicles.some((v) => !v.offline)}
+                      onPress={() => submit.mutate({ action: "plan" })}
+                    >
+                      По прямой · {free}
+                    </Button>
+                  )}
               </div>
             ) : (
               <Badge>Только просмотр</Badge>
@@ -272,11 +327,12 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
               <span className="disclosure-state" aria-hidden="true" />
             </summary>
             <p className={s.note}>
-              Сначала заказы с ранним сроком, при равном сроке — более тяжёлые. Система ищет ближайшую по прямой
-              последнюю остановку или склад с учётом свободного места и массы. Назначенные заказы остаются в рейсе. На
-              машину приходится один рейс за смену, до 24 остановок. Перед выездом проверьте маршрут, пропуска и сроки
-              по дорожной сети. Время выезда и доставки фиксируется при подтверждении диспетчером. Список обновляется
-              каждые 30 секунд.
+              Расчёт по дорогам учитывает профиль и пропуска каждой машины, груз, окно доставки, разгрузку и возврат на
+              склад. Сначала распределяются заказы с закреплённой машиной, затем остальные по сроку и массе. Вставка с
+              наименьшими дополнительными затратами проверяется для каждой машины и рейса. Вариант «По прямой» добавляет
+              свободные заказы к ближайшей остановке с учётом массы и объёма. Для него доступен один рейс на машину с
+              основного склада без окон и разгрузки. В каждом рейсе до 24 остановок. Список обновляется каждые 30
+              секунд.
             </p>
           </details>
           <details>
@@ -303,6 +359,15 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
               Москве. Координаты в WGS 84. При ответе 409 заново запросите смену и проверьте список заказов.
             </p>
             <p className={s.note}>
+              Для пакетной загрузки передайте <code>action: importOrders</code>, текущую редакцию и массив{" "}
+              <code>orders</code> из 1–100 заказов. В каждом заказе укажите поля из примера, кроме revision и action.
+              При ошибке весь пакет отклоняется. Уведомления <code>fleet.changed</code> владелец включает в{" "}
+              <Link to="/profile" hash="webhooks">
+                профиле
+              </Link>
+              . <Link to="/api-docs">Описание полей API</Link>.
+            </p>
+            <p className={s.note}>
               <code>
                 {JSON.stringify({
                   revision: board.revision,
@@ -316,9 +381,9 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
               </code>
             </p>
             <p className={s.note}>
-              Для распределения заказов используйте action «plan», для подтверждения выезда — «start» и vehicleId, для
-              доставки — «deliver», vehicleId и id заказа. Каждая команда требует актуальную revision и возвращает
-              состояние смены.
+              Для расчёта по дорогам передайте previewRoadPlan и planning. Для подтверждения передайте roadPlan, те же
+              параметры и полученный preview. Для выезда укажите «start», vehicleId и tripId, для доставки — «deliver»,
+              vehicleId, tripId и id заказа. Каждая команда требует актуальную revision и возвращает состояние смены.
             </p>
           </details>
         </div>
@@ -352,18 +417,36 @@ function Shift({ space, day, select }: { space: string; day: string; select: (d:
                 ),
               },
               { id: "vehicles", title: "Машины", content: <Vehicles {...config} /> },
+              ...(board.depot
+                ? [
+                    {
+                      id: "dispatch",
+                      title: "Диспетчерский центр",
+                      content: <DispatchCenter {...config} space={space} />,
+                    },
+                    { id: "driver", title: "Водитель", content: <DriverDesk board={board} day={day} space={space} /> },
+                  ]
+                : []),
               ...(board.depot ? [{ id: "map", title: "Карта", content: <DispatchMap board={board} /> }] : []),
             ]}
           />
         </div>
       </Section>
+      {planning && (
+        <Planner
+          {...config}
+          space={space}
+          close={() => setPlanning(false)}
+          error={submit.isError ? problemMessage(submit.error) : undefined}
+        />
+      )}
       {review && (
         <Review
           key={board.revision}
           {...config}
-          vehicleId={review}
+          id={review}
           close={() => setReview(undefined)}
-          start={() => submit.mutate({ action: "start", vehicleId: review })}
+          start={() => reviewed && submit.mutate({ action: "start", vehicleId: reviewed.vehicleId, tripId: review })}
         />
       )}
       {form && (

@@ -98,7 +98,7 @@ function Spaces() {
                 </div>
               </div>
             </Section>
-            {!search.project && !search.resource && !search.facility && <Agenda spaces={all} />}
+            {!search.project && !search.resource && !search.facility && !search.shift && <Agenda spaces={all} />}
             {current ? (
               <Contents
                 key={current.id}

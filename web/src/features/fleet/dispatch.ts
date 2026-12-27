@@ -4,8 +4,28 @@ import { emptyWindow, moscowInput, moscowISO } from "../network/journey";
 
 export type Point = { label: string; lon: number; lat: number };
 export type Capacity = { kg: number; liters: number };
-export type Vehicle = Capacity & { id: string; name: string; profile: string; offline: boolean };
+export type Vehicle = Capacity & { id: string; name: string; profile: string; offline: boolean; passes?: string[] };
+export type Planning = {
+  end: string;
+  break: string;
+  breakMin: number;
+  reloadMin: number;
+  maxRuns: number;
+  perKm: number;
+  perHour: number;
+};
+export type Schedule = {
+  departure: string;
+  returnAt: string;
+  distanceKm: number;
+  cost: number;
+  stops: { id: string; arrival: string; departure: string }[];
+};
 export type Order = Capacity & {
+  depotId?: string;
+  from?: string;
+  serviceMin?: number;
+  pinned?: string;
   id: string;
   number: string;
   point: Point;
@@ -13,9 +33,35 @@ export type Order = Capacity & {
   canceled: boolean;
   delivered?: string;
 };
-export type Trip = { vehicleId: string; dispatcher: string; stops: string[]; started?: string; finished?: string };
+export type DriverEvent = {
+  id: string;
+  orderId: string;
+  kind: "arrived" | "unloading" | "issue" | "delivered";
+  at: string;
+  driverId?: string;
+  reason?: "closed" | "absent" | "traffic" | "vehicle" | "rejected";
+};
+export type DriverPosition = { lon: number; lat: number; accuracy: number; at: string };
+export type Trip = {
+  id?: string;
+  depotId?: string;
+  schedule?: Schedule;
+  driverId?: string;
+  assignment?: string;
+  events?: DriverEvent[];
+  position?: DriverPosition;
+  vehicleId: string;
+  dispatcher: string;
+  stops: string[];
+  started?: string;
+  finished?: string;
+};
 export type Profile = Schemas["VehicleProfile"];
 export type Board = {
+  preview?: string;
+  planning?: Planning;
+  unplanned?: Record<string, string>;
+  depots?: (Point & { id: string })[];
   revision: number;
   editable: boolean;
   vehicles: Vehicle[];
@@ -27,6 +73,17 @@ export type Board = {
   trips: Trip[];
 };
 export type Edit = {
+  preview?: string;
+  planning?: Planning;
+  serviceMin?: number;
+  from?: string;
+  depotId?: string;
+  tripId?: string;
+  passes?: string[];
+  driverId?: string;
+  assignment?: string;
+  event?: DriverEvent;
+  position?: DriverPosition;
   action: string;
   id?: string;
   vehicleId?: string;
@@ -38,6 +95,16 @@ export type Edit = {
   kg?: number;
   liters?: number;
 };
+
+export const tripId = (trip: Trip) => trip.id ?? trip.vehicleId;
+export const tripDepot = (board: Board, trip: Pick<Trip, "depotId">) =>
+  trip.depotId ? board.depots?.find((d) => d.id === trip.depotId) : board.depot;
+export function vehiclePasses(keys: string[]): Schemas["VehiclePass"][] {
+  return keys.map((p) => {
+    const [zone, kind] = p.split(":") as [Schemas["VehiclePass"]["zone"], Schemas["VehiclePass"]["kind"]];
+    return { zone, kind };
+  });
+}
 
 export async function dispatch(
   space: string,
@@ -78,9 +145,13 @@ export function tripPlan(
   profile: Profile,
   orders: Order[],
 ): Itinerary | null {
-  if (!board.depot || orders.length === 0) return null;
+  const first = orders[0];
+  if (!first) return null;
+  const depot = tripDepot(board, first);
+  if (!depot) return null;
+  const trip = board.trips.find((t) => t.vehicleId === vehicle.id && t.stops.includes(first.id));
   return {
-    points: [board.depot, ...orders.map((o) => o.point)].map((p) => [p.lon, p.lat]),
+    points: [depot, ...orders.map((o) => o.point)].map((p) => [p.lon, p.lat]),
     fields: {
       grossT: String(profile.grossT),
       payloadT: String(vehicle.kg / 1000),
@@ -91,9 +162,16 @@ export function tripPlan(
       ecoClass: String(profile.ecoClass),
       hazmat: profile.hazmat ? "1" : "",
     },
-    passes: [],
-    departure: moscowISO(`${day}T${board.departure}`),
-    windows: [emptyWindow, ...orders.map((o) => ({ ...emptyWindow, to: `${day}T${o.due}` }))],
+    passes: vehicle.passes ?? [],
+    departure: moscowISO(`${day}T${trip?.schedule?.departure ?? board.departure}`),
+    windows: [
+      emptyWindow,
+      ...orders.map((o) => ({
+        from: o.from ? `${day}T${o.from}` : "",
+        service: String(o.serviceMin ?? 0),
+        to: `${day}T${o.due}`,
+      })),
+    ],
   };
 }
 

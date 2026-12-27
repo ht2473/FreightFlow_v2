@@ -21,6 +21,20 @@ const board: Board = {
 };
 
 describe("Сводка диспетчера", () => {
+  it("не считает вовремя начатую разгрузку просроченной доставкой", () => {
+    const at = `${day}T06:35:00Z`;
+    const current: Trip = {
+      ...trip,
+      events: [
+        { kind: "arrived", orderId: order.id, id: "x", at: now },
+        { kind: "unloading", orderId: order.id, id: "y", at },
+      ],
+    };
+    expect(shiftSummary({ ...board, trips: [current] }, day, at).orders.late).toHaveLength(0);
+    expect(
+      shiftSummary({ ...board, trips: [current], orders: [{ ...order, delivered: at }] }, day, at).orders.delayed,
+    ).toHaveLength(0);
+  });
   it("разделяет отмены, опоздания и просроченные заказы", () => {
     const s = shiftSummary(
       {
@@ -53,6 +67,15 @@ describe("Сводка диспетчера", () => {
 });
 
 describe("Перед выездом", () => {
+  it("запрещает повторный выезд по той же машине или водителю до завершения рейса", () => {
+    const active = { ...trip, id: "1", started: now, driverId: "d" };
+    const pending = { ...trip, id: "2", driverId: "d" };
+    const next = { ...board, trips: [active, pending] };
+    expect(readiness(next, vehicle, pending, day, now).errors).toHaveLength(2);
+    expect(
+      readiness({ ...next, trips: [{ ...active, finished: now }, pending] }, vehicle, pending, day, now).errors,
+    ).toEqual([]);
+  });
   it("отдельно проверяет вес, объём, диспетчера и доступность машины", () => {
     expect(readiness(board, vehicle, trip, day, now).errors).toEqual([]);
     const r = readiness({ ...board, members: [] }, { ...vehicle, kg: 200, liters: 750, offline: true }, trip, day, now);

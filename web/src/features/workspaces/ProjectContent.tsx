@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
-import { CalendarDays, ChevronLeft, ChevronRight, History, Plus, Reply, Send } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, History, Paperclip, Plus, Reply, Send, Truck, X } from "lucide-react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { problemMessage } from "@/shared/api/client";
 import { dateTime } from "@/shared/format";
 import { Badge, Button, Checkbox, Modal, Select, Skeleton, TextArea, TextField } from "@/shared/ui";
+import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import { Tabs } from "@/shared/ui/navigation";
 import { useCompact } from "@/shared/useCompact";
 import { base, freshness, type Member, type Publication, request, type Space } from "./api";
@@ -15,11 +16,13 @@ import {
   emptyCard,
   isMapLink,
   localLink,
+  mentioned,
   monthGrid,
   priorities,
   type Revision,
   type Submit,
   statuses,
+  threads,
   viewSummary,
   visibleTasks,
 } from "./project";
@@ -35,6 +38,7 @@ type Props = {
   path: string;
   submit: Submit;
   pending: boolean;
+  visit: (section: string) => void;
   resource?: string;
   dismissResource: () => void;
 };
@@ -47,17 +51,24 @@ const subtitle = (c: Card) =>
     .filter(Boolean)
     .join(" · ");
 const blank = "—";
-const emptyMessage = { body: "", mention: blank };
+type MessageDraft = { body: string; mentions: string[]; file?: File };
+const emptyMessage: MessageDraft = { body: "", mentions: [] };
 const memberOptions = (members: Member[]) => members.map((m) => ({ id: m.id, label: m.name }));
 
 export function ProjectContent(props: Props) {
   const { board, members, publications, team, userId, submit, resource, pending, space, path, dismissResource } = props;
   const edit = board.project.role !== "reader";
-  const { focus } = useSearch({ from: "/workspaces" });
+  const { focus, thread, shift } = useSearch({ from: "/workspaces" });
+  const [selectedThread, chooseThread] = useState(thread);
   const [tab, setTab] = useState(
-    resource || focus === "materials" || focus === "review" ? "materials" : focus === "chat" ? "chat" : "tasks",
+    resource || shift || focus === "materials" || focus === "review"
+      ? "materials"
+      : focus === "chat"
+        ? "chat"
+        : "tasks",
   );
   const [pendingOnly, filterDecisions] = useState(focus === "review");
+  const [myDecisions, filterMyDecisions] = useState(focus === "review" && board.project.role !== "owner");
   const [scope, setScope] = useState(focus === "late" ? "late" : focus === "mine" ? "active" : "all");
   const [lane, setLane] = useState("all");
   const [limits, setLimits] = useState<Record<string, number>>({});
@@ -73,7 +84,7 @@ export function ProjectContent(props: Props) {
     ) : null;
   }
   const [draft, setDraft] = useState<{ kind: Card["kind"]; entry?: Revision } | undefined>(
-    resource && edit ? { kind: "material" } : undefined,
+    (resource || shift) && edit ? { kind: "material" } : undefined,
   );
   const [history, show] = useState<string>();
   const [decision, decide] = useState<Revision>();
@@ -101,13 +112,21 @@ export function ProjectContent(props: Props) {
     );
   const filteredMaterials = materials.filter(
     (e) =>
-      (!pendingOnly || e.card.status === "review") && (!mapsOnly || isMapLink(e.card.link)) && match(e, materialSearch),
+      (!pendingOnly || e.card.status === "review") &&
+      (!myDecisions || e.card.reviewer === userId) &&
+      (!mapsOnly || isMapLink(e.card.link)) &&
+      match(e, materialSearch),
   );
   const lookup = new Map(entries.map((e) => [e.id, e]));
+  const groups = threads(entries);
+  const root = selectedThread ? lookup.get(groups.root(selectedThread)) : undefined;
   const author = (id?: string) =>
     members.find((m) => m.id === id)?.name ?? (id ? "Бывший участник" : "Без исполнителя");
   const respond = (e: Revision) => {
-    reply(e);
+    chooseThread(e.id);
+    setOnlyMentions(false);
+    findMessage("");
+    reply(undefined);
     setTab("chat");
   };
   const openHistory = (e: Revision) => (
@@ -123,9 +142,9 @@ export function ProjectContent(props: Props) {
           Изменить
         </Button>
       )}
-      {edit && (
+      {(edit || groups.count.has(e.id)) && (
         <Button size="sm" onPress={() => respond(e)}>
-          Обсудить
+          {groups.count.has(e.id) ? `Обсуждение · ${groups.count.get(e.id)}` : "Обсудить"}
         </Button>
       )}
       {openHistory(e)}
@@ -307,7 +326,7 @@ export function ProjectContent(props: Props) {
     <div className={s.stack}>
       <div className={s.controls}>
         <p className={s.content}>
-          Владелец пространства согласует каждый материал. После правки решение нужно принять заново.
+          Материал проверяет владелец или выбранный редактор. После правки решение нужно принять заново.
         </p>
         {edit && (
           <Button onPress={() => setDraft({ kind: "material" })}>
@@ -326,28 +345,62 @@ export function ProjectContent(props: Props) {
         <Checkbox isSelected={pendingOnly} onChange={filterDecisions}>
           Ждут решения
         </Checkbox>
+        {edit && (
+          <Checkbox isSelected={myDecisions} onChange={filterMyDecisions}>
+            Поручены мне
+          </Checkbox>
+        )}
       </div>
       <ul className={s.list}>
         {page(filteredMaterials, "material").map((e) => {
           const c = e.card;
           const summary = viewSummary(c.link);
           const pub = publications.find((p) => p.id === c.publication);
+          const outdated = Boolean(c.shift && board.fleet && c.fleetRevision !== board.fleet.revision);
+          const canReview = board.project.role === "owner" || (edit && c.reviewer === userId);
           return (
             <li className={s.comment} key={e.id}>
               <div className={s.row}>
                 <strong>{c.title}</strong>
-                <Badge tone={c.status === "approved" ? "ok" : c.status === "rejected" ? "warn" : "info"}>
-                  {c.status && statuses[c.status]}
+                <Badge
+                  tone={outdated ? "warn" : c.status === "approved" ? "ok" : c.status === "rejected" ? "warn" : "info"}
+                >
+                  {outdated && c.status !== "rejected" ? "Версия автопарка изменилась" : c.status && statuses[c.status]}
                 </Badge>
               </div>
               {summary && <p className={s.muted}>{summary}</p>}
+              {c.shift && (
+                <p className={s.muted}>
+                  Смена {dueDate(c.shift)} · Автопарк, версия {c.fleetRevision}
+                </p>
+              )}
+              {outdated && (
+                <p className="notice">
+                  Проверьте смену и передайте её заново через «Изменить». Предыдущее решение хранится в истории.
+                </p>
+              )}
+              {c.reviewer && <p className={s.muted}>Согласует · {author(c.reviewer)}</p>}
               {c.body && <p className={s.body}>{c.body}</p>}
               <p className={s.muted}>
                 {e.author} · {dateTime(e.time)} · Версия {e.version}
               </p>
               {e.reason && <p className={s.body}>{e.reason}</p>}
               <div className={s.actions}>
-                {c.link ? (
+                {c.shift ? (
+                  board.fleet ? (
+                    <a
+                      className="btn btn-sm"
+                      href={`/fleet?space=${space.id}&day=${c.shift}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Truck size={15} aria-hidden />
+                      Открыть смену
+                    </a>
+                  ) : (
+                    <span className={s.muted}>Нужен доступ к автопарку</span>
+                  )
+                ) : c.link ? (
                   <a
                     className="btn btn-sm"
                     href={localLink(c.link, window.location.origin)}
@@ -369,7 +422,7 @@ export function ProjectContent(props: Props) {
                 ) : (
                   <span className={s.muted}>Нет доступа к публикации</span>
                 )}
-                {board.project.role === "owner" && c.status === "review" && (c.link || pub) && (
+                {canReview && c.status === "review" && (c.link || pub || (c.shift && board.fleet && !outdated)) && (
                   <Button size="sm" variant="primary" onPress={() => decide(e)}>
                     Принять решение
                   </Button>
@@ -385,35 +438,79 @@ export function ProjectContent(props: Props) {
         <p role="status">Нет материалов по заданным условиям.</p>
       )}
       {!materials.length && (
-        <p className={s.muted}>На согласование можно передать маршрут, карту, опубликованный сценарий или отчёт.</p>
+        <p className={s.muted}>
+          На согласование можно передать смену, маршрут, карту, опубликованный сценарий или отчёт.
+        </p>
       )}
     </div>
   );
   const messages = entries.filter((e) => e.card.kind === "message");
-  const filteredMessages = messages.filter((e) => match(e, messageSearch));
+  const [onlyMentions, setOnlyMentions] = useState(false);
+  const filteredMessages = messages.filter(
+    (e) =>
+      (!root || groups.root(e.id) === root.id) &&
+      (!onlyMentions || mentioned(e.card).includes(userId)) &&
+      (match(e, messageSearch) ||
+        mentioned(e.card).some((id) =>
+          author(id).toLocaleLowerCase("ru").includes(messageSearch.trim().toLocaleLowerCase("ru")),
+        )),
+  );
+  // Старая реплика из уведомления может оказаться далеко за первой страницей.
+  if (root && thread === selectedThread) {
+    const index = filteredMessages.findIndex((e) => e.id === thread);
+    if (index > 0) filteredMessages.unshift(...filteredMessages.splice(index, 1));
+  }
   const chat = (
     <div className={s.stack}>
+      {root && (
+        <div className={s.row}>
+          <strong className={s.content}>Тема · {label(root.card)}</strong>
+          <Button
+            size="sm"
+            onPress={() => {
+              chooseThread(undefined);
+              reply(undefined);
+              findMessage("");
+              setOnlyMentions(false);
+            }}
+          >
+            Все обсуждения
+          </Button>
+        </div>
+      )}
       {edit && (
         <Composer
           draft={messageDraft}
           onChange={setMessageDraft}
-          answer={answer}
+          answer={answer ?? root}
+          anchored={Boolean(root && !answer)}
           cancel={() => reply(undefined)}
           members={members.filter((m) => m.id !== userId)}
           pending={pending}
-          submit={submit}
+          submit={(op, done) =>
+            submit(op, () => {
+              findMessage("");
+              setOnlyMentions(false);
+              done?.();
+            })
+          }
         />
       )}
       {messages.length > 1 && (
-        <div className={s.selector}>
-          <TextField type="search" label="Поиск по тексту и автору" value={messageSearch} onChange={findMessage} />
+        <div className={s.controls}>
+          <div className={s.selector}>
+            <TextField type="search" label="Поиск по тексту и автору" value={messageSearch} onChange={findMessage} />
+          </div>
+          <Checkbox isSelected={onlyMentions} onChange={setOnlyMentions}>
+            Меня упомянули
+          </Checkbox>
         </div>
       )}
       <ul className={s.list}>
         {page(filteredMessages, "message").map((e) => {
           const parent = e.card.parent && lookup.get(e.card.parent);
           return (
-            <li className={s.comment} key={e.id}>
+            <li className={s.comment} key={e.id} data-selected={thread === e.id && selectedThread === thread}>
               <div className={s.row}>
                 <strong>{e.author}</strong>
                 <span className={s.muted}>{dateTime(e.time)}</span>
@@ -424,17 +521,41 @@ export function ProjectContent(props: Props) {
                 </blockquote>
               )}
               <p className={s.body}>
-                {e.card.mention && <strong>@{author(e.card.mention)} </strong>}
+                {mentioned(e.card).map((id) => (
+                  <strong key={id}>@{author(id)} </strong>
+                ))}
                 {e.card.body}
               </p>
-              {edit && (
-                <div>
+              {e.card.attachment && (
+                <div className={s.row}>
+                  <a className={s.fileLink} download href={`${base}${path}/files/${e.id}`}>
+                    <Paperclip aria-hidden size={16} /> {e.card.attachment.name} ·{" "}
+                    {Math.ceil(e.card.attachment.size / 1024)} КБ
+                  </a>
+                  {edit && (board.project.role === "owner" || e.card.attachment.by === userId) && (
+                    <ConfirmDelete
+                      label="Удалить вложение"
+                      pending={pending}
+                      description="Файл будет удалён для всех участников проекта. Сообщение останется."
+                      onConfirm={() => submit({ op: "remove_attachment", id: e.id })}
+                    />
+                  )}
+                </div>
+              )}
+              {e.reason && <span className={s.muted}>{e.reason}</span>}
+              <div className={s.actions}>
+                {edit && (
                   <Button size="sm" isDisabled={pending} onPress={() => reply(e)}>
                     <Reply size={14} aria-hidden />
                     Ответить
                   </Button>
-                </div>
-              )}
+                )}
+                {!root && (
+                  <Button size="sm" onPress={() => respond(e)}>
+                    К теме · {groups.count.get(groups.root(e.id))}
+                  </Button>
+                )}
+              </div>
             </li>
           );
         })}
@@ -503,6 +624,8 @@ export function ProjectContent(props: Props) {
       : []),
   ];
   const selected = tab === "archive" && !archive.length ? "tasks" : tab;
+  const { visit } = props;
+  useEffect(() => visit(selected), [selected, visit]);
   return (
     <>
       {compact ? (
@@ -585,28 +708,53 @@ function Edit({
   close,
   day,
   board,
+  userId,
+  space,
   publications,
   members,
   resource,
   submit,
   pending,
 }: Props & { clearFilters: () => void; kind: Card["kind"]; initial?: Revision; close: () => void; day: string }) {
-  const [card, set] = useState<Card>(() => initial?.card ?? { ...emptyCard(kind), due: day, link: resource ?? "" });
+  const { shift, fleetRevision } = useSearch({ from: "/workspaces" });
+  const [card, set] = useState<Card>(
+    () =>
+      initial?.card ?? {
+        ...emptyCard(kind),
+        due: day,
+        link: shift ? "" : (resource ?? ""),
+        shift,
+        title: shift ? `Смена · ${dueDate(shift)}` : "",
+      },
+  );
   const setField = (patch: Partial<Card>) => set({ ...card, ...patch });
   const material = kind === "material";
+  const [shiftMode, chooseShift] = useState(Boolean(card.shift));
+  const [revision, setRevision] = useState((shift && fleetRevision) || board.fleet?.revision);
+  const superseded = shiftMode && revision !== board.fleet?.revision;
   const link = localLink(card.link, window.location.origin);
   const editors = members.filter(
     (m) => m.role !== "reader" && board.members.some((a) => a.id === m.id && a.access !== "reader"),
   );
   const stale = initial && initial.version !== board.cards.find((e) => e.id === initial.id)?.version;
+  const reviewers = editors.filter((m) => m.role === "editor" && m.id !== userId);
   const valid =
     !stale &&
     card.title.trim() &&
-    (!material || link || (card.publication && publications.some((p) => p.id === card.publication))) &&
+    (!material ||
+      (shiftMode
+        ? card.shift && !superseded && board.fleet?.dates.includes(card.shift)
+        : link || (card.publication && publications.some((p) => p.id === card.publication)))) &&
+    (!card.reviewer || reviewers.some((m) => m.id === card.reviewer)) &&
     (!card.assignee || editors.some((m) => m.id === card.assignee));
   const save = () =>
     submit(
-      { op: initial ? "edit" : "create", id: initial?.id, version: initial?.version, card: { ...card, link } },
+      {
+        op: initial ? "edit" : "create",
+        id: initial?.id,
+        version: initial?.version,
+        card: { ...card, link, fleetRevision: shiftMode ? revision : undefined },
+      },
       () => {
         if (!initial && !material) clearFilters();
         close();
@@ -644,23 +792,63 @@ function Edit({
           <>
             <Select
               label="Источник"
-              value={card.publication ?? "link"}
+              value={shiftMode ? "shift" : (card.publication ?? "link")}
               options={[
                 { id: "link", label: "Ссылка на карту или маршрут" },
+                ...(board.fleet || shiftMode ? [{ id: "shift", label: "План смены из автопарка" }] : []),
                 ...publications.map((p) => ({
                   id: p.id,
                   label: (p.kind === "report" ? "Отчёт · " : "Сценарий · ") + p.title,
                 })),
               ]}
-              onChange={(id) =>
+              onChange={(id) => {
+                chooseShift(id === "shift");
+                setRevision(board.fleet?.revision);
                 setField({
                   link: "",
-                  publication: id === "link" ? undefined : id,
+                  shift: undefined,
+                  publication: id === "link" || id === "shift" ? undefined : id,
                   title: publications.find((p) => p.id === id)?.title.slice(0, 140) ?? card.title,
-                })
-              }
+                });
+              }}
             />
-            {card.publication ? (
+            {shiftMode ? (
+              board.fleet?.dates.length ? (
+                <>
+                  <Select
+                    label="Смена"
+                    value={card.shift ?? null}
+                    options={board.fleet.dates.map((id) => ({ id, label: dueDate(id) }))}
+                    onChange={(shift) => {
+                      setRevision(board.fleet?.revision);
+                      setField({
+                        shift,
+                        title:
+                          !card.title || card.title.startsWith("Смена · ") ? `Смена · ${dueDate(shift)}` : card.title,
+                      });
+                    }}
+                  />
+                  {card.shift && (
+                    <a href={`/fleet?space=${space.id}&day=${card.shift}`} target="_blank" rel="noopener noreferrer">
+                      Проверить смену в автопарке
+                    </a>
+                  )}
+                  <p className={s.muted}>
+                    На согласование отправится версия автопарка {revision}. Любая правка машин или смен потребует новой
+                    проверки.
+                  </p>
+                  {superseded && (
+                    <Button onPress={() => setRevision(board.fleet?.revision)}>
+                      Использовать новую версию · {board.fleet.revision}
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <p className={s.muted}>
+                  {board.fleet ? "В этом пространстве ещё нет сохранённых смен." : "Нужен доступ к автопарку."}
+                </p>
+              )
+            ) : card.publication ? (
               <p className={s.muted}>Доступ к оригиналу определяется правами на публикацию в пространстве.</p>
             ) : (
               <TextField
@@ -673,6 +861,13 @@ function Edit({
               />
             )}
             {isMapLink(link) && <p className={s.muted}>{viewSummary(link)}</p>}
+            <Select
+              label="Кто согласует"
+              value={card.reviewer ?? blank}
+              options={[{ id: blank, label: "Владелец пространства" }, ...memberOptions(reviewers)]}
+              onChange={(id) => setField({ reviewer: id === blank ? undefined : id })}
+            />
+            {card.reviewer && <p className={s.muted}>У владельца также останется право принять решение.</p>}
           </>
         )}
         <TextField
@@ -766,6 +961,11 @@ function Versions({
                   {e.author} · {dateTime(e.time)}
                 </p>
                 <p>{c.title}</p>
+                {c.shift && (
+                  <p className={s.muted}>
+                    Смена {dueDate(c.shift)} · Автопарк, версия {c.fleetRevision}
+                  </p>
+                )}
                 <p className={s.body}>{c.body}</p>
                 <p className={s.muted}>
                   {subtitle(c)}
@@ -777,15 +977,19 @@ function Versions({
                   </a>
                 )}
                 {e.reason && <p className={s.body}>{e.reason}</p>}
-                {editable && e.version !== head.version && c.status !== "archived" && (
-                  <Button
-                    size="sm"
-                    isDisabled={pending}
-                    onPress={() => submit({ op: "restore", id, version: head.version, restore: e.version }, close)}
-                  >
-                    Восстановить версию {e.version}
-                  </Button>
-                )}
+                {editable &&
+                  e.version !== head.version &&
+                  c.status !== "archived" &&
+                  c.kind !== "message" &&
+                  !c.shift && (
+                    <Button
+                      size="sm"
+                      isDisabled={pending}
+                      onPress={() => submit({ op: "restore", id, version: head.version, restore: e.version }, close)}
+                    >
+                      Восстановить версию {e.version}
+                    </Button>
+                  )}
               </li>
             );
           })}
@@ -799,6 +1003,7 @@ function Composer({
   draft,
   onChange,
   answer,
+  anchored,
   cancel,
   submit,
   members,
@@ -807,24 +1012,33 @@ function Composer({
   draft: typeof emptyMessage;
   onChange: (draft: typeof emptyMessage) => void;
   answer?: Revision;
+  anchored: boolean;
   cancel: () => void;
   submit: Submit;
   members: Member[];
   pending: boolean;
 }) {
-  const { body, mention } = draft;
+  const { body, mentions, file } = draft;
+  const suffix = /(?:^|\s)@([^\s@]{0,40})$/u.exec(body);
+  const choices = members.filter((m) => !mentions.includes(m.id));
+  const add = (id: string) =>
+    onChange({ ...draft, mentions: [...mentions, id], body: suffix ? body.slice(0, body.lastIndexOf("@")) : body });
+  const invalidFile = Boolean(
+    file && (!file.size || file.size > 1048576 || !/^[-\p{L}\p{N} ()_]{1,90}\.(?:txt|jpe?g|png)$/iu.test(file.name)),
+  );
   const form = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!answer?.id) return;
+    if (!answer?.id || anchored) return;
     const field = form.current?.querySelector("textarea");
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: "nearest" });
-  }, [answer?.id]);
+  }, [answer?.id, anchored]);
   const send = () =>
     submit(
       {
         op: "create",
-        card: { ...emptyCard("message"), body, mention: mention === blank ? undefined : mention, parent: answer?.id },
+        card: { ...emptyCard("message"), body, mentions, parent: answer?.id },
+        upload: file,
       },
       () => {
         onChange(emptyMessage);
@@ -833,7 +1047,7 @@ function Composer({
     );
   return (
     <div ref={form} className={s.stack}>
-      {answer && (
+      {answer && !anchored && (
         <div className={s.row}>
           <blockquote className={s.quote}>Ответ · {label(answer.card)}</blockquote>
           <Button size="sm" isDisabled={pending} onPress={cancel}>
@@ -849,26 +1063,80 @@ function Composer({
         isReadOnly={pending}
         maxLength={2000}
       />
+      {suffix && mentions.length < 10 && (
+        <div className={s.actions}>
+          {choices
+            .filter((m) => m.name.toLocaleLowerCase("ru").includes((suffix[1] ?? "").toLocaleLowerCase("ru")))
+            .slice(0, 6)
+            .map((m) => (
+              <Button size="sm" key={m.id} isDisabled={pending} onPress={() => add(m.id)}>
+                @{m.name}
+              </Button>
+            ))}
+        </div>
+      )}
+      {mentions.length > 0 && (
+        <div className={s.actions}>
+          {mentions.map((id) => (
+            <Button
+              size="sm"
+              key={id}
+              isDisabled={pending}
+              onPress={() => onChange({ ...draft, mentions: mentions.filter((v) => v !== id) })}
+            >
+              @{members.find((m) => m.id === id)?.name ?? "Бывший участник"}{" "}
+              <X size={14} aria-label="Убрать упоминание" />
+            </Button>
+          ))}
+        </div>
+      )}
       <div className={s.controls}>
-        {members.length > 0 && (
+        {choices.length > 0 && mentions.length < 10 && (
           <div className={s.selector}>
             <Select
               label="Упомянуть участника"
-              value={mention}
-              options={[
-                { id: blank, label: "Без упоминания" },
-                ...members.map((m) => ({ id: m.id, label: `@${m.name}` })),
-              ]}
+              value={null}
+              options={choices.map((m) => ({ id: m.id, label: `@${m.name}` }))}
               isDisabled={pending}
-              onChange={(mention) => onChange({ ...draft, mention })}
+              onChange={add}
             />
           </div>
         )}
-        <Button variant="primary" isDisabled={!body.trim() || pending} onPress={send}>
+        <label className={s.upload}>
+          <Paperclip size={15} aria-hidden />
+          Прикрепить файл
+          <input
+            type="file"
+            accept=".txt,.png,.jpeg,.jpg"
+            disabled={pending}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onChange({ ...draft, file });
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <Button variant="primary" isDisabled={!body.trim() || invalidFile || pending} onPress={send}>
           <Send size={15} aria-hidden />
           Отправить
         </Button>
       </div>
+      {file && (
+        <div className={s.row}>
+          <span className={s.content}>
+            {file.name} · {Math.ceil(file.size / 1024)} КБ
+          </span>
+          <Button size="sm" isDisabled={pending} onPress={() => onChange({ ...draft, file: undefined })}>
+            Убрать файл
+          </Button>
+        </div>
+      )}
+      {invalidFile && (
+        <p role="alert">
+          Проверьте размер и название файла. Разрешены буквы, цифры, пробелы, дефисы, скобки и подчёркивания.
+        </p>
+      )}
+      <p className={s.muted}>TXT, PNG или JPEG до 1 МБ и 6 Мп. Файл увидят все участники проекта.</p>
     </div>
   );
 }

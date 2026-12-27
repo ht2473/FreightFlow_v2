@@ -69,6 +69,7 @@
   cursor: pointer;
   text-align: left;
 }
+.stat[aria-pressed="true"],
 .stat:hover,
 .stat:focus-visible {
   background: var(--acc-soft);
@@ -135,6 +136,12 @@
 .pin[data-status="depot"] {
   background: var(--tx);
   color: var(--panel);
+}
+.pin[data-status="truck"] {
+  color: var(--info);
+  background: var(--info-bg);
+  border-color: var(--info);
+  z-index: 1;
 }
 .pin[data-status="done"] {
   background: var(--ok-bg);
