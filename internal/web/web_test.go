@@ -132,6 +132,13 @@ func expectRedirect(t *testing.T, resp *http.Response, location string) {
 func TestSafeNext(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
+		"/":                          "/",
+		"/?tab=overview":             "/?tab=overview",
+		"/driver":                    "/driver",
+		"/map?layer=works#selection": "/map?layer=works",
+		"/%2F":                       "/",
+		"/%5c":                       "/",
+		"/%":                         "/",
 		"/map?year=2026&layer=works": "/map?year=2026&layer=works",
 		"///outside.example":         "/",
 		"/%2f%2foutside.example":     "/",
@@ -148,9 +155,15 @@ func TestSafeNext(t *testing.T) {
 		"https://evil.example":       "/",
 		"map":                        "/",
 	}
+	req := httptest.NewRequest(http.MethodPost, "/login", nil)
 	for in, want := range cases {
 		if got := safeNext(in); got != want {
 			t.Errorf("safeNext(%q) = %q, want %q", in, got, want)
+		}
+		rec := httptest.NewRecorder()
+		redirectLocal(rec, req, in)
+		if got := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || got != want {
+			t.Errorf("redirectLocal(%q) = %d %q, want 303 %q", in, rec.Code, got, want)
 		}
 	}
 }
