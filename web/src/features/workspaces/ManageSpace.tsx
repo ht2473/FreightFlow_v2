@@ -145,7 +145,7 @@ function SettingsModal({ task, space, close }: { task: Task; space: Space; close
             <Select label="Роль" value={role} options={memberRoles} onChange={setRole} />
             <p className={s.muted}>
               {role === "reader"
-                ? "Читатель видит материалы и обсуждения."
+                ? "Читатель видит материалы и обсуждения в пределах прав своей учётной записи. С единственной ролью «Водитель» доступны только назначенные рейсы."
                 : "Редактор может делиться своими отчётами и сценариями, оставлять комментарии."}
             </p>
             {editing && task.member.role === "editor" && role === "reader" && (

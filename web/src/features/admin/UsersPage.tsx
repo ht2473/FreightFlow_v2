@@ -32,6 +32,7 @@ import { CopyValue } from "@/shared/ui/CopyValue";
 import { applyServerErrors, FormTextField } from "@/shared/ui/form";
 import { toast } from "@/shared/ui/toast";
 import s from "./admin.module.css";
+import { RoleLabel } from "./RoleLabel";
 import { RevokeSessions } from "./SystemControls";
 
 type User = Schemas["User"];
@@ -162,10 +163,7 @@ function UserList() {
             label="Роль"
             value={role}
             onChange={setRole}
-            options={[
-              { id: "all", label: "Все роли" },
-              ...(roles.data ?? []).map((r) => ({ id: r.code, label: r.name })),
-            ]}
+            options={[{ id: "all", label: "Все роли" }, ...(roles.data ?? []).map(roleOption)]}
           />
           <Select
             label="Статус и вход"
@@ -403,7 +401,10 @@ function UserList() {
   );
 }
 
-/** Флажки ролей для форм. */
+function roleOption({ code, name }: { code: string; name: string }) {
+  return { id: code, label: name, content: <RoleLabel code={code} name={name} /> };
+}
+
 function RolePicker({ value, onChange, error }: { value: string[]; onChange: (v: string[]) => void; error?: string }) {
   const roles = $api.useQuery("get", "/admin/roles", {}, { staleTime: Number.POSITIVE_INFINITY });
   return (
@@ -417,12 +418,20 @@ function RolePicker({ value, onChange, error }: { value: string[]; onChange: (v:
             onChange={(on) => onChange(on ? [...value, r.code] : value.filter((c) => c !== r.code))}
           >
             <span>
-              <span className={s.strong}>{r.name}</span>
+              <RoleLabel code={r.code} name={r.name} />
               <span className={s.roleHint}>{r.description}</span>
             </span>
           </Checkbox>
         ))}
       </div>
+      {value.includes("driver") && value.length > 1 && (
+        <div className={`notice notice-info ${s.driverNotice}`}>
+          <p>Права ролей складываются. Если нужны только свои рейсы, достаточно роли «Водитель».</p>
+          <Button type="button" size="sm" onPress={() => onChange(["driver"])}>
+            Оставить только «Водителя»
+          </Button>
+        </div>
+      )}
       {error && <div className="field-error">{error}</div>}
     </fieldset>
   );
@@ -511,7 +520,7 @@ function InviteDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
     setCreated(null);
     onClose();
   };
-  const options = (roles.data ?? []).map((r) => ({ id: r.code, label: r.name }));
+  const options = (roles.data ?? []).map(roleOption);
 
   if (created) {
     return (

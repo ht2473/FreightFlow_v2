@@ -7,3 +7,8 @@ import _ "embed"
 //
 //go:embed openapi.yaml
 var Spec []byte
+
+// Fleet описывает операции, зарегистрированные отдельно от сгенерированного сервера.
+//
+//go:embed fleet.yaml
+var Fleet []byte

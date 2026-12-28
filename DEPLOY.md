@@ -110,7 +110,34 @@ cd /srv/freightflow
 bash transfer/server-restore.sh backups/freightflow-ГГГГММДД-ЧЧММ.dump
 ```
 
-## Проверка перед переходом на 1.2.0
+## Проверка перед переходом на 1.4.0
+
+Сначала проверьте дамп на отдельном экземпляре PostgreSQL с теми же расширениями.
+Создайте пустую базу из `template0`. В базе, которую образ PostGIS создаёт при запуске,
+уже может быть схема `tiger`, тогда восстановление остановится на её создании.
+Команды ниже выполняются внутри тестового контейнера, куда уже скопирован дамп.
+
+```bash
+createdb -U freightflow -T template0 restore_check
+pg_restore -U freightflow -d restore_check --no-owner --exit-on-error /tmp/check.dump
+psql -U freightflow -d restore_check -c 'SELECT max(version_id) FROM goose_db_version WHERE is_applied'
+psql -U freightflow -d restore_check -c 'SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid'
+```
+
+Сравните версию с исходной базой на момент копирования. Последний запрос должен вернуть
+пустой список. При обновлении с 1.3.0 примените миграции через `migrate up`.
+Убедитесь, что код `driver` не занят пользовательской ролью. При запуске приложения
+появится встроенная роль «Водитель». Под отдельной учётной записью проверьте
+назначение, отметку без связи и отзыв доступа по [инструкции](docs/dispatch.md).
+
+Для [наблюдения за Valhalla](deploy/valhalla/monitoring.md) добавьте в crontab пользователя
+`deploy` одну запись. Перед добавлением проверьте `crontab -l`, чтобы не создать дубликат.
+
+```cron
+*/5 * * * * /usr/bin/timeout 45 /usr/bin/python3 /srv/freightflow/routing-metrics.py 2>/dev/null | /usr/bin/logger -t freightflow-routing
+```
+
+### При обновлении с версии до 1.2.0
 
 Дамп PostgreSQL 18 с PostGIS 3.6 и H3 сначала восстановите на отдельном экземпляре той же версии.
 Если в дампе есть `postgis_tiger_geocoder`, проверьте наличие расширения в целевом образе.

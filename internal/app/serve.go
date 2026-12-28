@@ -61,9 +61,10 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	mapHandler := tiles.New(tiles.Deps{Basemap: bm, Data: layers, Auth: auth, Log: tileLog})
 
 	routingClient := routing.NewClient(cfg.ValhallaURL)
+	areas := territory.New(pool, mods.facilities)
 	apiHandler, err := api.New(api.Deps{
 		Identity: ids, Ingest: mods.ingest, Layers: layers, Regulation: regulation.New(pool),
-		Routing: routing.NewService(pool, routingClient), Facilities: mods.facilities, Reports: mods.reports, Views: views.New(pool), Territories: territory.New(pool, mods.facilities), Search: search.New(pool, mods.facilities), Analytics: analytics.New(pool), Scenarios: mods.scenarios, Alerts: mods.alerts, Notify: mods.notify, Sessions: sessions, Mailer: mailer, MailConfigured: cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"),
+		Routing: routing.NewService(pool, routingClient), Facilities: mods.facilities, Reports: mods.reports, Views: views.New(pool), Territories: areas, Search: search.New(pool, mods.facilities), Analytics: analytics.New(pool), Scenarios: mods.scenarios, Alerts: mods.alerts, Notify: mods.notify, Sessions: sessions, Mailer: mailer, MailConfigured: cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"),
 		BaseURL: cfg.BaseURL, Log: env.Log, Meters: rt.tel.Meters, Tracers: rt.tel.Tracers,
 		RequireAdminTOTP: !cfg.IsDev(),
 	})
@@ -80,16 +81,22 @@ func runServe(ctx context.Context, env *Env, args []string) error {
 	}
 
 	mux := http.NewServeMux()
-	personalAPI := &personal{pool: pool, sessions: sessions, ids: ids, mailer: mailer, configured: cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"), dev: cfg.IsDev()}
+	personalAPI := &personal{pdfCDP: cfg.PDFCDPURL, areas: areas, pool: pool, sessions: sessions, ids: ids, mailer: mailer, configured: cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"), dev: cfg.IsDev()}
 	mux.Handle("GET /api/modeling/network", personalAPI.flowNetwork())
 	mux.Handle("GET /api/research", personalAPI)
+	mux.Handle("GET /api/dispatch-hooks", personalAPI)
+	mux.Handle("POST /api/dispatch-hooks", personalAPI)
+	mux.Handle("GET /api/studies", personalAPI)
+	mux.Handle("POST /api/studies", personalAPI)
+	mux.HandleFunc("GET /published/{key}", personalAPI.publicStudy)
 	mux.Handle("GET /api/registry/{section}", personalAPI)
 	mux.Handle("POST /api/registry/watch/{id}", personalAPI)
+	mux.Handle("POST /api/registry/gates/{id}", personalAPI)
 	mux.Handle("POST /api/address-check", personalAPI)
 	mux.Handle("POST /api/research", personalAPI)
 	mux.Handle("POST /api/me/test-email", personalAPI)
 	mountWorkspaces(mux, pool, ids, sessions, !cfg.IsDev(), mods.reports)
-	mountFleet(mux, pool, ids, sessions, !cfg.IsDev())
+	mountFleet(mux, pool, ids, sessions, !cfg.IsDev(), routing.NewService(pool, routingClient), mods.notify.FleetChanged)
 	panel := &systemPanel{pool: pool, ids: ids, sessions: sessions, jobs: mods.inserter, routing: routingClient, dev: cfg.IsDev(), start: time.Now()}
 	panel.journal = panel.history(cfg.DataDir)
 	panel.initControls(mailer, cfg.SMTP.Host != "" && (cfg.IsDev() || cfg.SMTP.Host != "localhost"))

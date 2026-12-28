@@ -54,6 +54,7 @@ function Quality() {
   );
   const options = days.map((d) => ({ id: d, label: dayLabel(d) }));
   const error = [sources, dates, checks, last, first].find((q) => q.isError);
+  const waiting = sources.isPending || checks.isPending;
   return (
     <>
       <PageHeader
@@ -75,8 +76,8 @@ function Quality() {
         description="Проверки последней завершённой загрузки с изменениями или ошибкой. Откройте источник, чтобы посмотреть журнал и повторить загрузку."
         actions={<Button onPress={() => setOnly(!only)}>{only ? "Все источники" : "Только с замечаниями"}</Button>}
       >
-        {sources.isPending || checks.isPending ? (
-          <Skeleton />
+        {waiting ? (
+          <Skeleton height={280} />
         ) : (
           <>
             <p className={s.stat}>
@@ -126,112 +127,116 @@ function Quality() {
           </>
         )}
       </Section>
-      <Section
-        title="История реестра"
-        description="Срез на конец дня по Москве, за сегодня — на момент запроса. В списке только дни изменений."
-      >
-        {days.length === 0 ? (
-          <p>Нет доступных снимков</p>
-        ) : (
-          <div className={s.filters}>
-            {days.length > 1 && (
-              <Select
-                label="Начало"
-                options={options.filter((o) => to && o.id < to)}
-                value={from ?? ""}
-                onChange={setStart}
-              />
+      {!waiting && (
+        <>
+          <Section
+            title="История реестра"
+            description="Срез на конец дня по Москве, за сегодня — на момент запроса. В списке только дни изменений."
+          >
+            {days.length === 0 ? (
+              <p>Нет доступных снимков</p>
+            ) : (
+              <div className={s.filters}>
+                {days.length > 1 && (
+                  <Select
+                    label="Начало"
+                    options={options.filter((o) => to && o.id < to)}
+                    value={from ?? ""}
+                    onChange={setStart}
+                  />
+                )}
+                <Select
+                  label="Снимок"
+                  options={days.length > 1 ? options.slice(1) : options}
+                  value={to ?? ""}
+                  onChange={(v) => {
+                    setEnd(v);
+                    setStart("");
+                  }}
+                />
+              </div>
             )}
-            <Select
-              label="Снимок"
-              options={days.length > 1 ? options.slice(1) : options}
-              value={to ?? ""}
-              onChange={(v) => {
-                setEnd(v);
-                setStart("");
-              }}
-            />
-          </div>
-        )}
-        {last.data && (
-          <p className={s.stat}>
-            Активных объектов · {num(last.data.length)}{" "}
-            {first.data && <> · Изменений за период · {num(changes.length)}</>}
-          </p>
-        )}
-        {days.length === 1 && <p className="muted">Сравнение появится после изменений в другой день.</p>}
-        {changes.length > 0 && (
-          <details>
-            <summary>Посмотреть изменения</summary>
-            <ul>
-              {changes.map(({ row, note }) => (
-                <li key={row.id}>
-                  {row.name || row.address || row.id} · {note}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </Section>
-      <Section
-        title="Проверка объектов"
-        description="Возможный дубль — объекты одного типа с одинаковым названием в пределах 30 м. Совпадения проверяет редактор. Объекты не объединяются автоматически."
-      >
-        <div className={s.filters}>
-          <Select
-            label="Замечание"
-            value={filter}
-            options={["Все замечания", ...new Set(issues.flatMap((i) => i.notes))].map((id) => ({ id, label: id }))}
-            onChange={(v) => {
-              setFilter(v);
-              setLimit(12);
-            }}
-          />
-          <TextField
-            label="Название, адрес или источник"
-            value={query}
-            onChange={(v) => {
-              setQuery(v);
-              setLimit(12);
-            }}
-          />
-        </div>
-        {last.isFetching ? (
-          <Skeleton />
-        ) : (
-          last.data && (
-            <>
-              <p className={s.stat}>Найдено · {num(found.length)}</p>
-              {found.slice(0, limit).map(({ row, notes, matches }) => (
-                <div key={row.id} className={s.problem}>
-                  <div>
-                    <Link to="/facilities/$facilityId" params={{ facilityId: row.id }}>
-                      {row.name || row.address || row.id}
-                    </Link>
-                    <p className="muted">
-                      {row.source} · {row.address}
-                    </p>
-                  </div>
-                  <div>
-                    {notes.join(" · ")}{" "}
-                    {matches.map((id) => (
-                      <Link
-                        className="btn btn-sm"
-                        key={id}
-                        to="/facilities/compare"
-                        search={{ ids: row.id + "," + id }}
-                      >
-                        Сравнить
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {found.length > limit && <Button onPress={() => setLimit(limit + 30)}>Показать ещё</Button>}
-            </>
-          )
-        )}
-      </Section>
+            {last.data && (
+              <p className={s.stat}>
+                Активных объектов · {num(last.data.length)}{" "}
+                {first.data && <> · Изменений за период · {num(changes.length)}</>}
+              </p>
+            )}
+            {days.length === 1 && <p className="muted">Сравнение появится после изменений в другой день.</p>}
+            {changes.length > 0 && (
+              <details>
+                <summary>Посмотреть изменения</summary>
+                <ul>
+                  {changes.map(({ row, note }) => (
+                    <li key={row.id}>
+                      {row.name || row.address || row.id} · {note}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </Section>
+          <Section
+            title="Проверка объектов"
+            description="Возможный дубль — объекты одного типа с одинаковым названием в пределах 30 м. Совпадения проверяет редактор. Объекты не объединяются автоматически."
+          >
+            <div className={s.filters}>
+              <Select
+                label="Замечание"
+                value={filter}
+                options={["Все замечания", ...new Set(issues.flatMap((i) => i.notes))].map((id) => ({ id, label: id }))}
+                onChange={(v) => {
+                  setFilter(v);
+                  setLimit(12);
+                }}
+              />
+              <TextField
+                label="Название, адрес или источник"
+                value={query}
+                onChange={(v) => {
+                  setQuery(v);
+                  setLimit(12);
+                }}
+              />
+            </div>
+            {last.isFetching ? (
+              <Skeleton />
+            ) : (
+              last.data && (
+                <>
+                  <p className={s.stat}>Найдено · {num(found.length)}</p>
+                  {found.slice(0, limit).map(({ row, notes, matches }) => (
+                    <div key={row.id} className={s.problem}>
+                      <div>
+                        <Link to="/facilities/$facilityId" params={{ facilityId: row.id }}>
+                          {row.name || row.address || row.id}
+                        </Link>
+                        <p className="muted">
+                          {row.source} · {row.address}
+                        </p>
+                      </div>
+                      <div>
+                        {notes.join(" · ")}{" "}
+                        {matches.map((id) => (
+                          <Link
+                            className="btn btn-sm"
+                            key={id}
+                            to="/facilities/compare"
+                            search={{ ids: row.id + "," + id }}
+                          >
+                            Сравнить
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {found.length > limit && <Button onPress={() => setLimit(limit + 30)}>Показать ещё</Button>}
+                </>
+              )
+            )}
+          </Section>
+        </>
+      )}
     </>
   );
 }

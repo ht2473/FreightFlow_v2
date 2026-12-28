@@ -44,6 +44,13 @@ func (s *personal) registry(w http.ResponseWriter, r *http.Request, p identity.P
 	var args []any
 	switch r.PathValue("section") {
 	case "dates":
+	case "approaches":
+		id, err := uuid.Parse(r.URL.Query().Get("id"))
+		if err != nil || id == uuid.Nil {
+			return problem.BadRequest
+		}
+		query = facilityApproaches
+		args = []any{id}
 	case "checks":
 		if !p.Has(identity.PermDataManage) {
 			return problem.Forbidden

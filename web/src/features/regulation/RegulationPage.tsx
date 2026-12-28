@@ -519,7 +519,7 @@ function Documents({ docs, pages }: { docs: Doc[]; pages: Schemas["OfficialPage"
                     <Badge tone={st.tone}>{st.label}</Badge>
                   </td>
                   <td data-label="Сверка">
-                    {d.verifiedOn ? date(d.verifiedOn) : "—"}
+                    <span className="nowrap">{d.verifiedOn ? date(d.verifiedOn) : "—"}</span>
                     {p && (
                       <div className={s.muted}>
                         проверено {ago(p.fetchedAt)}

@@ -18,6 +18,15 @@ test("администрирование: пользователь, блокир
   await page.goto("/admin/users");
   await expect(page.getByRole("heading", { level: 1, name: "Пользователи" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Создать" }).click();
+  const create = page.getByRole("dialog", { name: "Новый пользователь" });
+  await create.getByText("Водитель", { exact: true }).click();
+  await expect(create.getByRole("checkbox", { checked: true })).toHaveCount(2);
+  await create.getByRole("button", { name: "Оставить только «Водителя»" }).click();
+  await expect(create.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await expect(create.getByRole("checkbox", { name: /Водитель/ })).toBeChecked();
+  await page.keyboard.press("Escape");
+
   const search = page.getByRole("searchbox", { name: "Поиск пользователей" });
   await search.fill(target);
   const row = page.getByRole("row").filter({ hasText: target });
@@ -28,7 +37,7 @@ test("администрирование: пользователь, блокир
     await dlg.getByLabel("Электронная почта").fill(target);
     await dlg.getByLabel("Имя").fill("Проверка блокировки");
     await dlg.getByLabel("Пароль", { exact: true }).fill(`${randomBytes(12).toString("base64url")} 2026`);
-    await dlg.getByRole("checkbox", { name: /Наблюдатель/ }).check();
+    await expect(dlg.getByRole("checkbox", { name: /Наблюдатель/ })).toBeChecked();
     await dlg.getByRole("button", { name: "Создать" }).click();
     await expect(dlg).toHaveCount(0);
     await search.fill(target);
@@ -51,18 +60,25 @@ test("администрирование: пользователь, блокир
   // Приглашение: ссылку можно скопировать и передать самому, даже если письмо не ушло.
   await page.getByRole("button", { name: "Пригласить" }).click();
   const inv = page.getByRole("dialog", { name: "Пригласить пользователя" });
+  await inv.getByRole("button", { name: /Наблюдатель/ }).click();
+  await expect(page.getByRole("option", { name: "Водитель" }).locator("svg.lucide-steering-wheel")).toBeVisible();
+  await page.keyboard.press("Escape");
   await inv.getByLabel("Электронная почта").fill(`e2e-invite-${randomBytes(4).toString("hex")}@example.com`);
   await inv.getByRole("button", { name: "Отправить приглашение" }).click();
   const done = page.getByRole("dialog", { name: /Приглашение отправлено|Письмо не отправлено/ });
   await expect(done.locator("code")).toContainText("/invite/");
   await expect(done.getByRole("button", { name: "Скопировать ссылку" })).toBeVisible();
-  await page.screenshot({ path: "test-results/invite-link.png" });
   await done.getByRole("button", { name: "Готово" }).click();
   await expect(done).toHaveCount(0);
 
   // Матрица ролей и журнал: смена статуса записана.
   await page.goto("/admin/roles");
   await expect(page.getByRole("region", { name: "Матрица прав по ролям" }).getByRole("table")).toBeVisible();
+  const driver = page.getByRole("button", { name: /Права роли «Водитель»/ });
+  await expect(page.locator("main .card").filter({ has: driver }).locator("svg.lucide-steering-wheel")).toBeVisible();
+  await driver.click();
+  await expect(page.getByRole("dialog", { name: "Водитель" }).getByText("fleet.drive")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.goto("/admin/audit");
   await page.getByRole("button", { name: /Действие/ }).click();
   await page.getByRole("option", { name: "Изменение статуса" }).click();

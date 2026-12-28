@@ -9,6 +9,7 @@ export type Permission =
   | "reports.view"
   | "routing.use"
   | "fleet.manage"
+  | "fleet.drive"
   | "views.manage"
   | "exports.create"
   | "reports.create"
@@ -30,6 +31,10 @@ export function useMe() {
 /** Есть ли у пользователя право. */
 export function can(me: Me | undefined, perm: Permission): boolean {
   return Boolean(me?.permissions.includes(perm));
+}
+
+export function isDriverOnly(me: Me | undefined): boolean {
+  return can(me, "fleet.drive") && !can(me, "map.view") && !can(me, "fleet.manage");
 }
 
 /** Инициалы для аватара. */

@@ -26,14 +26,24 @@ export function shiftSummary(board: Board, day: string, asOf: string) {
   const pending = active.filter((o) => !o.delivered).sort((a, b) => a.due.localeCompare(b.due));
   const minute = Math.floor(Date.parse(asOf) / 60000);
   const remaining = (o: Order) => Date.parse(moscowISO(`${day}T${o.due}`)) / 60000 - minute;
+  const arrival = (o: Order) => {
+    const last = assigned
+      .get(o.id)
+      ?.events?.findLast((e) => e.orderId === o.id && (e.kind === "arrived" || e.kind === "issue"));
+    return last?.kind === "arrived" ? last.at : undefined;
+  };
+  const late = (o: Order) => {
+    const fact = arrival(o) ?? o.delivered;
+    return fact ? deviation(fact, day, o.due) > 0 : remaining(o) < 0;
+  };
   const orders = {
     all: board.orders,
     free: pending.filter((o) => !assigned.has(o.id)),
     active: pending,
-    soon: pending.filter((o) => remaining(o) >= 0 && remaining(o) <= 60),
-    late: pending.filter((o) => remaining(o) < 0),
+    soon: pending.filter((o) => !arrival(o) && remaining(o) >= 0 && remaining(o) <= 60),
+    late: pending.filter(late),
     done: completed,
-    delayed: completed.filter((o) => o.delivered && deviation(o.delivered, day, o.due) > 0),
+    delayed: completed.filter(late),
     canceled: board.orders.filter((o) => o.canceled),
   };
   const trips = {
@@ -60,7 +70,9 @@ export function readiness(board: Board, vehicle: Vehicle, trip: Trip, day: strin
   const dispatcher = board.members.find((m) => m.id === trip.dispatcher);
   const errors: string[] = [];
   const warnings: string[] = [];
-  const plan = moscowISO(`${day}T${board.departure}`);
+  const plan = moscowISO(`${day}T${trip.schedule?.departure ?? board.departure}`);
+  if (board.trips.slice(0, board.trips.indexOf(trip)).some((t) => t.vehicleId === trip.vehicleId && !t.finished))
+    errors.push("Сначала завершите предыдущий рейс этой машины.");
   if (!board.depot || !plan) errors.push("Укажите склад и время выезда в параметрах смены.");
   if (vehicle.offline) errors.push("Машина выведена из работы. Назначьте другую.");
   if (trip.started) errors.push("Выезд уже зарегистрирован.");
@@ -76,6 +88,10 @@ export function readiness(board: Board, vehicle: Vehicle, trip: Trip, day: strin
     errors.push("Масса груза превышает грузоподъёмность.");
   if (load.liters > vehicle.liters) errors.push("Объём груза превышает вместимость.");
   if (!dispatcher) errors.push("Назначьте действующего диспетчера в карточке рейса.");
+  if (trip.driverId && !(board.drivers ?? board.members).some((m) => m.id === trip.driverId))
+    errors.push("Проверьте назначение водителя в диспетчерском центре.");
+  if (trip.driverId && board.trips.some((t) => t !== trip && t.driverId === trip.driverId && t.started && !t.finished))
+    errors.push("Водитель ещё в другом рейсе. Завершите его или измените назначение.");
   if (!profile) warnings.push("Профиль машины недоступен. Проверьте габариты, ограничения и пропуска отдельно.");
   const due = orders.filter((o) => deviation(asOf, day, o.due) > 0);
   if (due.length)
@@ -101,8 +117,11 @@ export function checkRoute(result: Schemas["RouteResult"], orders: Order[], day:
     times.length === orders.length
       ? orders.map((o, i) => {
           eta += (times[i] ?? 0) * 1000;
+          if (o.from) eta = Math.max(eta, Date.parse(moscowISO(`${day}T${o.from}`)));
           const at = new Date(eta).toISOString();
-          return { order: o, at, late: eta > Date.parse(moscowISO(`${day}T${o.due}`)) };
+          const late = eta > Date.parse(moscowISO(`${day}T${o.due}`));
+          eta += (o.serviceMin ?? 0) * 60000;
+          return { order: o, at, late };
         })
       : [];
   return { route, stops, warnings };

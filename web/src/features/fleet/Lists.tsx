@@ -12,6 +12,8 @@ import {
   type Order,
   type Profile,
   today,
+  tripDepot,
+  tripId,
 } from "./dispatch";
 import s from "./fleet.module.css";
 import { orderFilters, type Summary, tripFilters } from "./shift";
@@ -135,23 +137,42 @@ export function Orders({
               </div>
               <div>{o.point.label}</div>
               <div className={s.hint}>
-                {size(o)} · до {o.due}
+                {size(o)} · {o.from ? `${o.from}–${o.due}` : `до ${o.due}`}
+                {o.serviceMin ? ` · разгрузка ${o.serviceMin} мин` : ""}
               </div>
+              {!!board.depots?.length && <span className={s.hint}>Со склада · {tripDepot(board, o)?.label}</span>}
+              {!!o.pinned && (
+                <span className={s.hint}>
+                  Закреплён за машиной · {board.vehicles.find((v) => v.id === o.pinned)?.name}
+                </span>
+              )}
+              {!trip && board.unplanned?.[o.id] && <span>{board.unplanned[o.id]}</span>}
             </div>
             {board.editable && !o.canceled && !trip?.started && (
               <>
-                {active && vehicles.length > 0 && (
+                {active && vehicles.length > 0 && !trip && (
                   <div className={s.choice}>
                     <Select
-                      label="Назначить машину"
-                      value={vehicle?.id ?? null}
-                      options={vehicles}
+                      label="Закрепить при расчёте"
+                      value={o.pinned ?? "auto"}
+                      options={[{ id: "auto", label: "Автовыбор" }, ...vehicles]}
                       isDisabled={pending}
-                      onChange={(vehicleId) => save({ action: "assign", id: o.id, vehicleId })}
+                      onChange={(vehicleId) =>
+                        save({ action: "pin", id: o.id, vehicleId: vehicleId === "auto" ? "" : vehicleId })
+                      }
                     />
                   </div>
                 )}
                 <div className={s.row}>
+                  {active && !trip && o.pinned && (
+                    <Button
+                      size="sm"
+                      isDisabled={pending}
+                      onPress={() => save({ action: "assign", id: o.id, vehicleId: o.pinned })}
+                    >
+                      Назначить без расчёта
+                    </Button>
+                  )}
                   {vehicle && (
                     <Button size="sm" isDisabled={pending} onPress={() => save({ action: "unassign", id: o.id })}>
                       Снять с рейса
@@ -168,7 +189,7 @@ export function Orders({
                 </div>
               </>
             )}
-            {o.delivered && <Fact day={day} plan={o.due} actual={o.delivered} />}
+            {o.delivered && <span className={s.hint}>Доставлено · {clock(o.delivered, day)}</span>}
           </article>
         );
       })}
@@ -213,7 +234,7 @@ export function Runs({
         const url = profile && itinerary(day, board, v, profile, orders);
         const dispatcher = board.members.find((m) => m.id === t.dispatcher);
         return (
-          <article className={s.trip} key={v.id}>
+          <article className={s.trip} key={tripId(t)}>
             <div className={s.item}>
               <div className={s.grow}>
                 <div className={s.row}>
@@ -226,7 +247,14 @@ export function Runs({
                     <Badge>Запланирован</Badge>
                   )}
                 </div>
-                <Fact day={day} plan={board.departure} actual={t.started} />
+                <Fact day={day} plan={t.schedule?.departure ?? board.departure} actual={t.started} />
+                <span className={s.hint}>{tripDepot(board, t)?.label}</span>
+                {t.schedule && (
+                  <strong>
+                    Возврат {t.schedule.returnAt} · {num(t.schedule.distanceKm, 1)} км
+                    {t.schedule.cost ? ` · ${num(t.schedule.cost, 2)} ₽` : ""}
+                  </strong>
+                )}
               </div>
               {board.editable && !t.finished ? (
                 <div className={s.choice}>
@@ -235,7 +263,7 @@ export function Runs({
                     options={board.members.map((m) => ({ id: m.id, label: m.name }))}
                     value={dispatcher?.id ?? null}
                     isDisabled={pending}
-                    onChange={(id) => save({ action: "transfer", dispatcher: id, vehicleId: v.id })}
+                    onChange={(id) => save({ action: "transfer", dispatcher: id, vehicleId: v.id, tripId: tripId(t) })}
                   />
                 </div>
               ) : (
@@ -249,7 +277,7 @@ export function Runs({
                   </a>
                 )}
                 {!t.started && day >= today() && (
-                  <Button size="sm" isDisabled={pending} onPress={() => review(v.id)}>
+                  <Button size="sm" isDisabled={pending} onPress={() => review(tripId(t))}>
                     {board.editable && day === today() ? "Отметить выезд" : "Проверка рейса"}
                   </Button>
                 )}
@@ -262,19 +290,29 @@ export function Runs({
               </p>
             )}
             <ol className={s.stops}>
-              {orders.map((o) => (
+              {orders.map((o, i) => (
                 <li key={o.id}>
                   <div className={s.item}>
                     <div className={s.grow}>
                       <b>{o.number}</b> · {o.point.label}
-                      <Fact day={day} plan={o.due} actual={o.delivered} />
+                      {t.schedule && (
+                        <div className={s.hint}>
+                          Обслуживание {t.schedule.stops[i]?.arrival}–{t.schedule.stops[i]?.departure} · срок до {o.due}
+                        </div>
+                      )}
+                      <Fact day={day} plan={t.schedule?.stops[i]?.departure ?? o.due} actual={o.delivered} />
                     </div>
                     {board.editable && t.started && !o.delivered && (
                       <Button
                         size="sm"
                         isDisabled={pending}
                         onPress={() =>
-                          ask(`Подтвердить доставку «${o.number}»?`, { action: "deliver", id: o.id, vehicleId: v.id })
+                          ask(`Подтвердить доставку «${o.number}»?`, {
+                            action: "deliver",
+                            id: o.id,
+                            vehicleId: v.id,
+                            tripId: tripId(t),
+                          })
                         }
                       >
                         Заказ доставлен
@@ -301,7 +339,7 @@ export function Vehicles({ board, profiles, pending, save }: Props) {
   return (
     <div className={s.stack}>
       {board.vehicles.map((v) => {
-        const trip = board.trips.find((t) => t.vehicleId === v.id);
+        const trip = board.trips.find((t) => t.vehicleId === v.id && !t.finished);
         return (
           <article className={s.item} key={v.id}>
             <div className={s.grow}>
@@ -314,6 +352,21 @@ export function Vehicles({ board, profiles, pending, save }: Props) {
               <div>
                 {profiles.find((p) => p.code === v.profile)?.name ?? v.profile} · {size(v)}
               </div>
+              {v.passes?.length ? (
+                <span className={s.hint}>
+                  Пропуска ·{" "}
+                  {v.passes
+                    .map((p) =>
+                      p
+                        .replace("mkad", "МКАД")
+                        .replace("ttk", "ТТК")
+                        .replace("sk", "СК")
+                        .replace(":day", " днём")
+                        .replace(":night", " ночью"),
+                    )
+                    .join(", ")}
+                </span>
+              ) : null}
             </div>
             {board.editable && (
               <Button

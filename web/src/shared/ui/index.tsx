@@ -115,6 +115,7 @@ export function TextArea({
 export interface Option {
   id: string;
   label: string;
+  content?: ReactNode;
 }
 
 /** Выпадающий список. */
@@ -148,8 +149,8 @@ export function Select({
       <Popover className={s.popover} UNSTABLE_portalContainer={portal ?? undefined}>
         <ListBox className={s.listBox} items={options}>
           {(o) => (
-            <ListBoxItem id={o.id} className={s.option}>
-              {o.label}
+            <ListBoxItem id={o.id} textValue={o.label} className={s.option}>
+              {o.content ?? o.label}
             </ListBoxItem>
           )}
         </ListBox>

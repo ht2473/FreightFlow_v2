@@ -8,6 +8,7 @@ import { Tabs } from "@/shared/ui/navigation";
 import { SummaryTable } from "@/shared/ui/SummaryTable";
 import type { Assumptions, Link, Network, Plan, Result, Run, Summary } from "./model";
 import s from "./modeling.module.css";
+import { Resilience } from "./NetworkResilience";
 
 export const label = (l: Link) =>
   l.id ? `${l.name || "Без названия"} · № ${Math.abs(l.id) - 1} ${l.id > 0 ? "→" : "←"}` : l.name;
@@ -239,6 +240,7 @@ function save(net: Network, result: Result, input: Assumptions, plans: Plan[]) {
 }
 
 export function Results({
+  selected,
   net,
   run,
   result,
@@ -252,6 +254,7 @@ export function Results({
   result: Result;
   input: Assumptions;
   plans: Plan[];
+  selected: number;
   links: Link[];
   pick: (i: number) => void;
 }) {
@@ -292,6 +295,21 @@ export function Results({
           label="Результаты моделирования"
           items={[
             { id: "comparison", title: "Сравнение", content: <Comparison rows={result.runs} /> },
+            {
+              id: "resilience",
+              title: "Устойчивость",
+              content: (
+                <Resilience
+                  key={JSON.stringify([run.name, input, plans])}
+                  net={{ ...net, links }}
+                  input={input}
+                  od={result.od}
+                  run={run}
+                  selected={selected}
+                  pick={pick}
+                />
+              ),
+            },
             {
               id: "load",
               title: "Нагрузка",

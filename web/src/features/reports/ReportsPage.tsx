@@ -185,7 +185,7 @@ function ReportList({ highlight, repeat }: { highlight?: string; repeat?: (r: Re
           {problemMessage(remove.error)}
         </div>
       )}
-      <table data-cards="" className={tableClass} aria-label="Отчёты">
+      <table data-cards="" className={`${tableClass} ${s.reports}`} aria-label="Отчёты">
         <thead>
           <tr>
             <th>Отчёт</th>
@@ -226,42 +226,46 @@ function ReportList({ highlight, repeat }: { highlight?: string; repeat?: (r: Re
               </td>
               <td className={cellClass.right}>
                 <span className={s.actions}>
-                  {r.status === "done" && (
-                    <a className="btn btn-sm" href={`/api/v1/reports/${r.id}/file`} download>
-                      <Download size={14} aria-hidden /> Скачать{r.fileSize ? `, ${size(r.fileSize)}` : ""}
+                  <span className={s.group}>
+                    {r.status === "done" && (
+                      <a className="btn btn-sm" href={`/api/v1/reports/${r.id}/file`} download>
+                        <Download size={14} aria-hidden /> Скачать{r.fileSize ? `, ${size(r.fileSize)}` : ""}
+                      </a>
+                    )}
+                    {r.status === "done" && (
+                      <SaveMaterial
+                        kind="report"
+                        compact
+                        href={`/reports?report=${r.id}`}
+                        title={r.title}
+                        passport={`${r.format.toUpperCase()} · ${dateTime(r.createdAt)} · ${titles.get(r.template) ?? r.template}`}
+                      />
+                    )}
+                    <a
+                      className="btn btn-sm btn-ghost"
+                      href={printURL(r)}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Предпросмотр «${r.title}»`}
+                    >
+                      <Eye size={14} aria-hidden />
                     </a>
-                  )}
-                  {r.status === "done" && (
-                    <SaveMaterial
-                      kind="report"
-                      compact
-                      href={`/reports?report=${r.id}`}
-                      title={r.title}
-                      passport={`${r.format.toUpperCase()} · ${dateTime(r.createdAt)} · ${titles.get(r.template) ?? r.template}`}
+                  </span>
+                  <span className={s.group}>
+                    {r.status === "done" && <ShareButton kind="report" id={r.id} title={r.title} />}
+                    {repeat && r.status !== "queued" && r.status !== "running" && (
+                      <Button size="sm" onPress={() => repeat(r)} aria-label={`Повторить отчёт «${r.title}»`}>
+                        <RotateCw size={14} aria-hidden />
+                        Повторить
+                      </Button>
+                    )}
+                    <ConfirmDelete
+                      label={`Удалить «${r.title}»`}
+                      description="Файл и запись об отчёте будут удалены. Расписание сохранится."
+                      pending={remove.isPending}
+                      onConfirm={() => remove.mutate({ params: { path: { reportId: r.id } } })}
                     />
-                  )}
-                  <a
-                    className="btn btn-sm btn-ghost"
-                    href={printURL(r)}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`Предпросмотр «${r.title}»`}
-                  >
-                    <Eye size={14} aria-hidden />
-                  </a>
-                  {r.status === "done" && <ShareButton kind="report" id={r.id} title={r.title} />}
-                  {repeat && r.status !== "queued" && r.status !== "running" && (
-                    <Button size="sm" onPress={() => repeat(r)} aria-label={`Повторить отчёт «${r.title}»`}>
-                      <RotateCw size={14} aria-hidden />
-                      Повторить
-                    </Button>
-                  )}
-                  <ConfirmDelete
-                    label={`Удалить «${r.title}»`}
-                    description="Файл и запись об отчёте будут удалены. Расписание сохранится."
-                    pending={remove.isPending}
-                    onConfirm={() => remove.mutate({ params: { path: { reportId: r.id } } })}
-                  />
+                  </span>
                 </span>
               </td>
             </tr>

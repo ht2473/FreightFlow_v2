@@ -3,6 +3,7 @@ package workspaces
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -24,9 +25,10 @@ type Project struct {
 }
 
 type Participant struct {
-	ID     uuid.UUID `json:"id"`
-	Access string    `json:"access"`
-	Online bool      `json:"online"`
+	ID      uuid.UUID `json:"id"`
+	Access  string    `json:"access"`
+	Online  bool      `json:"online"`
+	Section string    `json:"section,omitempty"`
 }
 
 type Board struct {
@@ -36,20 +38,26 @@ type Board struct {
 	Members   []Participant `json:"members"`
 	Cards     []Revision    `json:"cards"`
 	Activity  []Activity    `json:"activity"`
+	Fleet     *ShiftList    `json:"fleet,omitempty"`
 }
 
 type Card struct {
-	Kind        string     `json:"kind"`
-	Title       string     `json:"title"`
-	Body        string     `json:"body"`
-	Status      string     `json:"status"`
-	Priority    string     `json:"priority"`
-	Due         string     `json:"due"`
-	Assignee    *uuid.UUID `json:"assignee,omitempty"`
-	Link        string     `json:"link"`
-	Publication *uuid.UUID `json:"publication,omitempty"`
-	Parent      *uuid.UUID `json:"parent,omitempty"`
-	Mention     *uuid.UUID `json:"mention,omitempty"`
+	Kind          string      `json:"kind"`
+	Title         string      `json:"title"`
+	Body          string      `json:"body"`
+	Status        string      `json:"status"`
+	Priority      string      `json:"priority"`
+	Due           string      `json:"due"`
+	Assignee      *uuid.UUID  `json:"assignee,omitempty"`
+	Link          string      `json:"link"`
+	Publication   *uuid.UUID  `json:"publication,omitempty"`
+	Parent        *uuid.UUID  `json:"parent,omitempty"`
+	Mention       *uuid.UUID  `json:"mention,omitempty"`
+	Mentions      []uuid.UUID `json:"mentions,omitempty"`
+	Reviewer      *uuid.UUID  `json:"reviewer,omitempty"`
+	Shift         string      `json:"shift,omitempty"`
+	FleetRevision int64       `json:"fleetRevision,omitempty"`
+	Attachment    *FileInfo   `json:"attachment,omitempty"`
 }
 
 type Activity struct {
@@ -72,6 +80,7 @@ type ProjectCommand struct {
 	Restore int       `json:"restore"`
 	Value   string    `json:"value"`
 	Card    Card      `json:"card"`
+	Upload  *Upload   `json:"upload,omitempty"`
 }
 
 const (
@@ -99,12 +108,25 @@ func (s *Service) board(ctx context.Context, p identity.Principal, space, projec
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT p.user_id,p.access,p.online FROM team.project_access p JOIN team.project_access me ON p.id=me.id WHERE p.space_id=$1 AND p.id=$2 AND me.user_id=$3`, space, project, p.UserID)
+	rows, err := s.pool.Query(ctx, `SELECT p.user_id,p.access,p.online,CASE WHEN p.online THEN coalesce(m.section,'') ELSE '' END
+ FROM team.project_access p JOIN team.project_access me ON p.id=me.id
+ LEFT JOIN team.project_member m ON m.project_id=p.id AND m.user_id=p.user_id
+ WHERE p.space_id=$1 AND p.id=$2 AND me.user_id=$3`, space, project, p.UserID)
 	if err != nil {
 		return nil, err
 	}
 	if b.Members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Participant]); err != nil {
 		return nil, err
+	}
+	if p.Has(identity.PermFleetManage) && card == uuid.Nil {
+		b.Fleet = &ShiftList{}
+		err = s.pool.QueryRow(ctx, `SELECT coalesce(f.revision,0),ARRAY(
+ SELECT to_char(d.service_date,'YYYY-MM-DD') FROM team.dispatch d WHERE d.space_id=a.space_id ORDER BY d.service_date DESC)
+ FROM team.project_access a LEFT JOIN team.fleet f ON f.space_id=a.space_id
+ WHERE a.space_id=$1 AND a.id=$2 AND a.user_id=$3`, space, project, p.UserID).Scan(&b.Fleet.Revision, &b.Fleet.Dates)
+		if err != nil {
+			return nil, err
+		}
 	}
 	// Изменение карточки всегда добавляет ревизию. Роли и присутствие обновляются
 	// независимо от доски, поэтому проверяем их при каждом опросе.
@@ -113,7 +135,15 @@ func (s *Service) board(ctx context.Context, p identity.Principal, space, projec
 		return &b, nil
 	}
 	if card == uuid.Nil {
-		rows, err = s.pool.Query(ctx, `SELECT DISTINCT ON(r.card_id) `+activityFields+",r.payload"+revisions+" ORDER BY r.card_id DESC,r.version DESC", space, project, p.UserID)
+		rows, err = s.pool.Query(ctx, `SELECT DISTINCT ON(r.card_id) r.card_id,r.version,
+ CASE WHEN original.version IS NOT NULL THEN coalesce(sender.name,'Удалённый участник') ELSE coalesce(u.name,'Удалённый участник') END,
+ coalesce(original.created_at,r.created_at),r.action,r.reason,r.payload
+ FROM team.revision r JOIN team.project_access a ON a.id=r.project_id
+ LEFT JOIN core.app_user u ON u.id=r.author_id
+ LEFT JOIN team.revision original ON r.version>1 AND r.payload->>'kind'='message' AND original.project_id=r.project_id
+    AND original.card_id=r.card_id AND original.version=1
+ LEFT JOIN core.app_user sender ON sender.id=original.author_id
+ WHERE a.space_id=$1 AND r.project_id=$2 AND a.user_id=$3 ORDER BY r.card_id DESC,r.version DESC`, space, project, p.UserID)
 	} else {
 		rows, err = s.pool.Query(ctx, "SELECT "+activityFields+",r.payload"+revisions+" AND r.card_id=$4 ORDER BY r.version DESC", space, project, p.UserID, card)
 	}
@@ -138,6 +168,9 @@ func (c *Command) project(ctx context.Context, tx pgx.Tx, p identity.Principal) 
 		return err
 	}
 	op := c.Project
+	if op.Upload != nil && (op.Op != "create" || op.Card.Kind != "message") {
+		return problem.BadRequest
+	}
 	switch op.Op {
 	case "rename", "delete":
 		if role != owner {
@@ -152,9 +185,17 @@ func (c *Command) project(ctx context.Context, tx pgx.Tx, p identity.Principal) 
 		}
 		return changed(tx.Exec(ctx, "UPDATE team.project SET name=$3 WHERE id=$1 AND space_id=$2", c.Target, c.Space, name))
 	case "visit":
-		_, err := tx.Exec(ctx, `INSERT INTO team.project_member(space_id,project_id,user_id,seen_at)
-    VALUES($1,$2,$3,now()) ON CONFLICT(project_id,user_id) DO UPDATE SET seen_at=now()
-    WHERE team.project_member.seen_at IS NULL OR team.project_member.seen_at<now()-interval '15 seconds'`, c.Space, c.Target, p.UserID)
+		switch op.Value {
+		case "", "tasks", "calendar", "materials", "team", "chat", "activity", "archive":
+		default:
+			return problem.BadRequest
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO team.project_member(space_id,project_id,user_id,seen_at,section)
+    VALUES($1,$2,$3,now(),$4) ON CONFLICT(project_id,user_id) DO UPDATE SET seen_at=now(),section=excluded.section
+    WHERE team.project_member.section<>excluded.section OR team.project_member.seen_at IS NULL OR team.project_member.seen_at<now()-interval '15 seconds'`, c.Space, c.Target, p.UserID, op.Value)
+		return err
+	case "read":
+		_, err := tx.Exec(ctx, `DELETE FROM team.project_inbox WHERE user_id=$1 AND project_id=$2 AND card_id=$3`, p.UserID, c.Target, op.ID)
 		return err
 	case "subscribe":
 		if op.Value != "all" && op.Value != "direct" && op.Value != "off" {
@@ -174,6 +215,9 @@ func (c *Command) project(ctx context.Context, tx pgx.Tx, p identity.Principal) 
 	}
 	if role == reader {
 		return problem.Forbidden
+	}
+	if op.Op == "remove_attachment" {
+		return c.removeAttachment(ctx, tx, p.UserID, role)
 	}
 	return c.writeRevision(ctx, tx, p, role)
 }
@@ -220,7 +264,7 @@ func (c *Command) writeRevision(ctx context.Context, tx pgx.Tx, p identity.Princ
 				return problem.BadRequest
 			}
 		case "approve", "reject":
-			if role != owner {
+			if role != owner && (current.Reviewer == nil || *current.Reviewer != p.UserID) {
 				return problem.Forbidden
 			}
 			if current.Status != "review" {
@@ -248,6 +292,14 @@ func (c *Command) writeRevision(ctx context.Context, tx pgx.Tx, p identity.Princ
 	if op.Op != "archive" {
 		if err := card.validate(op.Op); err != nil {
 			return err
+		}
+		if card.Shift != "" {
+			if err := checkShift(ctx, tx, p, c.Space, op.Op, &card); err != nil {
+				return err
+			}
+		}
+		if card.Reviewer != nil && *card.Reviewer == p.UserID && op.Op != "approve" && op.Op != "reject" {
+			return problem.BadRequest.WithDetail("Выберите другого участника для согласования.")
 		}
 		if card.Link != "" && strings.HasPrefix(card.Link, "/network?") && !p.Has(identity.PermRoutingUse) {
 			return problem.Forbidden
@@ -279,11 +331,22 @@ func (c *Command) writeRevision(ctx context.Context, tx pgx.Tx, p identity.Princ
 			return err
 		}
 	}
+	if op.Upload != nil {
+		if err := op.Upload.normalize(); err != nil {
+			return err
+		}
+		card.Attachment = &FileInfo{By: p.UserID, Name: op.Upload.Name, Size: len(op.Upload.Data)}
+	}
 	if err := changed(tx.Exec(ctx, `INSERT INTO team.revision(project_id,card_id,version,author_id,action,reason,payload)
  VALUES($1,$2,$3,$4,$5,$6,$7)`, c.Target, op.ID, op.Version+1, p.UserID, op.Op, reason, card)); err != nil {
 		return err
 	}
-	return c.notifyProject(ctx, tx, p.UserID, card, parentAuthor)
+	if op.Upload != nil {
+		if err := op.Upload.save(ctx, tx, c.Target, op.ID); err != nil {
+			return err
+		}
+	}
+	return c.notifyProject(ctx, tx, p.UserID, op.ID, card, parentAuthor)
 }
 
 func (c *Card) validate(action string) error {
@@ -295,7 +358,13 @@ func (c *Card) validate(action string) error {
 		if c.Body == "" || action != "create" {
 			return problem.BadRequest
 		}
-		*c = Card{Kind: c.Kind, Body: c.Body, Parent: c.Parent, Mention: c.Mention}
+		if c.Mention != nil {
+			c.Mentions = append(c.Mentions, *c.Mention)
+		}
+		if len(c.Mentions) > 10 {
+			return problem.BadRequest
+		}
+		*c = Card{Kind: c.Kind, Body: c.Body, Parent: c.Parent, Mentions: c.Mentions}
 		return nil
 	}
 	name, err := clean(c.Title, 140)
@@ -305,8 +374,11 @@ func (c *Card) validate(action string) error {
 	c.Title = name
 	c.Parent = nil
 	c.Mention = nil
+	c.Mentions = nil
+	c.Attachment = nil
 	switch c.Kind {
 	case "task":
+		c.Shift, c.FleetRevision, c.Reviewer = "", 0, nil
 		if c.Due != "" {
 			if _, err = time.Parse(time.DateOnly, c.Due); err != nil {
 				return problem.BadRequest
@@ -321,8 +393,15 @@ func (c *Card) validate(action string) error {
 		c.Link = ""
 		c.Publication = nil
 	case "material":
-		if (c.Link == "") == (c.Publication == nil) {
+		switch {
+		case c.Shift != "":
+			if c.Link != "" || c.Publication != nil {
+				return problem.BadRequest
+			}
+		case (c.Link == "") == (c.Publication == nil):
 			return problem.BadRequest
+		default:
+			c.FleetRevision = 0
 		}
 		if c.Link != "" && !validResource(c.Link) {
 			return problem.BadRequest.WithDetail("Скопируйте ссылку с карты или из раздела маршрутов.")
@@ -359,14 +438,16 @@ func validResource(link string) bool {
 	return false
 }
 
-func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author uuid.UUID, card Card, parent *uuid.UUID) error {
+func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author, id uuid.UUID, card Card, parent *uuid.UUID) error {
 	type recipient struct {
 		ID           uuid.UUID
 		Role         string
 		Subscription string
 	}
 	rows, err := tx.Query(ctx, `SELECT a.user_id,a.role,a.subscription FROM team.project_access a JOIN core.app_user u ON u.id=a.user_id
- WHERE a.id=$1 AND a.space_id=$2 AND u.status='active'`, c.Target, c.Space)
+ WHERE a.id=$1 AND a.space_id=$2 AND u.status='active'
+ AND NOT EXISTS (SELECT FROM core.user_role r JOIN core.role_permission p USING(role_code)
+   WHERE r.user_id=u.id HAVING bool_or(p.permission='fleet.drive') AND NOT bool_or(p.permission='map.view'))`, c.Target, c.Space)
 	if err != nil {
 		return err
 	}
@@ -374,11 +455,13 @@ func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author uuid.UUID
 	if err != nil {
 		return err
 	}
-	valid := card.Status == "archived" || (card.Assignee == nil && card.Mention == nil)
+	valid := card.Status == "archived" || card.Assignee == nil
+	reviewerOK := card.Status != "review" || card.Reviewer == nil
+	mentioned := 0
 	link := "/workspaces?space=" + c.Space.String() + "&project=" + c.Target.String()
 	switch card.Kind {
 	case "message":
-		link += "&focus=chat"
+		link += "&focus=chat&thread=" + id.String()
 	case "material":
 		link += "&focus=materials"
 	}
@@ -395,10 +478,10 @@ func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author uuid.UUID
 			title = "Изменения в вашей задаче"
 			direct = true
 			valid = true
-		case card.Mention != nil && u.ID == *card.Mention:
+		case slices.Contains(card.Mentions, u.ID):
+			mentioned++
 			title = "Вас упомянули в проекте"
 			direct = true
-			valid = true
 		case parent != nil && u.ID == *parent:
 			title = "Вам ответили в проекте"
 			if card.Status == "approved" {
@@ -408,9 +491,17 @@ func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author uuid.UUID
 				title = "Материал вернули на доработку"
 			}
 			direct = true
-		case card.Status == "review" && u.Role == owner:
+		case card.Status == "review" && (u.Role == owner || card.Reviewer != nil && u.ID == *card.Reviewer):
 			title = "Материал ждёт согласования"
 			direct = true
+			if card.Reviewer != nil && u.ID == *card.Reviewer && u.Role != reader {
+				reviewerOK = true
+			}
+		}
+		if u.ID != author && direct && card.Kind == "message" {
+			if _, err = tx.Exec(ctx, `INSERT INTO team.project_inbox(space_id,project_id,user_id,card_id) VALUES($1,$2,$3,$4)`, c.Space, c.Target, u.ID, id); err != nil {
+				return err
+			}
 		}
 		if u.ID != author && (u.Subscription == "all" || direct && u.Subscription == "direct") {
 			if err = notify.Post(ctx, tx, u.ID, "workspace", "info", title, "", link); err != nil {
@@ -418,7 +509,7 @@ func (c *Command) notifyProject(ctx context.Context, tx pgx.Tx, author uuid.UUID
 			}
 		}
 	}
-	if !valid {
+	if !valid || !reviewerOK || mentioned != len(card.Mentions) {
 		return problem.BadRequest.WithDetail("Проверьте доступ участника к проекту.")
 	}
 	return nil
@@ -448,7 +539,7 @@ func (s *Service) Agenda(ctx context.Context, p identity.Principal) ([]Assignmen
   SELECT project_id,name,space_id,
    payload->>'kind'='task' AND payload->>'assignee'=($1::uuid)::text AND payload->>'status' IN ('todo','doing') AS assigned,
    nullif(payload->>'due','') < to_char(now() AT TIME ZONE 'Europe/Moscow','YYYY-MM-DD') AS late,
-   payload->>'kind'='material' AND payload->>'status'='review' AND role='owner' AS review
+   payload->>'kind'='material' AND payload->>'status'='review' AND (role='owner' OR role='editor' AND payload->>'reviewer'=($1::uuid)::text) AS review
   FROM latest
  )
  SELECT space_id,project_id,name,count(*) FILTER (WHERE assigned),count(*) FILTER (WHERE assigned AND late),count(*) FILTER (WHERE review)

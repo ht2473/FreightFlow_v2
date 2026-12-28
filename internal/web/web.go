@@ -129,9 +129,9 @@ func clientKey(r *http.Request) string {
 // Разбираем адрес до проверки пути, чтобы учесть экранированные разделители.
 func localTarget(raw string) *url.URL {
 	u, err := url.Parse(raw)
-	if err != nil || u.IsAbs() || u.Host != "" || u.User != nil ||
-		!strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") ||
-		strings.HasPrefix(u.Path, "//") || strings.ContainsAny(u.Path, "\\\r\n\t") {
+	if err != nil || u.IsAbs() || u.Host != "" || u.User != nil || u.Opaque != "" ||
+		!strings.HasPrefix(raw, "/") || !strings.HasPrefix(u.Path, "/") ||
+		strings.ContainsAny(u.Path, "\\\r\n\t") || (len(u.Path) > 1 && u.Path[1] == '/') {
 		return &url.URL{Path: "/"}
 	}
 	u.Fragment, u.RawFragment = "", ""

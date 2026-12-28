@@ -113,3 +113,9 @@ func TestAccessLogRecordsStatus(t *testing.T) {
 		t.Fatalf("unexpected log: %s", buf.String())
 	}
 }
+
+func TestLoggedPath(t *testing.T) {
+	if loggedPath("/published/secret") != "/published/{key}" || loggedPath("/healthz") != "/healthz" {
+		t.Fatal("unexpected logged path")
+	}
+}

@@ -20,9 +20,12 @@ import (
 	"freightflow/internal/platform/mail"
 	"freightflow/internal/platform/problem"
 	"freightflow/internal/platform/session"
+	"freightflow/internal/territory"
 )
 
 type personal struct {
+	pdfCDP          string
+	areas           *territory.Service
 	pool            *pgxpool.Pool
 	sessions        *session.Manager
 	ids             *identity.Service
@@ -72,6 +75,26 @@ func (s *personal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = s.sendTest(ctx, p)
 	case !p.Has(identity.PermMapView):
 		err = problem.Forbidden
+	case r.URL.Path == "/api/dispatch-hooks":
+		if !p.Has(identity.PermFleetManage) || !p.Has(identity.PermAlertsOwn) {
+			err = problem.Forbidden
+			break
+		}
+		err = s.dispatchHooks(w, r, uid)
+		if err == nil {
+			return
+		}
+	case r.URL.Path == "/api/studies":
+		if !p.Has(identity.PermAnalyticsView) {
+			err = problem.Forbidden
+			break
+		}
+		err = s.studies(w, r, uid, p)
+		if err == nil {
+			return
+		}
+	case r.Pattern == "POST /api/registry/gates/{id}":
+		err = s.gates(w, r, p)
 	case r.PathValue("id") != "":
 		err = s.watch(w, r, uid)
 	case r.URL.Path == "/api/address-check":

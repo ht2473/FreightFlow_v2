@@ -340,6 +340,7 @@ function Workspace({ net }: { net: Network }) {
             </p>
           )}
           <Results
+            selected={index}
             net={net}
             run={run}
             plans={report.plans}

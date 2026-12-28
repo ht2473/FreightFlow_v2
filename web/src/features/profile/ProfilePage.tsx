@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { $api } from "@/shared/api/client";
-import { can, type Me, useMe } from "@/shared/auth";
+import { can, isDriverOnly, type Me, useMe } from "@/shared/auth";
 import { roleTitle } from "@/shared/names";
 import { clearRecent } from "@/shared/search";
 import type { Theme } from "@/shared/theme";
@@ -48,6 +48,7 @@ export function ProfilePage() {
   if (!me.data) {
     return null;
   }
+  const driverOnly = isDriverOnly(me.data);
   return (
     <div className={s.page}>
       <PageHeader illustration="passport" title="Профиль" subtitle={me.data.email} />
@@ -56,7 +57,7 @@ export function ProfilePage() {
           ["personal", "Личные данные"],
           ["appearance", "Оформление"],
           ["security", "Пароль и 2FA"],
-          ["notifications", "Уведомления"],
+          ...(!driverOnly ? [["notifications", "Уведомления"]] : []),
           ...(can(me.data, "tokens.own") ? [["tokens", "Токены API"]] : []),
         ].map(([id, title]) => (
           <button
@@ -78,15 +79,17 @@ export function ProfilePage() {
         </div>
         <div id="appearance" tabIndex={-1}>
           <AppearanceSection />
-          <DeviceOptions id={me.data.id} />
+          <DeviceOptions id={me.data.id} driverOnly={driverOnly} />
         </div>
         <div id="security" tabIndex={-1}>
           <PasswordSection />
           <TwoFactorSection me={me.data} />
         </div>
-        <div id="notifications" tabIndex={-1}>
-          <NotificationsSection me={me.data} />
-        </div>
+        {!driverOnly && (
+          <div id="notifications" tabIndex={-1}>
+            <NotificationsSection me={me.data} />
+          </div>
+        )}
         {can(me.data, "tokens.own") && (
           <div id="tokens" tabIndex={-1}>
             <TokensSection me={me.data} />
@@ -297,38 +300,44 @@ function DisableTwoFactor({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
   );
 }
 
-function DeviceOptions({ id }: { id: string }) {
+function DeviceOptions({ id, driverOnly }: { id: string; driverOnly: boolean }) {
   const { prefs, change, reset } = useWorkspace(id);
   return (
     <Section title="Рабочее пространство" description="Только для вашего аккаунта в этом браузере. Сразу после выбора.">
       <div className={s.prefs}>
-        <Select
-          label="Интервалы в таблицах"
-          options={[
-            { id: "standard", label: "Обычные" },
-            { id: "relaxed", label: "Увеличенные" },
-          ]}
-          value={prefs.density}
-          onChange={(density) => change({ density })}
-        />
+        {!driverOnly && (
+          <Select
+            label="Интервалы в таблицах"
+            options={[
+              { id: "standard", label: "Обычные" },
+              { id: "relaxed", label: "Увеличенные" },
+            ]}
+            value={prefs.density}
+            onChange={(density) => change({ density })}
+          />
+        )}
         <Checkbox isSelected={prefs.fold} onChange={(fold) => change({ fold })}>
           Сворачивать меню на ПК при входе
         </Checkbox>
         <Checkbox isSelected={prefs.motion} onChange={(motion) => change({ motion })}>
           Сократить анимации интерфейса
         </Checkbox>
-        <Checkbox isSelected={prefs.history} onChange={(history) => change({ history })}>
-          Запоминать недавние запросы
-        </Checkbox>
+        {!driverOnly && (
+          <Checkbox isSelected={prefs.history} onChange={(history) => change({ history })}>
+            Запоминать недавние запросы
+          </Checkbox>
+        )}
         <div className={s.jump}>
-          <Button
-            onPress={() => {
-              if (clearRecent(id)) toast.success("История поиска очищена");
-              else toast.error("Не удалось очистить историю");
-            }}
-          >
-            Очистить историю поиска
-          </Button>
+          {!driverOnly && (
+            <Button
+              onPress={() => {
+                if (clearRecent(id)) toast.success("История поиска очищена");
+                else toast.error("Не удалось очистить историю");
+              }}
+            >
+              Очистить историю поиска
+            </Button>
+          )}
           <Button onPress={reset}>Сбросить настройки устройства</Button>
         </div>
       </div>

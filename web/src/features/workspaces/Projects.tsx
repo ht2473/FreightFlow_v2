@@ -8,19 +8,29 @@ import { ConfirmDelete } from "@/shared/ui/ConfirmDelete";
 import { toast } from "@/shared/ui/toast";
 import { type Details, freshness, request, roles, type Space, useChange } from "./api";
 import { ProjectContent } from "./ProjectContent";
-import type { Board, Operation, Submit } from "./project";
+import { type Board, type Operation, type Submit, uploadData } from "./project";
 import s from "./workspaces.module.css";
 
 type Props = { details: Details; space: Space; userId: string };
+const sections: Record<string, string> = {
+  tasks: "Доска",
+  calendar: "Календарь",
+  materials: "Согласование",
+  chat: "Обсуждение",
+  activity: "Активность",
+  team: "Команда",
+  archive: "Архив",
+};
 export function Projects(props: Props) {
   const { space, details } = props;
   const [name, setName] = useState("");
   const [creating, create] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  const { project, resource, focus } = useSearch({ from: "/workspaces" });
+  const { project, resource, focus, thread, shift, fleetRevision } = useSearch({ from: "/workspaces" });
   const change = useChange();
-  if (project) return <OpenProject key={project + (focus ?? "")} {...props} id={project} resource={resource} />;
+  if (project)
+    return <OpenProject key={project + (focus ?? "") + (thread ?? "")} {...props} id={project} resource={resource} />;
   const projects = details.projects.filter(
     (p) =>
       (filter === "all" || p.role === filter) &&
@@ -30,9 +40,11 @@ export function Projects(props: Props) {
     <Section
       title={`Проекты · ${details.projects.length}`}
       description={
-        resource
-          ? "Выберите проект, чтобы передать ссылку на согласование."
-          : "В проекте можно распределить задачи, обсудить карту и согласовать материалы."
+        shift
+          ? `Выберите проект для согласования смены ${shift.split("-").reverse().join(".")}.`
+          : resource
+            ? "Выберите проект, чтобы передать ссылку на согласование."
+            : "В проекте можно распределить задачи, обсудить карту и согласовать материалы."
       }
       actions={
         space.role !== "reader" && (
@@ -67,7 +79,7 @@ export function Projects(props: Props) {
         )}
         <div className={s.projects}>
           {projects.map((p) =>
-            resource && p.role === "reader" ? (
+            (resource || shift) && p.role === "reader" ? (
               <span key={p.id} className={s.tile}>
                 {p.name} · Только чтение
               </span>
@@ -76,7 +88,7 @@ export function Projects(props: Props) {
                 className={s.tile}
                 key={p.id}
                 to="/workspaces"
-                search={{ space: space.id, project: p.id, resource }}
+                search={{ space: space.id, project: p.id, resource, shift, fleetRevision }}
               >
                 <FolderKanban size={20} aria-hidden />
                 <span className={s.content}>
@@ -132,6 +144,8 @@ function OpenProject({ userId, details, space, id, resource }: Props & { id: str
   const navigate = useNavigate({ from: "/workspaces" });
   const path = `${space.id}/projects/${id}`;
   const post = `${space.id}/project/${id}`;
+  const { shift } = useSearch({ from: "/workspaces" });
+  const [section, visit] = useState("");
   const [person, setPerson] = useState("");
   const key = ["workspaces", space.id, "project", id];
   const query = useQuery({
@@ -139,20 +153,27 @@ function OpenProject({ userId, details, space, id, resource }: Props & { id: str
     queryFn: async ({ signal }) => {
       const previous = qc.getQueryData<Board>(key);
       const data = await request<Board>(previous ? `${path}?since=${previous.sequence}` : path, signal);
-      return data.unchanged && previous ? { ...previous, project: data.project, members: data.members } : data;
+      return data.unchanged && previous
+        ? { ...previous, project: data.project, members: data.members, fleet: data.fleet }
+        : data;
     },
     ...freshness,
     refetchInterval: 15000,
   });
   useQuery({
-    queryKey: ["presence", space.id, id],
-    queryFn: ({ signal }) => request(post, signal, { project: { op: "visit" } }),
+    queryKey: ["presence", space.id, id, section],
+    queryFn: ({ signal }) => request(post, signal, { project: { op: "visit", value: section } }),
     ...freshness,
     refetchInterval: 30000,
-    enabled: query.isSuccess,
+    enabled: query.isSuccess && Boolean(section),
   });
   const change = useMutation({
-    mutationFn: (project: Operation) => request(post, undefined, { project }),
+    mutationFn: async (project: Operation) =>
+      project.upload
+        ? request(`${space.id}/message/${id}`, undefined, {
+            project: { ...project, upload: await uploadData(project.upload) },
+          })
+        : request(post, undefined, { project }),
     onSuccess: async (_, op) => {
       if (op.op === "delete") {
         await navigate({ search: { space: space.id }, replace: true });
@@ -224,6 +245,7 @@ function OpenProject({ userId, details, space, id, resource }: Props & { id: str
                 <p className={s.muted}>
                   {roles[m.role]}
                   {member?.online || m.id === userId ? " · В сети" : ""}
+                  {member?.online && member.section && sections[member.section] && " · " + sections[member.section]}
                 </p>
               </div>
               {board.project.role === "owner" && m.role !== "owner" && (
@@ -286,9 +308,10 @@ function OpenProject({ userId, details, space, id, resource }: Props & { id: str
       description={`${roles[board.project.role]} · В сети ${online.length} из ${participants.length}`}
     >
       <ProjectContent
+        visit={visit}
         resource={resource}
         dismissResource={() => {
-          if (resource) void navigate({ search: { space: space.id, project: id }, replace: true });
+          if (resource || shift) void navigate({ search: { space: space.id, project: id }, replace: true });
         }}
         space={space}
         path={path}

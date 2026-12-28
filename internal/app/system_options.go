@@ -165,6 +165,9 @@ func (s *systemPanel) notice(w http.ResponseWriter, r *http.Request, p identity.
 		Incidents    int
 	}
 	if err := s.pool.QueryRow(r.Context(), `SELECT coalesce((SELECT value->>'Announcement' FROM core.setting WHERE key='workspace'),'')`).Scan(&out.Announcement); err != nil {
+		if r.Context().Err() == context.Canceled {
+			return
+		}
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}

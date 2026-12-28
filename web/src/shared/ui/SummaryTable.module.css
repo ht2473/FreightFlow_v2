@@ -7,6 +7,7 @@
 }
 .summary thead th {
   white-space: normal;
+  overflow-wrap: normal;
   padding-block: 4px;
   height: 40px;
 }
@@ -47,8 +48,19 @@
     border-spacing: 0;
     overflow: hidden;
   }
+  .wrap {
+    overflow-x: auto;
+  }
   .summary th:first-child {
     width: 42%;
+  }
+  .summary th:first-child:nth-last-child(n + 6) {
+    width: 23%;
+    min-width: 10rem;
+  }
+  .summary th button {
+    overflow-wrap: normal;
+    word-break: normal;
   }
   .summary :is(th, td) {
     padding-inline: 8px;

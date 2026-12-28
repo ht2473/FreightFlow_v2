@@ -114,6 +114,11 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/driver",
+    component: lazyRouteComponent(() => import("@/features/fleet/DriverPage")),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/modeling",
     component: lazyRouteComponent(() => import("@/features/modeling/ModelingPage")),
   }),
@@ -121,6 +126,11 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: "/forecasting",
     component: lazyRouteComponent(() => import("@/features/forecasting/ForecastPage")),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/studies",
+    component: lazyRouteComponent(() => import("@/features/research/Studies")),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -261,7 +271,8 @@ export const router = createRouter({
   defaultPreload: "intent",
   defaultErrorComponent: ErrorPage,
   defaultPendingComponent: PendingPage,
-  defaultPendingMs: 300,
+  defaultPendingMs: 450,
+  defaultPendingMinMs: 120,
   scrollRestoration: true,
 });
 

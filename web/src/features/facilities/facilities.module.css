@@ -377,6 +377,49 @@
   color: var(--tx2);
   font-size: 12px;
 }
+.passport,
+.stop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.passport {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--panel);
+  padding: 14px;
+}
+.passport > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.passport > strong svg {
+  color: var(--acc-tx);
+  flex: none;
+}
+.passport .actions {
+  align-items: center;
+}
+.stop {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  gap: 6px;
+}
+.gateMarker {
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: #158b86;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #152b4350;
+  pointer-events: none;
+}
 
 .curatedNote {
   margin: 0;

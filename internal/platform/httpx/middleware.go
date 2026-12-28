@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/trace"
@@ -15,6 +16,13 @@ import (
 	"freightflow/internal/platform/ids"
 	"freightflow/internal/platform/problem"
 )
+
+func loggedPath(path string) string {
+	if strings.HasPrefix(path, "/published/") {
+		return "/published/{key}"
+	}
+	return path
+}
 
 // Middleware оборачивает обработчик.
 type Middleware func(http.Handler) http.Handler
@@ -80,7 +88,7 @@ func recoverPanic(log *slog.Logger, w http.ResponseWriter, r *http.Request) {
 		panic(v)
 	}
 	log.ErrorContext(r.Context(), "panic in handler", "request_id", RequestID(r.Context()),
-		"path", r.URL.Path, "panic", v, "stack", string(debug.Stack()))
+		"path", loggedPath(r.URL.Path), "panic", v, "stack", string(debug.Stack()))
 	problem.Write(w, r, problem.Internal)
 }
 
@@ -146,7 +154,7 @@ func AccessLog(log *slog.Logger, onFailure ...func(context.Context, int, time.Du
 			attrs := []slog.Attr{
 				slog.String("request_id", RequestID(r.Context())),
 				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+				slog.String("path", loggedPath(r.URL.Path)),
 				slog.String("route", Route(r.Context())),
 				slog.Int("status", status),
 				slog.Int("bytes", rec.bytes),

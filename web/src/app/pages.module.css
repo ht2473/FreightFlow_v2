@@ -29,3 +29,11 @@
   flex-direction: column;
   gap: 14px;
 }
+
+.pending {
+  width: 100%;
+  min-width: 0;
+}
+.pending > * {
+  max-width: 100%;
+}

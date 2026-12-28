@@ -121,6 +121,11 @@ func (s *Service) deliver(ctx context.Context, id uuid.UUID) (int, error) {
 	case "telegram":
 		return 0, s.sendTelegram(ctx, d.UserID, p)
 	case "webhook":
+		if d.Event == "fleet.changed" {
+			if err := s.acceptsFleet(ctx, d); err != nil {
+				return 0, err
+			}
+		}
 		return s.sendWebhook(ctx, *d.WebhookID, d.ID, d.Event, d.Payload)
 	}
 	return 0, fmt.Errorf("%w: unknown channel %s", errPermanent, d.Channel)
