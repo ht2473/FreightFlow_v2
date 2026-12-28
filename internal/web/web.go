@@ -126,12 +126,19 @@ func clientKey(r *http.Request) string {
 	return httpx.ClientFrom(r.Context()).IP.String()
 }
 
-// Разбираем адрес до проверки пути, чтобы учесть экранированные разделители.
+// После начального слеша браузер может принять второй разделитель за начало имени хоста.
+func hasLocalRoot(path string) bool {
+	return path == "/" || (len(path) > 1 && path[0] == '/' && path[1] != '/' && path[1] != '\\')
+}
+
 func localTarget(raw string) *url.URL {
+	// Проверяем и исходный адрес, и путь после декодирования разделителей.
+	if !hasLocalRoot(raw) {
+		return &url.URL{Path: "/"}
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.IsAbs() || u.Host != "" || u.User != nil || u.Opaque != "" ||
-		!strings.HasPrefix(raw, "/") || !strings.HasPrefix(u.Path, "/") ||
-		strings.ContainsAny(u.Path, "\\\r\n\t") || (len(u.Path) > 1 && u.Path[1] == '/') {
+		!hasLocalRoot(u.Path) || strings.ContainsAny(u.Path, "\\\r\n\t") {
 		return &url.URL{Path: "/"}
 	}
 	u.Fragment, u.RawFragment = "", ""
