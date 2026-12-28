@@ -8,8 +8,8 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/caarlos0/env/v11 v11.4.2
-	github.com/chromedp/cdproto v0.162.1
-	github.com/chromedp/chromedp v0.24.8
+	github.com/chromedp/cdproto v0.162.7
+	github.com/chromedp/chromedp v0.24.9
 	github.com/exaring/otelpgx v0.14.0
 	github.com/go-faster/errors v0.8.0
 	github.com/go-faster/jx v1.2.0
@@ -18,13 +18,13 @@ require (
 	github.com/lmittmann/tint v1.2.1
 	github.com/maypok86/otter/v2 v2.4.0
 	github.com/ogen-go/ogen v1.27.0
-	github.com/paulmach/orb v0.14.0
+	github.com/paulmach/orb v0.15.0
 	github.com/pquerna/otp v1.5.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
-	github.com/riverqueue/river v0.51.2
-	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.2
-	github.com/riverqueue/river/rivertype v0.51.2
+	github.com/riverqueue/river v0.51.3
+	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.3
+	github.com/riverqueue/river/rivertype v0.51.3
 	github.com/riverqueue/rivercontrib/otelriver v0.12.0
 	github.com/tsenart/vegeta/v12 v12.13.0
 	github.com/wneessen/go-mail v0.8.2
@@ -42,7 +42,7 @@ require (
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
-	golang.org/x/tools v0.53.0
+	golang.org/x/tools v0.54.0
 	gonum.org/v1/gonum v0.18.0
 )
 
@@ -84,8 +84,8 @@ require (
 	github.com/prometheus/procfs v0.23.0 // indirect
 	github.com/richardlehane/mscfb v1.0.9 // indirect
 	github.com/richardlehane/msoleps v1.0.6 // indirect
-	github.com/riverqueue/river/riverdriver v0.51.2 // indirect
-	github.com/riverqueue/river/rivershared v0.51.2 // indirect
+	github.com/riverqueue/river/riverdriver v0.51.3 // indirect
+	github.com/riverqueue/river/rivershared v0.51.3 // indirect
 	github.com/rs/dnscache v0.0.0-20230804202142-fc85eb664529 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
@@ -105,7 +105,7 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
-	golang.org/x/mod v0.43.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect
