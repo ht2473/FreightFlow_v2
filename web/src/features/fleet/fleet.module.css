@@ -7,6 +7,22 @@
   gap: 14px;
   overflow-wrap: anywhere;
 }
+.trip > strong > svg {
+  display: inline-block;
+  vertical-align: text-bottom;
+  color: var(--tx2);
+}
+.deliveries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+  gap: 14px;
+}
+.deliveries > [aria-current="step"] {
+  border-color: var(--acc-ring);
+}
+.stopActions {
+  margin-top: auto;
+}
 .controls,
 .row,
 .item {
@@ -20,6 +36,15 @@
   align-items: flex-end;
   gap: 14px;
 }
+.driverFilter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.driverFilter:has(button[aria-haspopup="listbox"]) {
+  align-items: end;
+}
 .grow {
   flex: 1 1 270px;
   min-width: 0;
@@ -29,6 +54,16 @@
 .controls > * {
   min-width: 0;
   max-width: 100%;
+}
+.controls button[aria-haspopup="listbox"],
+.stack button[aria-haspopup="listbox"] {
+  min-height: var(--control-height);
+  height: auto;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.stack button[aria-haspopup="listbox"] svg {
+  flex: none;
 }
 .choice {
   flex: 1 1 210px;
@@ -69,6 +104,7 @@
   cursor: pointer;
   text-align: left;
 }
+.stat[aria-pressed="true"],
 .stat:hover,
 .stat:focus-visible {
   background: var(--acc-soft);
@@ -135,6 +171,12 @@
 .pin[data-status="depot"] {
   background: var(--tx);
   color: var(--panel);
+}
+.pin[data-status="truck"] {
+  color: var(--info);
+  background: var(--info-bg);
+  border-color: var(--info);
+  z-index: 1;
 }
 .pin[data-status="done"] {
   background: var(--ok-bg);

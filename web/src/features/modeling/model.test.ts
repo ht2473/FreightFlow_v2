@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { applyPlan, demand, distance, type Link, linkTime, type Network, simulate } from "./model";
+import { stress } from "./resilience";
 
 function link(from: number, to: number, minutes: number, id: number): Link {
   return { id, name: "", from, to, minutes, local: false, km: minutes / 2, point: [0, 0], lanes: 1, line: [] };
@@ -16,6 +17,29 @@ const net: Network = {
   links: [link(7, 24, 10, 1), link(24, 7, 10, -1), link(7, 9, 7, 2), link(9, 24, 7, 3)],
 };
 const input = { trips: 100, capacity: 1000, decay: 30, factor: 500, weight: "facilities" } as const;
+it("разделяет потери связности и изменение пробега доступных рейсов", () => {
+  const { od, runs } = simulate({ net, input, plans: [] });
+  const run = runs[0];
+  if (!run) throw Error();
+  const req = { net, input, od, run, selected: 0, both: true, limit: 12 };
+  const r = stress(req)[0];
+  expect(r?.lost).toBe(50);
+  expect(r?.before).toBe(100);
+  expect(r?.after).toBe(0);
+  expect(r?.km).toBe(100);
+  expect(r?.worst[0]?.lost).toBe(true);
+  expect(r?.delay).toBeCloseTo((50 * 4) / 60, 4);
+  expect(stress({ ...req, both: false })[0]?.lost).toBe(0);
+  expect(stress({ ...req, selected: -1 })).toHaveLength(1);
+  expect(run.served).toBe(100);
+});
+it("время по парам воспроизводит итог по участкам при перераспределении потока", () => {
+  const { od, runs } = simulate({ net, input: { ...input, capacity: 10 }, plans: [] });
+  const run = runs[0];
+  if (!run) throw Error();
+  expect(od.reduce((a, n, i) => a + (n * (run.travel[i] ?? 0)) / 60, 0)).toBeCloseTo(run.hours, 5);
+  expect(od.reduce((a, n, i) => a + n * (run.mileage[i] ?? 0), 0)).toBeCloseTo(run.km, 5);
+});
 it("сохраняет спрос и учитывает направление при закрытии участка", () => {
   const { od, runs } = simulate({
     net,

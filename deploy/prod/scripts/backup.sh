@@ -3,6 +3,7 @@
 # Расписание (crontab -e пользователя deploy):
 #   30 3 * * * /srv/freightflow/backup.sh >>/srv/freightflow/backups/backup.log 2>&1
 set -euo pipefail
+umask 077
 cd /srv/freightflow
 KEEP_DAYS=${KEEP_DAYS:-7}
 

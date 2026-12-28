@@ -51,5 +51,24 @@ describe("Смена", () => {
     ]);
     expect(trip?.windows[1]?.to).toBe("2026-03-01T10:30");
     expect(cargo([order, { ...order, id: "2" }])).toEqual({ kg: 1040, liters: 1300 });
+    const assigned = { ...order, depotId: "2", from: "09:45", serviceMin: 15 };
+    day.depots = [{ ...point, id: "2", lon: 37.42 }];
+    day.trips = [
+      {
+        id: "r2",
+        vehicleId: vehicle.id,
+        dispatcher: "d",
+        stops: ["1"],
+        depotId: "2",
+        schedule: { departure: "09:20", returnAt: "11:00", distanceKm: 10, cost: 500, stops: [] },
+      },
+    ];
+    const route = readTrip(
+      itinerary("2026-03-01", day, { ...vehicle, passes: ["sk:day"] }, profile, [assigned]).split("=")[1],
+    );
+    expect(route?.passes).toEqual(["sk:day"]);
+    expect(route?.points[0]).toEqual([37.42, 55.74]);
+    expect(route?.departure).toBe("2026-03-01T06:20:00.000Z");
+    expect(route?.windows[1]).toEqual({ from: "2026-03-01T09:45", to: "2026-03-01T10:30", service: "15" });
   });
 });

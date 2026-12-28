@@ -115,6 +115,7 @@ export async function mapImage(
     basemap: boolean;
     workDate?: string;
     scale?: { color: string; text: string }[];
+    publication?: boolean;
   },
 ): Promise<Blob> {
   const frame = await captureCanvas(map);
@@ -143,6 +144,57 @@ export async function mapImage(
     return y + lines.length * step;
   };
   let y = block(opts.title, pad, height + pad, inner, width < 350 ? 13 : 15, true);
+  if (opts.publication) {
+    const center = map.getCenter();
+    const middle = map.project(center);
+    const north = map.project([center.lng, center.lat + 0.001]);
+    const angle = Math.atan2(north.x - middle.x, middle.y - north.y);
+    const metres = center.distanceTo(map.unproject([middle.x + 1, middle.y]));
+    const bar = scaleBar(metres, Math.min(inner - 58, 144));
+    const top = y;
+    draw.push(() => {
+      ctx.save();
+      ctx.font = `600 12px ${family}`;
+      ctx.fillStyle = ctx.strokeStyle = color(p, "tx");
+      ctx.textAlign = "center";
+      ctx.fillText("С", pad + 16, top + 11);
+      ctx.translate(pad + 16, top + 33);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(7, 11);
+      ctx.lineTo(0, 7);
+      ctx.lineTo(-7, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (bar) {
+        const x = pad + 46;
+        ctx.save();
+        ctx.strokeStyle = ctx.fillStyle = color(p, "tx");
+        ctx.font = `12px ${family}`;
+        ctx.fillText(bar.text, x, top + 18);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, top + 27);
+        ctx.lineTo(x, top + 34);
+        ctx.lineTo(x + bar.width, top + 34);
+        ctx.lineTo(x + bar.width, top + 27);
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+    y =
+      block(
+        `Центр · ${center.lat.toFixed(5)}° с. ш., ${center.lng.toFixed(5)}° в. д. · Масштаб по горизонтали в центре карты · Наклон ${Math.round(map.getPitch())}°`,
+        pad,
+        top + 52,
+        inner,
+        12,
+        false,
+        true,
+      ) + 6;
+  }
   if (opts.workDate) y = block(`Дорожные работы на ${opts.workDate}`, pad, y + 3, inner, 12, false, true);
   for (const item of opts.scale ?? []) {
     const cy = y + 9.5;
@@ -193,6 +245,14 @@ export async function mapImage(
       else reject(new Error("png"));
     }, "image/png"),
   );
+}
+
+export function scaleBar(metresPerPixel: number, width: number) {
+  const distance = metresPerPixel * width;
+  if (!Number.isFinite(distance) || distance <= 0) return null;
+  const base = 10 ** Math.floor(Math.log10(distance));
+  const length = base * (distance / base >= 5 ? 5 : distance / base >= 2 ? 2 : 1);
+  return { width: length / metresPerPixel, text: length >= 1000 ? `${length / 1000} км` : `${length} м` };
 }
 
 function swatch(

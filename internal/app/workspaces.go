@@ -32,6 +32,8 @@ func mountWorkspaces(mux *http.ServeMux, pool *pgxpool.Pool, ids *identity.Servi
 	h := &workspaceHandler{workspaces.New(pool, ids), reports, ids, sessions, requireTOTP}
 	mux.Handle("GET /api/workspaces/{$}", h)
 	mux.Handle("GET /api/workspaces/agenda", h)
+	mux.Handle("GET /api/workspaces/inbox", h)
+	mux.Handle("GET /api/workspaces/{space}/projects/{id}/files/{card}", h)
 	mux.Handle("GET /api/workspaces/{space}", h)
 	mux.Handle("GET /api/workspaces/{space}/facilities/{id}", h)
 	mux.Handle("GET /api/workspaces/{space}/projects/{id}", h)
@@ -97,6 +99,7 @@ func (h *workspaceHandler) handle(w http.ResponseWriter, r *http.Request, p iden
 			return nil, problem.Forbidden
 		}
 		c := &workspaces.Command{Space: space, Target: target, Action: r.PathValue("action")}
+		var limit int64 = 16384
 		switch c.Action {
 		case "":
 			c.Action = "create"
@@ -104,6 +107,11 @@ func (h *workspaceHandler) handle(w http.ResponseWriter, r *http.Request, p iden
 			if target != uuid.Nil {
 				return nil, problem.BadRequest
 			}
+		case "message":
+			if target == uuid.Nil {
+				return nil, problem.BadRequest
+			}
+			limit = 1450000
 		case "project", "change_role", "remove_member", "share_report", "share_scenario", "unpublish", "comment", "edit_comment", "delete_comment":
 			if target == uuid.Nil {
 				return nil, problem.BadRequest
@@ -111,10 +119,16 @@ func (h *workspaceHandler) handle(w http.ResponseWriter, r *http.Request, p iden
 		default:
 			return nil, problem.BadRequest
 		}
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		dec.DisallowUnknownFields()
 		if dec.Decode(&c) != nil || c == nil || dec.Decode(new(any)) != io.EOF {
 			return nil, problem.BadRequest
+		}
+		if c.Action == "message" {
+			if c.Project.Op != "create" || c.Project.Card.Kind != "message" {
+				return nil, problem.BadRequest
+			}
+			c.Action = "project"
 		}
 		id, err := h.service.Apply(ctx, p, *c)
 		return map[string]uuid.UUID{"space": id}, err
@@ -122,6 +136,26 @@ func (h *workspaceHandler) handle(w http.ResponseWriter, r *http.Request, p iden
 	switch r.Pattern {
 	case "GET /api/workspaces/agenda":
 		return h.service.Agenda(ctx, p)
+	case "GET /api/workspaces/inbox":
+		return h.service.Inbox(ctx, p)
+	case "GET /api/workspaces/{space}/projects/{id}/files/{card}":
+		card, e := uuid.Parse(r.PathValue("card"))
+		if e != nil || card == uuid.Nil {
+			return nil, problem.BadRequest
+		}
+		f, e := h.service.Attachment(ctx, p, space, target, card)
+		if e != nil {
+			return nil, e
+		}
+		if e = h.ids.Audit(ctx, &p, identity.AuditEntry{Action: "workspace.attachment", EntityType: "workspace", EntityID: space.String(), Details: map[string]any{"projectId": target, "messageId": card}}, identity.RequestMeta{}); e != nil {
+			return nil, e
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
+		w.Header().Set("Content-Length", strconv.Itoa(len(f.Data)))
+		_, _ = w.Write(f.Data)
+		return nil, nil
 	case "GET /api/workspaces/{$}":
 		return h.service.List(ctx, p.UserID)
 	case "GET /api/workspaces/{space}":

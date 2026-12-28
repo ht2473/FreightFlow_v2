@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { Cookie, Page } from "@playwright/test";
 
@@ -18,6 +19,12 @@ export async function login(page: Page, acc: Account, next = "/", opts: { fresh?
   if (!opts.tour) {
     await page.addInitScript(() => localStorage.setItem("ff.tour", "done"));
   }
+  const adminState = process.env.FF_E2E_ADMIN_STORAGE;
+  if (!opts.fresh && adminState && acc.email === process.env.FF_DEV_ADMIN_EMAIL && !sessions.has(acc.email)) {
+    // Сеанс тестового администратора после входа со вторым фактором.
+    const state = JSON.parse(await readFile(adminState, "utf8")) as { cookies: Cookie[] };
+    sessions.set(acc.email, state.cookies);
+  }
   const saved = opts.fresh ? undefined : sessions.get(acc.email);
   if (saved) {
     await page.context().addCookies(saved);
@@ -34,7 +41,8 @@ export async function login(page: Page, acc: Account, next = "/", opts: { fresh?
   await page.getByLabel("Электронная почта").fill(acc.email);
   await page.getByLabel("Пароль", { exact: true }).fill(acc.password);
   await page.getByRole("button", { name: "Войти" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.waitForURL((u) => u.pathname !== "/login");
+  if (new URL(page.url()).pathname === "/login/2fa") return;
   sessions.set(acc.email, await page.context().cookies());
 }
 

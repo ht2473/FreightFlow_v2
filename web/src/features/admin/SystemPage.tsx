@@ -132,9 +132,13 @@ function System() {
     }
     last.current = next;
   }, [d]);
+  const systemArt = "server";
   if (!d)
     return q.isPending ? (
-      <Skeleton height={120} />
+      <>
+        <PageHeader illustration={systemArt} title="Система" subtitle="Загружаем состояние служб…" />
+        <Skeleton height={260} />
+      </>
     ) : (
       <div role="alert">
         Состояние недоступно. <Button onPress={() => void q.refetch()}>Повторить</Button>
@@ -185,7 +189,7 @@ function System() {
   return (
     <>
       <PageHeader
-        illustration="server"
+        illustration={systemArt}
         title="Система"
         subtitle={`Сборка ${d.Version} · запуск ${dateTime(d.Start)}`}
         actions={

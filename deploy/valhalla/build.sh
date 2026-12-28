@@ -19,6 +19,7 @@ config() {
 		--mjolnir-tile-extract "/custom_files/$1/tiles.tar" \
 		--mjolnir-admin "/custom_files/$1/admins.sqlite" \
 		--mjolnir-concurrency "$(nproc)" \
+		--thor-clear-reserved-memory true \
 		--service-limits-max-exclude-polygons-length 2000000 \
 		--service-limits-max-exclude-locations 200
 }

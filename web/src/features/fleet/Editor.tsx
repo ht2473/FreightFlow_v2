@@ -4,8 +4,13 @@ import { PlaceSearch } from "../network/PlaceSearch";
 import type { Board, Edit, Point, Profile } from "./dispatch";
 import s from "./fleet.module.css";
 
-export type FormKind = "vehicle" | "order" | "shift";
-const titles = { vehicle: "Добавить машину", order: "Принять заказ", shift: "Параметры смены" };
+export type FormKind = "vehicle" | "order" | "shift" | "depot";
+const titles = {
+  vehicle: "Добавить машину",
+  order: "Принять заказ",
+  shift: "Параметры смены",
+  depot: "Добавить склад на смену",
+};
 
 export function Editor({
   kind,
@@ -30,11 +35,15 @@ export function Editor({
   const [point, setPoint] = useState<Point | undefined>(kind === "shift" ? board.depot : undefined);
   const [kg, setKg] = useState("");
   const [volume, setVolume] = useState("");
+  const [depotId, setDepotId] = useState("main");
+  const [from, setFrom] = useState("");
+  const [service, setService] = useState("0");
+  const [passes, setPasses] = useState<string[]>([]);
   const limit = profiles.find((p) => p.code === profile)?.payloadT;
   const liters = Math.round(Number(volume) * 1000);
   const valid =
-    (kind === "shift" || Boolean(name.trim() && Number(kg) > 0 && liters > 0)) &&
-    (kind === "vehicle" ? Boolean(limit && Number(kg) <= limit * 1000) : Boolean(point && clock));
+    (kind === "shift" || kind === "depot" || Boolean(name.trim() && Number(kg) > 0 && liters > 0)) &&
+    (kind === "vehicle" ? Boolean(limit && Number(kg) <= limit * 1000) : Boolean(point && (kind === "depot" || clock)));
   return (
     <Modal
       isOpen
@@ -59,10 +68,22 @@ export function Editor({
         onSubmit={(event) => {
           event.preventDefault();
           if (pending || !valid) return;
-          save({ action: kind, name, profile, point, clock, kg: Number(kg), liters });
+          save({
+            action: kind,
+            name,
+            profile,
+            point,
+            clock,
+            kg: Number(kg),
+            liters,
+            passes,
+            depotId: depotId === "main" ? "" : depotId,
+            from,
+            serviceMin: Number(service),
+          });
         }}
       >
-        {kind !== "shift" && (
+        {(kind === "vehicle" || kind === "order") && (
           <TextField
             label={kind === "vehicle" ? "Название или бортовой номер" : "Номер заказа"}
             value={name}
@@ -96,24 +117,65 @@ export function Editor({
               </div>
             ) : (
               <PlaceSearch
-                label={kind === "shift" ? "Склад отправления" : "Адрес доставки"}
+                label={kind === "order" ? "Адрес доставки" : "Склад отправления"}
                 onSelect={(p) => setPoint({ label: p.title, lon: p.point.lon, lat: p.point.lat })}
               />
             )}
-            <label className="field">
-              <span className="label">{kind === "shift" ? "Плановый выезд, МСК" : "Доставить до, МСК"}</span>
-              <input
-                type="time"
-                className="input"
-                required
-                min={kind === "order" ? board.departure : undefined}
-                value={clock}
-                onChange={(e) => setClock(e.target.value)}
+            {kind === "order" && board.depot && !!board.depots?.length && (
+              <Select
+                label="Откуда забрать груз"
+                value={depotId}
+                options={[
+                  { id: "main", label: board.depot.label },
+                  ...board.depots.map((d) => ({ id: d.id, label: d.label })),
+                ]}
+                onChange={setDepotId}
               />
-            </label>
+            )}
+            <div className={s.grid}>
+              {kind === "order" && (
+                <label className="field">
+                  <span className="label">Доставить с, МСК</span>
+                  <input
+                    type="time"
+                    className="input"
+                    value={from}
+                    max={clock || undefined}
+                    onChange={(e) => setFrom(e.target.value)}
+                  />
+                </label>
+              )}
+              {kind !== "depot" && (
+                <label className="field">
+                  <span className="label">{kind === "shift" ? "Плановый выезд, МСК" : "Доставить до, МСК"}</span>
+                  <input
+                    type="time"
+                    className="input"
+                    required
+                    min={kind === "order" ? board.departure : undefined}
+                    value={clock}
+                    onChange={(e) => setClock(e.target.value)}
+                  />
+                </label>
+              )}
+              {kind === "order" && (
+                <label className="field">
+                  <span className="label">Разгрузка, мин</span>
+                  <input
+                    className="input"
+                    type="number"
+                    step={1}
+                    min={0}
+                    max={720}
+                    value={service}
+                    onChange={(e) => setService(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
           </>
         )}
-        {kind !== "shift" && (
+        {(kind === "vehicle" || kind === "order") && (
           <div className={s.grid}>
             <label className="field">
               <span className="label">{kind === "vehicle" ? "Грузоподъёмность" : "Масса"}, кг</span>
@@ -142,6 +204,33 @@ export function Editor({
               />
             </label>
           </div>
+        )}
+        {kind === "vehicle" && (
+          <>
+            <strong>Действующие пропуска</strong>
+            <div className={s.grid}>
+              {(["day", "night"] as const).map((period) => (
+                <div key={period} className={s.stack}>
+                  {Object.entries({ mkad: "МКАД", ttk: "ТТК", sk: "СК" }).map(([zone, label]) => {
+                    const key = `${zone}:${period}`;
+                    return (
+                      <label className={s.row} key={key}>
+                        <input
+                          type="checkbox"
+                          checked={passes.includes(key)}
+                          onChange={(e) =>
+                            setPasses(e.target.checked ? [...passes, key] : passes.filter((p) => p !== key))
+                          }
+                        />
+                        {label} · {period === "day" ? "день" : "ночь"}
+                      </label>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <p className={s.hint}>Отметьте только подтверждённые пропуска. Перед выездом проверьте срок действия.</p>
+          </>
         )}
         {limit && (
           <p className={s.hint}>По профилю до {limit * 1000} кг. Проверьте габариты перед расчётом маршрута.</p>

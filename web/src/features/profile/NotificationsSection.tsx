@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FacilitySubscriptions } from "@/features/facilities/FacilityWatch";
@@ -49,6 +49,7 @@ export function NotificationsSection({ me }: { me: Me }) {
       {can(me, "alerts.own") && (
         <div id="webhooks" tabIndex={-1}>
           <WebhooksSection />
+          {can(me, "fleet.manage") && <DispatchHooks />}
         </div>
       )}
     </>
@@ -278,7 +279,10 @@ const deliveryTone: Record<Schemas["WebhookDelivery"]["status"], "ok" | "crit" |
 function WebhooksSection() {
   const qc = useQueryClient();
   const list = $api.useQuery("get", "/me/webhooks");
-  const refresh = () => void qc.invalidateQueries({ queryKey: ["get", "/me/webhooks"] });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["get", "/me/webhooks"] });
+    void qc.invalidateQueries({ queryKey: ["fleet-hooks"] });
+  };
   const create = $api.useMutation("post", "/me/webhooks");
   const update = $api.useMutation("patch", "/me/webhooks/{webhookId}", { onSuccess: refresh });
   const remove = $api.useMutation("delete", "/me/webhooks/{webhookId}", { onSuccess: refresh });
@@ -301,7 +305,7 @@ function WebhooksSection() {
   return (
     <Section
       title="Вебхуки"
-      description="Алерты по HTTPS с подписью HMAC-SHA256."
+      description="Алерты и изменения смен по HTTPS с подписью HMAC-SHA256."
       flush
       actions={
         <Button size="sm" onPress={() => setAdding(true)} isDisabled={(list.data?.length ?? 0) >= 5}>
@@ -483,5 +487,48 @@ function DeliveryLog({ id }: { id: string }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+type Subscription = { Space: string; Hook: string; Team: string; Name: string; Enabled: boolean };
+async function subscriptions(value?: Subscription): Promise<Subscription[]> {
+  const res = await fetch(
+    "/api/dispatch-hooks",
+    value
+      ? {
+          method: "POST",
+          headers: { "X-FreightFlow-Action": "personal", "Content-Type": "application/json" },
+          body: JSON.stringify({ Space: value.Space, Hook: value.Hook, Enabled: !value.Enabled }),
+        }
+      : {},
+  );
+  if (!res.ok) throw new Error("Проверьте доступ к пространству и повторите.");
+  return res.json();
+}
+function DispatchHooks() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["fleet-hooks"], queryFn: () => subscriptions() });
+  const change = useMutation({
+    mutationFn: subscriptions,
+    onSuccess: (items) => qc.setQueryData(["fleet-hooks"], items),
+  });
+  if (list.isError) return <Button onPress={() => void list.refetch()}>Повторить загрузку подписок автопарка</Button>;
+  if (!list.data?.length) return null;
+  return (
+    <div style={{ marginTop: 16 }}>
+      <Section
+        title="Изменения смен автопарка"
+        description="Для своих пространств выберите получателя событий. Включённый вебхук отправит код пространства, дату, действие и номер редакции. Для получения заказов системе учёта потребуется отдельный токен."
+      >
+        {list.data.map((v) => (
+          <div key={v.Space + v.Hook} style={{ paddingBlock: 6 }}>
+            <Switch isSelected={v.Enabled} isDisabled={change.isPending} onChange={() => change.mutate(v)}>
+              {v.Team} → {v.Name}
+            </Switch>
+          </div>
+        ))}
+        {change.error && <p role="alert">{change.error.message}</p>}
+      </Section>
+    </div>
   );
 }

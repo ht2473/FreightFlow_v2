@@ -106,6 +106,11 @@
   margin-top: 4px;
 }
 
+.driverNotice {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .roleHint {
   display: block;
   color: var(--tx2);
@@ -114,9 +119,15 @@
 
 .roleCards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(218px, 30%)), 1fr));
   gap: 12px;
   margin-bottom: 14px;
+}
+
+@media (min-width: 1690px) {
+  .roleCards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .roleCard {
@@ -380,6 +391,8 @@
 .roleCount {
   justify-self: start;
   align-self: start;
+  gap: 5px;
+  padding-inline: 0;
   margin: -6px 0 -8px;
   display: inline-flex;
   align-items: center;

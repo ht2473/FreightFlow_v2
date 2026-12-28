@@ -255,9 +255,10 @@ export function CommandPalette({
 }
 
 /** Открытие палитры по Ctrl K / ⌘K. */
-export function useCommandPalette() {
+export function useCommandPalette(enabled = true) {
   const [isOpen, setOpen] = useState(false);
   useEffect(() => {
+    if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -266,6 +267,6 @@ export function useCommandPalette() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [enabled]);
   return { isOpen, setOpen };
 }

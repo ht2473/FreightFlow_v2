@@ -5,12 +5,63 @@
   min-width: min(380px, 100%);
 }
 
-.actions {
+.actions,
+.group {
   display: inline-flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+
+@media (min-width: 901px) {
+  .group {
+    flex-wrap: nowrap;
+  }
+  .actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
+
+@media (min-width: 1360px) {
+  .actions {
+    flex-flow: row nowrap;
+    align-items: center;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1119px) {
+  .reports[data-cards] {
+    display: block;
+  }
+  .reports :is(thead, tbody) {
+    display: block;
+  }
+  .reports tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 92px 126px 160px;
+    align-items: center;
+  }
+  .reports tr th:last-child {
+    position: absolute;
+    padding: 0;
+    border: 0;
+  }
+  .reports tr td {
+    border: 0;
+  }
+  .reports tbody tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .reports tr td:last-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+  .actions {
+    flex-direction: row;
+    align-items: center;
+  }
 }
 
 .highlight td {
@@ -23,7 +74,8 @@
 }
 
 @media (max-width: 900px) {
-  .actions {
+  .actions,
+  .group {
     display: flex;
     justify-content: flex-start;
   }
@@ -32,7 +84,20 @@
   }
 }
 
+@media (max-width: 410px) {
+  .group :global(.btn) {
+    padding-inline: 7px;
+  }
+  .group:last-child :global(.btn) > svg {
+    display: none;
+  }
+  .group {
+    gap: 5px;
+  }
+}
+
 .format {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;

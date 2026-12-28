@@ -5,14 +5,14 @@ import { num } from "@/shared/format";
 import { Badge, Button, Modal } from "@/shared/ui";
 import { tripLink } from "../network/itinerary";
 import { asVehicle } from "../network/journey";
-import { type Board, clock, type Profile, today, tripPlan } from "./dispatch";
+import { type Board, clock, type Profile, today, tripDepot, tripId, tripPlan, vehiclePasses } from "./dispatch";
 import s from "./fleet.module.css";
 import { checkRoute, readiness } from "./shift";
 
 export function Review({
   board,
   day,
-  vehicleId,
+  id,
   profiles,
   pending,
   close,
@@ -20,7 +20,7 @@ export function Review({
 }: {
   board: Board;
   day: string;
-  vehicleId: string;
+  id: string;
   profiles: Profile[];
   pending: boolean;
   close: () => void;
@@ -28,8 +28,8 @@ export function Review({
 }) {
   const allowed = can(useMe().data, "routing.use");
   const check = $api.useMutation("post", "/routing/route");
-  const vehicle = board.vehicles.find((v) => v.id === vehicleId);
-  const trip = board.trips.find((t) => t.vehicleId === vehicleId);
+  const trip = board.trips.find((t) => tripId(t) === id);
+  const vehicle = board.vehicles.find((v) => v.id === trip?.vehicleId);
   if (!vehicle || !trip || trip.started)
     return (
       <Modal
@@ -71,7 +71,7 @@ export function Review({
       <div className={s.stack}>
         <div>
           <strong>
-            {board.depot?.label} · выезд {board.departure} МСК
+            {tripDepot(board, trip)?.label} · выезд {trip.schedule?.departure ?? board.departure} МСК
           </strong>
           <p>Диспетчер · {report.dispatcher?.name ?? "не назначен"}</p>
           <p>
@@ -109,7 +109,7 @@ export function Review({
                     body: {
                       vehicle: params,
                       points: plan.points.map(([lon, lat]) => ({ lon, lat })),
-                      passes: [],
+                      passes: vehiclePasses(plan.passes),
                       depart: new Date(when).toISOString(),
                       alternates: 0,
                     },
@@ -156,7 +156,8 @@ export function Review({
             )}
             <p className={s.hint}>
               Отправление по плану или сейчас, если плановое время прошло. Опоздания считаются с точностью до секунды. В
-              расчёте нет пропусков, разгрузки и текущих пробок. Фактическое время в пути может отличаться.
+              расчёте учтены указанные пропуска, ожидание и разгрузка. Пробки, перерыв и обратный путь проверяйте
+              отдельно.
             </p>
           </>
         ) : (

@@ -1,3 +1,14 @@
+.impact {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+.impact details > p {
+  padding-block-start: 10px;
+}
 .results {
   margin-block-start: var(--section-space, 16px);
 }

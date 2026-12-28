@@ -166,6 +166,10 @@
   font-weight: 600;
 }
 
+.pushMenu {
+  margin-left: auto;
+}
+
 .search {
   margin-left: auto;
   width: 300px;
@@ -770,5 +774,11 @@
   }
   .inboxButtons .removeMessage {
     min-width: 40px;
+  }
+}
+
+@media (min-width: 901px) {
+  .content {
+    scrollbar-gutter: stable;
   }
 }

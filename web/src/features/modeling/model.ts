@@ -42,7 +42,14 @@ export type Summary = {
   critical: number;
   peak: number;
 };
-export type Run = Summary & { name: string; flow: Float64Array; minutes: Float64Array; unserved: Uint8Array };
+export type Run = Summary & {
+  name: string;
+  flow: Float64Array;
+  minutes: Float64Array;
+  unserved: Uint8Array;
+  travel: Float64Array;
+  mileage: Float64Array;
+};
 export type Result = { od: Float64Array; runs: Run[]; sensitivity: (Summary & { name: string })[] };
 export type Reply = Result | { error: string };
 
@@ -220,11 +227,12 @@ export function demand(net: Network, input: Assumptions) {
   return od.map((w) => (w * input.trips) / sum);
 }
 
-function assign(net: Network, input: Assumptions, od: Float64Array, plan: Plan): Run {
+export function assign(net: Network, input: Assumptions, od: Float64Array, plan: Plan): Run {
   const links = applyPlan(net, plan.changes);
   const graph = new Graph(net, links);
   const flow = new Float64Array(links.length);
   const unavailable = new Uint8Array(od.length);
+  const paths = Array.from(od, () => [] as number[]);
   const costs = () => Float64Array.from(links, (l, i) => linkTime(l, flow[i] ?? 0, input.capacity));
   // В пределах порции все отправители видят одинаковые времена проезда.
   const batches = 5;
@@ -237,10 +245,14 @@ function assign(net: Network, input: Assumptions, od: Float64Array, plan: Plan):
       }
       trace((e) => {
         flow[e] = (flow[e] ?? 0) + trips;
+        if (trips > 0) paths[idx]?.push(e);
       });
     });
   }
   const minutes = costs();
+  // Для пары усредняем пять порций по их фактическим модельным путям при итоговой нагрузке.
+  const travel = Float64Array.from(paths, (path) => path.reduce((sum, e) => sum + (minutes[e] ?? 0), 0) / batches);
+  const mileage = Float64Array.from(paths, (path) => path.reduce((sum, e) => sum + (links[e]?.km ?? 0), 0) / batches);
   let km = 0,
     hours = 0,
     critical = 0,
@@ -260,6 +272,8 @@ function assign(net: Network, input: Assumptions, od: Float64Array, plan: Plan):
     name: plan.name,
     flow,
     minutes,
+    travel,
+    mileage,
     unserved: unavailable,
     served,
     lost,

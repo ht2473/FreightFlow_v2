@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { $api, problemMessage, type Schemas } from "@/shared/api/client";
 import { can, useMe } from "@/shared/auth";
+import { isRoleCode, type RoleCode } from "@/shared/names";
 import { Button, Checkbox, IconButton, Modal, popoverClass, Select, TextField } from "@/shared/ui";
 import { PopoverTitle } from "@/shared/ui/overlays";
 import { toast } from "@/shared/ui/toast";
@@ -11,10 +12,11 @@ import s from "./views.module.css";
 
 type Page = Schemas["SavedView"]["page"];
 
-const roleNames: Record<string, string> = {
+const roleNames: Record<RoleCode, string> = {
   viewer: "наблюдатели",
   analyst: "аналитики",
-  operator: "диспетчеры",
+  operator: "операторы мониторинга",
+  driver: "водители",
   data_steward: "редакторы данных",
   admin: "администраторы",
 };
@@ -72,7 +74,7 @@ export function ViewsMenu({
                         >
                           <span>{v.name}</span>
                           <span className={s.note}>
-                            {v.role ? `общий: ${roleNames[v.role] ?? v.role}` : "личный"}
+                            {v.role ? `общий: ${isRoleCode(v.role) ? roleNames[v.role] : v.role}` : "личный"}
                             {!v.mine && ` · ${v.owner}`}
                           </span>
                         </button>
@@ -200,7 +202,7 @@ function SaveDialog({
         {shared && roles.length > 1 && (
           <Select
             label="Роль"
-            options={roles.map((r) => ({ id: r, label: roleNames[r] ?? r }))}
+            options={roles.map((r) => ({ id: r, label: isRoleCode(r) ? roleNames[r] : r }))}
             value={role}
             onChange={setRole}
           />

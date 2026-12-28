@@ -31,6 +31,11 @@ export type Card = {
   due: string;
   assignee?: string;
   mention?: string;
+  mentions?: string[];
+  attachment?: { name: string; size: number; by: string };
+  reviewer?: string;
+  shift?: string;
+  fleetRevision?: number;
   parent?: string;
   publication?: string;
   link: string;
@@ -48,12 +53,14 @@ export type Board = {
   sequence: number;
   unchanged?: boolean;
   project: { id: string; name: string; role: Role; subscription: string };
-  members: { id: string; access: string; online: boolean }[];
+  fleet?: { revision: number; dates: string[] };
+  members: { id: string; access: string; online: boolean; section?: string }[];
   cards: Revision[];
   activity: Activity[];
 };
 export type Operation = {
-  op: keyof typeof changeLabels | "access" | "subscribe" | "rename" | "delete";
+  op: keyof typeof changeLabels | "access" | "subscribe" | "rename" | "delete" | "remove_attachment";
+  upload?: File;
   id?: string;
   version?: number;
   card?: Card;
@@ -61,6 +68,41 @@ export type Operation = {
   value?: string;
 };
 export type Submit = (op: Operation, done?: () => void) => void;
+
+export function mentioned(card: Card) {
+  return card.mentions ?? (card.mention ? [card.mention] : []);
+}
+
+export function threads(entries: Revision[]) {
+  const cards = new Map(entries.map((e) => [e.id, e]));
+  const roots = new Map<string, string>();
+  const count = new Map<string, number>();
+  for (const e of entries) {
+    if (e.card.kind !== "message") continue;
+    let node = e;
+    const seen = new Set<string>();
+    while (!roots.has(node.id) && node.card.parent && !seen.has(node.id)) {
+      const parent = cards.get(node.card.parent);
+      if (!parent) break;
+      seen.add(node.id);
+      node = parent;
+    }
+    const root = roots.get(node.id) ?? node.id;
+    for (const id of seen) roots.set(id, root);
+    roots.set(e.id, root);
+    count.set(root, 1 + (count.get(root) ?? 0));
+  }
+  return { root: (id: string) => roots.get(id) ?? id, count };
+}
+
+export function uploadData(file: File) {
+  return new Promise<{ name: string; data: string }>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, data: String(reader.result).split(",")[1] ?? "" });
+    reader.onerror = () => reject({ detail: "Не удалось прочитать файл. Выберите его заново." });
+    reader.readAsDataURL(file);
+  });
+}
 
 export function localLink(raw: string, origin: string) {
   try {
