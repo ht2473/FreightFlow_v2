@@ -1,28 +1,11 @@
-import { ChartNoAxesCombined, Check, Database, Eye, type LucideIcon, Radio, ShieldCheck } from "lucide-react";
+import { Check } from "lucide-react";
 import { Guard } from "@/app/Guard";
 import { $api } from "@/shared/api/client";
 import { plural } from "@/shared/format";
 import { usePageState } from "@/shared/pageTrail";
 import { cellClass, Modal, PageHeader, Section, Skeleton, tableClass } from "@/shared/ui";
 import s from "./admin.module.css";
-
-const roleIcons: Record<string, LucideIcon> = {
-  admin: ShieldCheck,
-  analyst: ChartNoAxesCombined,
-  operator: Radio,
-  viewer: Eye,
-  data_steward: Database,
-};
-
-function RoleLabel({ code, name }: { code: string; name: string }) {
-  const Icon = roleIcons[code];
-  return (
-    <div className={s.roleLabel}>
-      {Icon && <Icon aria-hidden size={17} strokeWidth={1.7} />}
-      <span>{name}</span>
-    </div>
-  );
-}
+import { RoleLabel } from "./RoleLabel";
 
 export function RolesPage() {
   return (

@@ -1,15 +1,21 @@
 /** Названия ролей для интерфейса (коды — internal/identity/permission.go). */
-export const roleTitles: Record<string, string> = {
+export const roleTitles = {
   admin: "Администратор",
   data_steward: "Редактор данных",
   analyst: "Аналитик",
   operator: "Оператор мониторинга",
   viewer: "Наблюдатель",
   driver: "Водитель",
-};
+} as const;
+
+export type RoleCode = keyof typeof roleTitles;
+
+export function isRoleCode(code: string): code is RoleCode {
+  return Object.hasOwn(roleTitles, code);
+}
 
 export function roleTitle(code: string): string {
-  return roleTitles[code] ?? code;
+  return isRoleCode(code) ? roleTitles[code] : code;
 }
 
 /** Действия журнала аудита. */

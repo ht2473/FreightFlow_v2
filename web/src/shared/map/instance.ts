@@ -1,5 +1,6 @@
 import { GPUInitializationError, Map as MapLibreMap, type StyleSpecification, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { basemapStartup } from "./basemapStartup";
 import s from "./unavailable.module.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -11,7 +12,41 @@ export { MapLibreMap };
 
 // Тайлы могут прийти после ухода со страницы. Отложим отрисовку, пока карта снова не видна.
 class WorkspaceMap extends MapLibreMap {
-  detached = false;
+  private detached = false;
+  private firstPaint = true;
+  private resumeFrame?: number;
+
+  resume() {
+    if (!this.firstPaint) {
+      this.detached = false;
+      return;
+    }
+    // Если тайлы пришли в другом разделе, сначала дадим браузеру показать панель.
+    this.resumeFrame = requestAnimationFrame(() => {
+      this.resumeFrame = undefined;
+      this.detached = false;
+      this.triggerRepaint();
+    });
+  }
+
+  suspend() {
+    if (this.resumeFrame !== undefined) cancelAnimationFrame(this.resumeFrame);
+    this.detached = true;
+    this.stop();
+  }
+
+  warmed() {
+    this.firstPaint = false;
+  }
+
+  // ResizeObserver вызывает redraw сразу, даже когда холст отсоединён.
+  override redraw(): this {
+    if (this.detached) return this;
+    if (!this.firstPaint) return super.redraw();
+    // При первом показе объединяем изменение размеров и загрузку тайлов в один кадр.
+    this.triggerRepaint();
+    return this;
+  }
 
   override triggerRepaint() {
     if (!this.detached) super.triggerRepaint();
@@ -83,11 +118,13 @@ export function mountMap(
     container = document.createElement("div");
     container.className = "ff-map";
     host.appendChild(container);
+    const startup = basemapStartup();
     let created: WorkspaceMap;
     try {
       created = new WorkspaceMap({
         container,
         style: init.style,
+        transformStyle: startup.transformStyle,
         center: init.center,
         zoom: init.zoom,
         pixelRatio: Math.min(window.devicePixelRatio, 2),
@@ -119,6 +156,7 @@ export function mountMap(
       container = notice;
       return null;
     }
+    startup.attach(created, () => created.warmed());
     created.touchZoomRotate.disableRotation();
     created.keyboard.disableRotation();
     lockToBounds(created);
@@ -131,7 +169,7 @@ export function mountMap(
   map.stop();
   map.getCanvas().style.cursor = "";
   host.appendChild(container);
-  map.detached = false;
+  map.resume();
   map.resize();
   map.jumpTo({ center: init.center, zoom: init.zoom, pitch: init.pitch ?? 0, bearing: init.bearing ?? 0 });
   map.triggerRepaint();
@@ -140,10 +178,7 @@ export function mountMap(
 
 /** Отсоединяет карту от страницы. */
 export function unmountMap() {
-  if (map) {
-    map.detached = true;
-    map.stop();
-  }
+  map?.suspend();
   container?.remove();
   if (!map) container = null;
 }
